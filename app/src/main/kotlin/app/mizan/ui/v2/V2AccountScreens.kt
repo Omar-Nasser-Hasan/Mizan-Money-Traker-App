@@ -89,8 +89,6 @@ fun V2AccountDetailScreen(
             (0L..29L).scan(start) { running, index -> running + (byDay[today.minusDays(29L - index).toString()] ?: 0L) }.drop(1)
         }
     val trendValues = remember(rawTrendValues, card) { if (card) rawTrendValues.map { -it } else rawTrendValues }
-    val trendLow = trendValues.minOrNull() ?: totalEgp
-    val trendRange = ((trendValues.maxOrNull() ?: totalEgp) - trendLow).coerceAtLeast(1L)
     val changePct =
         if (trendValues.firstOrNull()?.let { it != 0L } == true) {
             BigDecimal
@@ -187,23 +185,12 @@ fun V2AccountDetailScreen(
             MzCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(if (card) "Owed · last 30 days" else "Balance · last 30 days", style = MzTypography.title)
-                    Row(
-                        Modifier.fillMaxWidth().height(64.dp),
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                        verticalAlignment = Alignment.Bottom,
-                    ) {
-                        repeat(30) { index ->
-                            Box(
-                                Modifier
-                                    .weight(1f)
-                                    .height(
-                                        (
-                                            (8 + ((trendValues.getOrElse(index) { totalEgp } - trendLow) * 40 / trendRange).toInt()).dp
-                                        ),
-                                    ).background(LocalMzTokens.current.champagne, CircleShape),
-                            )
-                        }
-                    }
+                    MzLineChart(
+                        trendValues,
+                        hideAmounts = hideAmounts,
+                        chartHeight = 150.dp,
+                        xAxisLabels = chartDateLabels((0L..29L).map { today.minusDays(29L - it) }),
+                    )
                     Text(
                         if (hideAmounts) "30-day change · •••" else "30-day change · $changePct%",
                         style = MzTypography.bodySmall,

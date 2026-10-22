@@ -194,6 +194,25 @@ fun V2WealthScreen(
         }
         item {
             MzCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Net worth trend · 30 days", style = MzTypography.title)
+                    AmountText(
+                        snapshot.summary.netWorthEgpMinor,
+                        "EGP",
+                        hideAmounts = hideAmounts,
+                        textStyle = MzTypography.amountSmall,
+                    )
+                    MzAreaChart(
+                        snapshot.netWorthTrend,
+                        hideAmounts = hideAmounts,
+                        chartHeight = 160.dp,
+                        xAxisLabels = chartDateLabels(snapshot.trendDates),
+                    )
+                }
+            }
+        }
+        item {
+            MzCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(
                         Modifier.fillMaxWidth(),

@@ -45,6 +45,8 @@ data class V2WealthSnapshot(
     val summary: WealthSummary,
     val positions: List<V2WealthPosition>,
     val accountTypeTotals: List<Pair<String, Long>>,
+    val netWorthTrend: List<Long>,
+    val trendDates: List<LocalDate>,
 )
 
 object V2WealthModels {
@@ -154,7 +156,29 @@ object V2WealthModels {
                             )
                         }
                 }.sortedBy { it.first }
-        return V2WealthSnapshot(summary, positions, accountTotals)
+        val trendDates = (0L..30L).map { monthAgo.plusDays(it) }
+        val netWorthTrend =
+            trendDates.map { date ->
+                val historicalCash =
+                    currentCashEgp -
+                        statsEntries
+                            .asSequence()
+                            .filter { it.accountId in activeAccounts && LocalDate.parse(it.bookedDate) > date }
+                            .sumOf { it.baseMinor }
+                val historicalHoldings =
+                    assets.mapNotNull { asset ->
+                        holdingInput(asset, transactions, prices, fxHistory, currencies, date, now, beforeOrOn = date)
+                    }
+                val historicalDebts = valuedDebtBalances(debts, debtRepayments, currencies, fxHistory, date)
+                WealthCalculator
+                    .calculate(
+                        listOf(WealthCashBucket(historicalCash, 2, BigDecimal.ONE)),
+                        historicalHoldings,
+                        receivablesEgpMinor = historicalDebts.filter { it.direction == "LENT" }.sumOf { it.principalMinor },
+                        payablesEgpMinor = historicalDebts.filter { it.direction == "BORROWED" }.sumOf { it.principalMinor },
+                    ).netWorthEgpMinor
+            }
+        return V2WealthSnapshot(summary, positions, accountTotals, netWorthTrend, trendDates)
     }
 
     private fun holdingInput(

@@ -17,10 +17,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +59,7 @@ fun V2AssetDetailScreen(
     assetId: String,
     hideAmounts: Boolean,
     onTrade: (String, Boolean) -> Unit,
+    onArchive: (String) -> Unit,
 ) {
     val accounts by remember(repository) { repository.observeAccounts() }.collectAsStateWithLifecycle(emptyList())
     val balances by remember(repository) { repository.observeAllAccountBalances() }.collectAsStateWithLifecycle(emptyList())
@@ -84,6 +87,7 @@ fun V2AssetDetailScreen(
     var lotCurrentPrice by rememberSaveable(assetId) { mutableStateOf("") }
     var lotDate by rememberSaveable(assetId) { mutableStateOf(LocalDate.now(ZoneId.of("Africa/Cairo")).toString()) }
     var lotError by remember(assetId) { mutableStateOf<String?>(null) }
+    var confirmArchive by rememberSaveable(assetId) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val snapshot by produceState<V2WealthSnapshot?>(
         null,
@@ -370,7 +374,7 @@ fun V2AssetDetailScreen(
                         asset.unit,
                         asset.quoteCurrency,
                         hideAmounts,
-                        editable = trade.kind == "BUY" && trade.txnId == null,
+                        editable = trade.kind == "BUY",
                     ) {
                         editingOwnedLotId = trade.id
                         lotQuantity = trade.quantity
@@ -404,10 +408,12 @@ fun V2AssetDetailScreen(
             )
             MzButton("Buy", { onTrade(assetId, false) }, Modifier.weight(1f))
         }
+        MzButton("Archive asset", { confirmArchive = true }, Modifier.fillMaxWidth().padding(horizontal = 16.dp), MzButtonStyle.SECONDARY)
     }
     if (addOwnedLot || editingOwnedLotId != null) {
         val currencyDecimals = currencies.firstOrNull { it.code == asset.quoteCurrency }?.decimals ?: 2
         val editingOwnedLot = editingOwnedLotId != null
+        val editingCashLinkedBuy = assetTrades.firstOrNull { it.id == editingOwnedLotId }?.txnId != null
         ModalBottomSheet(
             onDismissRequest = {
                 addOwnedLot = false
@@ -419,10 +425,21 @@ fun V2AssetDetailScreen(
                 Modifier.fillMaxWidth().padding(horizontal = MzSpacing.sideMargin).padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(if (editingOwnedLot) "Edit owned lot" else "Add an already owned lot", style = MzTypography.title)
+                Text(
+                    when {
+                        !editingOwnedLot -> "Add an already owned lot"
+                        editingCashLinkedBuy -> "Edit purchase"
+                        else -> "Edit owned lot"
+                    },
+                    style = MzTypography.title,
+                )
                 Text(
                     if (editingOwnedLot) {
-                        "Correct the quantity, purchase cost, and date. This does not change your cash balance."
+                        if (editingCashLinkedBuy) {
+                            "Correct the quantity, purchase cost, and date. The linked cash record updates with it."
+                        } else {
+                            "Correct the quantity, purchase cost, and date. This does not change your cash balance."
+                        }
                     } else {
                         "This adds the holding and cost basis without changing your cash balance."
                     },
@@ -472,7 +489,7 @@ fun V2AssetDetailScreen(
                                     runCatching {
                                         val editingId = editingOwnedLotId
                                         if (editingId != null) {
-                                            repository.updateOwnedAssetHolding(
+                                            repository.updateAssetBuy(
                                                 editingId,
                                                 date,
                                                 quantity,
@@ -654,6 +671,20 @@ fun V2AssetDetailScreen(
                 )
             }
         }
+    }
+    if (confirmArchive) {
+        AlertDialog(
+            onDismissRequest = { confirmArchive = false },
+            title = { Text("Archive ${asset.name}?") },
+            text = { Text("This removes the asset from Wealth and keeps its history. You can undo this from the confirmation message.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmArchive = false
+                    onArchive(assetId)
+                }) { Text("Archive") }
+            },
+            dismissButton = { TextButton(onClick = { confirmArchive = false }) { Text("Cancel") } },
+        )
     }
 }
 

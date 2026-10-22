@@ -118,6 +118,7 @@ fun V2StatsScreen(
     val rates by remember(repository) { repository.observeLatestFxRates() }.collectAsStateWithLifecycle(emptyList())
     val accounts by remember(repository) { repository.observeAccounts() }.collectAsStateWithLifecycle(emptyList())
     val categories by remember(repository) { repository.observeCategories("EXPENSE") }.collectAsStateWithLifecycle(emptyList())
+    val categoriesForNames by remember(repository) { repository.observeAllCategories() }.collectAsStateWithLifecycle(emptyList())
     val labels by remember(repository) { repository.observeLabels() }.collectAsStateWithLifecycle(emptyList())
     val payees by remember(repository) { repository.observePayees() }.collectAsStateWithLifecycle(emptyList())
     val assets by remember(repository) { repository.observeAssets() }.collectAsStateWithLifecycle(emptyList())
@@ -150,6 +151,7 @@ fun V2StatsScreen(
         rates,
         accounts,
         categories,
+        categoriesForNames,
         labels,
         payees,
         assets,
@@ -174,7 +176,7 @@ fun V2StatsScreen(
                     balances,
                     rates,
                     accounts,
-                    categories,
+                    categoriesForNames,
                     labels,
                     payees,
                     assets,
@@ -613,7 +615,7 @@ internal fun SpendingPage(
                 val slices =
                     visible.mapIndexed { index, row ->
                         MzDonutSlice(
-                            if (labelsMode) snapshot.labelNames[row.first] ?: row.first else snapshot.categoryNames[row.first] ?: row.first,
+                            if (labelsMode) snapshot.labelNames[row.first] ?: row.first else categoryDisplayName(snapshot, row.first),
                             row.second,
                             listOf(tokens.champagne, tokens.income, tokens.transfer, Color(0xffA67BD8), tokens.expense, Color(0xffd17842))[
                                 index %
@@ -666,7 +668,7 @@ internal fun SpendingPage(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        if (labelsMode) snapshot.labelNames[name] ?: name else snapshot.categoryNames[name] ?: name,
+                        if (labelsMode) snapshot.labelNames[name] ?: name else categoryDisplayName(snapshot, name),
                         Modifier.weight(1f),
                         style = MzTypography.body,
                     )
@@ -729,7 +731,7 @@ internal fun SpendingPage(
             MzListRow(
                 "receipt_long",
                 "Expense",
-                record.categoryId?.let { snapshot.categoryNames[it] ?: it } ?: "Uncategorized",
+                record.categoryId?.let { categoryDisplayName(snapshot, it) } ?: "Uncategorized",
                 record.date.toString(),
                 trailing = {
                     Text(
@@ -998,6 +1000,11 @@ internal fun amount(minor: Long): String =
                 "#,##0.00",
                 java.text.DecimalFormatSymbols(java.util.Locale.US),
             ).format(BigDecimal.valueOf(minor).movePointLeft(2))
+
+private fun categoryDisplayName(
+    snapshot: StatsSnapshot,
+    id: String,
+): String = snapshot.categoryNames[id] ?: "Uncategorized"
 
 private fun signedAmount(minor: Long): String = (if (minor >= 0) "+" else "−") + amount(kotlin.math.abs(minor))
 

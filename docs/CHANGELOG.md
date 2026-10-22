@@ -1,5 +1,12 @@
 # Changelog
 
+## Wealth and asset management follow-up
+
+- Shared line and area charts now use a zero baseline for nonnegative data and round the upper axis to readable increments (including 22k → 25k, 26k → 30k, and 191k → 200k).
+- Added a labeled 30-day net-worth trend to Wealth and replaced Account Details' 30-day balance bars with a line chart.
+- Stats category labels now resolve archived categories too, avoiding raw category IDs for archived records.
+- Asset Details can archive a holding with an Undo action; recorded buy lots can be edited with the linked transaction amount and date kept in sync.
+
 ## Consistent hide-amounts privacy
 
 - Required an explicit privacy state for donut and composition chart legends and masked legend amounts, percentage labels, and center figures across Home, Stats, and Wealth.

@@ -637,9 +637,25 @@ private data class SeriesScale(
 
 private fun scaleFor(values: List<Long>): SeriesScale {
     if (values.isEmpty()) return SeriesScale(0L, 1L)
-    val minimum = values.minOrNull() ?: 0L
+    val minimum = minOf(0L, values.minOrNull() ?: 0L)
     val maximum = values.maxOrNull() ?: 1L
-    return if (minimum == maximum) SeriesScale(minimum - 1L, maximum + 1L) else SeriesScale(minimum, maximum)
+    val ceiling = niceCeiling(maximum.coerceAtLeast(1L))
+    return SeriesScale(minimum, ceiling.coerceAtLeast(1L))
+}
+
+private fun niceCeiling(value: Long): Long {
+    val major = java.math.BigDecimal.valueOf(value, 2)
+    val exponent = major.precision() - major.scale() - 1
+    val magnitude =
+        java.math.BigDecimal.ONE
+            .scaleByPowerOfTen(exponent)
+    val step = if (major >= java.math.BigDecimal("100000")) magnitude else magnitude.multiply(java.math.BigDecimal("0.5"))
+    val units = major.divide(step, 0, java.math.RoundingMode.CEILING)
+    return units
+        .multiply(step)
+        .movePointRight(2)
+        .setScale(0, java.math.RoundingMode.CEILING)
+        .longValueExact()
 }
 
 private fun DrawScope.points(

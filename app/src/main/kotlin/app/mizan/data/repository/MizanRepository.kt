@@ -80,6 +80,7 @@ import app.mizan.domain.ledger.PaymentType
 import app.mizan.domain.ledger.TransferRequest
 import app.mizan.domain.ledger.TxnKind
 import app.mizan.domain.ledger.TxnStatus
+import app.mizan.domain.money.MoneyMath
 import app.mizan.domain.money.bankAdjustedRate
 import app.mizan.domain.ports.GoldPriceProvider
 import app.mizan.domain.ports.RecordQuery
@@ -184,6 +185,8 @@ class MizanRepository
         fun observeCurrencies(): Flow<List<CurrencyEntity>> = currencies.observeAll()
 
         fun observeCategories(kind: String): Flow<List<CategoryEntity>> = reference.observeCategories(kind)
+
+        fun observeAllCategories(): Flow<List<CategoryEntity>> = reference.observeSetupCategories()
 
         fun observeLabels() =
             combine(reference.observeLabels(), settings.snapshots) { rows, preferences ->
@@ -939,6 +942,8 @@ class MizanRepository
 
         suspend fun archiveAsset(id: String) = assetDao.archiveAsset(id, clock.millis())
 
+        suspend fun restoreAsset(id: String) = assetDao.setAssetArchived(id, false, clock.millis())
+
         suspend fun saveManualPrice(
             assetId: String,
             price: BigDecimal,
@@ -1203,6 +1208,89 @@ class MizanRepository
                     PriceSnapshotEntity(
                         priceKey,
                         asset.id.takeIf { asset.type != "GOLD" },
+                        currentPrice.toPlainString(),
+                        asset.quoteCurrency,
+                        now,
+                        "Manual opening price",
+                        true,
+                    ),
+                )
+            }
+        }
+
+        suspend fun updateAssetBuy(
+            transactionId: String,
+            date: LocalDate,
+            quantity: BigDecimal,
+            unitCost: BigDecimal,
+            currentPrice: BigDecimal,
+            totalPaidMinor: Long,
+        ) {
+            val existing = requireNotNull(assetDao.assetTransaction(transactionId)) { "Holding purchase was not found" }
+            if (existing.txnId == null) {
+                updateOwnedAssetHolding(transactionId, date, quantity, unitCost, currentPrice, totalPaidMinor)
+                return
+            }
+            require(
+                existing.kind == AssetTransactionKind.BUY.name && existing.deletedAt == null,
+            ) { "Only active buy records can be edited" }
+            require(quantity > BigDecimal.ZERO && unitCost > BigDecimal.ZERO && currentPrice > BigDecimal.ZERO && totalPaidMinor >= 0L) {
+                "Enter positive quantity and prices, and a non-negative amount paid"
+            }
+            val asset = requireNotNull(observeAsset(existing.assetId).first()) { "Holding was not found" }
+            val currency =
+                observeCurrencies().first().firstOrNull { it.code == asset.quoteCurrency && it.enabled }
+                    ?: error("${asset.quoteCurrency} is not enabled")
+            val calculatedCostMinor =
+                quantity
+                    .multiply(
+                        unitCost,
+                    ).movePointRight(currency.decimals)
+                    .setScale(0, RoundingMode.HALF_UP)
+                    .longValueExact()
+            val feeMinor = (totalPaidMinor - calculatedCostMinor).coerceAtLeast(0L)
+            requireNotNull(ledger.findTransaction(existing.txnId)) { "The linked cash record is no longer active" }
+            val entry = ledger.entriesForTransaction(existing.txnId).singleOrNull() ?: error("The linked cash record is invalid")
+            val baseMinor = MoneyMath.baseMinor(-totalPaidMinor, currency.decimals, BigDecimal(entry.rateToBase))
+            val dateInstant =
+                date
+                    .atTime(12, 0)
+                    .atZone(cairo)
+                    .toInstant()
+                    .toEpochMilli()
+            val now = clock.millis()
+            val priceKey =
+                when {
+                    asset.type != "GOLD" -> "MANUAL:${asset.id}"
+                    asset.goldForm == "COIN" -> "GOLD_POUND"
+                    else -> "GOLD_${asset.symbolOrKarats.uppercase()}"
+                }
+            database.withTransaction {
+                check(
+                    assetDao.updateBoughtAssetTransaction(
+                        transactionId,
+                        date.toString(),
+                        quantity.toPlainString(),
+                        unitCost.toPlainString(),
+                        feeMinor,
+                        totalPaidMinor,
+                    ) ==
+                        1,
+                ) {
+                    "Purchase could not be updated"
+                }
+                check(
+                    assetDao.updateBoughtTradeDate(transactionId, date.toString(), dateInstant, now) == 1,
+                ) { "Linked cash record could not be updated" }
+                check(
+                    assetDao.updateBoughtTradeAmount(transactionId, -totalPaidMinor, baseMinor) == 1,
+                ) { "Linked cash amount could not be updated" }
+                assetDao.insertPrice(
+                    PriceSnapshotEntity(
+                        priceKey,
+                        asset.id.takeIf {
+                            asset.type != "GOLD"
+                        },
                         currentPrice.toPlainString(),
                         asset.quoteCurrency,
                         now,

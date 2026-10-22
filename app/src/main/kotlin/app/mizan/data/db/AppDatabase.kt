@@ -1291,6 +1291,37 @@ interface AssetDao {
         totalMinor: Long,
     ): Int
 
+    @Query(
+        "UPDATE asset_transactions SET date = :date, quantity = :quantity, unitPrice = :unitPrice, feeMinor = :feeMinor, totalMinor = :totalMinor WHERE id = :id AND kind = 'BUY' AND txnId IS NOT NULL AND deletedAt IS NULL",
+    )
+    suspend fun updateBoughtAssetTransaction(
+        id: String,
+        date: String,
+        quantity: String,
+        unitPrice: String,
+        feeMinor: Long,
+        totalMinor: Long,
+    ): Int
+
+    @Query(
+        "UPDATE transactions SET bookedDate = :date, bookedAt = :bookedAt, updatedAt = :updatedAt WHERE assetTxnId = :tradeId AND deletedAt IS NULL",
+    )
+    suspend fun updateBoughtTradeDate(
+        tradeId: String,
+        date: String,
+        bookedAt: Long,
+        updatedAt: Long,
+    ): Int
+
+    @Query(
+        "UPDATE entries SET amountMinor = :amountMinor, baseMinor = :baseMinor WHERE txnId = (SELECT id FROM transactions WHERE assetTxnId = :tradeId)",
+    )
+    suspend fun updateBoughtTradeAmount(
+        tradeId: String,
+        amountMinor: Long,
+        baseMinor: Long,
+    ): Int
+
     @Query("SELECT * FROM asset_transactions WHERE deletedAt IS NULL ORDER BY date, id")
     fun observeAllTransactions(): Flow<List<AssetTransactionEntity>>
 
@@ -1328,6 +1359,13 @@ interface AssetDao {
         id: String,
         now: Long,
     )
+
+    @Query("UPDATE assets SET archived = :archived, updatedAt = :now WHERE id = :id")
+    suspend fun setAssetArchived(
+        id: String,
+        archived: Boolean,
+        now: Long,
+    ): Int
 
     @androidx.room.Transaction
     suspend fun persistTrade(

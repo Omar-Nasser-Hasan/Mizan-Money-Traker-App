@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,6 +54,7 @@ fun v2MizanApp(
     val accountFilterId by remember(repository) { repository.observeV2AccountFilter() }.collectAsStateWithLifecycle(null)
     val lastAccountId by remember(repository) { repository.observeLastUsedAccountId() }.collectAsStateWithLifecycle(null)
     val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
     var navigation by rememberSaveable(stateSaver = V2NavigationState.Saver) { mutableStateOf(V2NavigationState()) }
     var selectedStatsPage by rememberSaveable { mutableStateOf("Cash flow") }
     var selectedStatsCategory by rememberSaveable { mutableStateOf<String?>(null) }
@@ -82,6 +85,7 @@ fun v2MizanApp(
     Scaffold(
         modifier = Modifier.widthIn(max = 1000.dp).fillMaxSize().safeDrawingPadding(),
         containerColor = LocalMzTokens.current.canvas,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             MzTopBar(
                 title =
@@ -473,6 +477,17 @@ fun v2MizanApp(
                     assetId = activeRoute.id,
                     hideAmounts = hideAmounts,
                     onTrade = { id, selling -> navigation = navigation.navigate(V2Route.AssetTrade(id, selling)) },
+                    onArchive = { id ->
+                        scope.launch {
+                            repository.archiveAsset(id)
+                            navigation = navigation.selectTab(V2Route.Wealth)
+                            if (snackbarHostState.showSnackbar("Holding archived", "Undo") ==
+                                androidx.compose.material3.SnackbarResult.ActionPerformed
+                            ) {
+                                repository.restoreAsset(id)
+                            }
+                        }
+                    },
                 )
             }
         } else if (activeRoute == V2Route.BuyAsset || activeRoute is V2Route.AssetTrade) {
