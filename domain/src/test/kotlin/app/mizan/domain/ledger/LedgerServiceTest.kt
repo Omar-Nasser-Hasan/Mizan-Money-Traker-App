@@ -22,6 +22,13 @@ class LedgerServiceTest {
         assertEquals("groceries", posting.transaction.categoryId)
     }
 
+    @Test fun manually_classified_investment_is_a_negative_non_expense_entry() {
+        val posting = service.postInvestment(InvestmentRequest("investment", "EGP", 12_345, 2, BigDecimal.ONE, instant, date))
+        assertEquals(TxnKind.INVESTMENT, posting.transaction.kind)
+        assertEquals(-12_345L, posting.entries.single().amountMinor)
+        assertEquals(null, posting.transaction.categoryId)
+    }
+
     @Test fun income_is_single_positive_entry() {
         val posting = service.postIncome(IncomeRequest("bank", "USD", 12_345, 2, BigDecimal("50"), instant, date))
         assertEquals(TxnKind.INCOME, posting.transaction.kind)

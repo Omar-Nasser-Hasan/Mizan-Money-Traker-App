@@ -24,6 +24,7 @@ enum class TxnKind {
     ASSET_BUY,
     ASSET_SELL,
     ASSET_INCOME,
+    INVESTMENT,
     ADJUSTMENT,
 }
 
@@ -73,6 +74,20 @@ data class ExpenseRequest(
     val currencyDecimals: Int,
     val rateToBase: BigDecimal,
     val categoryId: String,
+    val bookedAt: Instant,
+    val bookedDate: LocalDate,
+    val payeeId: String? = null,
+    val note: String = "",
+    val status: TxnStatus = TxnStatus.CLEARED,
+    val paymentType: PaymentType = PaymentType.CASH,
+)
+
+data class InvestmentRequest(
+    val accountId: String,
+    val currency: String,
+    val amountMinor: Long,
+    val currencyDecimals: Int,
+    val rateToBase: BigDecimal,
     val bookedAt: Instant,
     val bookedDate: LocalDate,
     val payeeId: String? = null,
@@ -180,6 +195,35 @@ class LedgerService(
                 request.bookedAt,
                 request.bookedDate,
                 request.categoryId,
+                request.payeeId,
+                request.note,
+                request.status,
+                request.paymentType,
+            )
+        return LedgerPosting(
+            transaction,
+            listOf(
+                entry(
+                    transaction.id,
+                    request.accountId,
+                    request.currency,
+                    -request.amountMinor,
+                    request.currencyDecimals,
+                    request.rateToBase,
+                ),
+            ),
+        )
+    }
+
+    fun postInvestment(request: InvestmentRequest): LedgerPosting {
+        require(request.amountMinor > 0) { "Investment amount must be positive" }
+        require(request.accountId.isNotBlank()) { "Investment account is required" }
+        val transaction =
+            transaction(
+                TxnKind.INVESTMENT,
+                request.bookedAt,
+                request.bookedDate,
+                null,
                 request.payeeId,
                 request.note,
                 request.status,
