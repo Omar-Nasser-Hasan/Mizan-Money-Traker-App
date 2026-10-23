@@ -11,6 +11,12 @@ data class HomeAccountValue(
     val egpMinor: Long,
 )
 
+data class HomeCashEntry(
+    val date: LocalDate,
+    val accountId: String,
+    val baseMinor: Long,
+)
+
 data class HomeDebtValue(
     val direction: String,
     val principalMinor: Long,
@@ -28,13 +34,14 @@ data class HomeSummary(
     val investedMinor: Long,
     val uncategorizedExpenseCount: Int,
     val accountTotals: List<HomeAccountValue>,
-    val sparkline: List<Long>,
+    val cashSparkline: List<Long>,
 )
 
 object HomeSummaryCalculator {
     fun calculate(
         records: Iterable<StatRecord>,
         accounts: Iterable<HomeAccountValue>,
+        cashEntries: Iterable<HomeCashEntry>,
         holdingsMinor: Long,
         debts: Iterable<HomeDebtValue>,
         investedMinor: Long,
@@ -45,18 +52,25 @@ object HomeSummaryCalculator {
         val rows = records.filterNot { it.deleted }.toList()
         val totals = accounts.toList()
         val cash = totals.sumOf { it.egpMinor }
+        val includedAccountIds = totals.map { it.accountId }.toSet()
+        val cashChangesByDay =
+            cashEntries
+                .asSequence()
+                .filter { it.accountId in includedAccountIds && it.date in thirtyDays.start..thirtyDays.end }
+                .groupBy { it.date }
+                .mapValues { (_, entries) -> entries.fold(0L) { total, entry -> Math.addExact(total, entry.baseMinor) } }
         val receivables = debts.filter { it.direction == "LENT" }.sumOf { (it.principalMinor - it.repaymentsMinor).coerceAtLeast(0) }
         val payables = debts.filter { it.direction == "BORROWED" }.sumOf { (it.principalMinor - it.repaymentsMinor).coerceAtLeast(0) }
         val current = StatsEngine.cashFlow(rows, month)
         val prior = StatsEngine.cashFlow(rows, comparison)
         val uncategorized = rows.count { it.kind == StatKind.EXPENSE && it.categoryId == null }
-        val openingCash = cash - rows.filter { it.date >= thirtyDays.start }.sumOf { it.baseMinor }
+        val openingCash = Math.subtractExact(cash, cashChangesByDay.values.fold(0L, Math::addExact))
         var runningCash = openingCash
         val trend =
             generateSequence(thirtyDays.start) { it.plusDays(1).takeIf { next -> next <= thirtyDays.end } }
                 .map { date ->
-                    runningCash += rows.filter { it.date == date }.sumOf { it.baseMinor }
-                    NetWorthMath.total(runningCash, holdingsMinor, receivables, payables)
+                    runningCash = Math.addExact(runningCash, cashChangesByDay[date] ?: 0L)
+                    runningCash
                 }.toList()
         return HomeSummary(
             netWorthMinor = NetWorthMath.total(cash, holdingsMinor, receivables, payables),
@@ -69,7 +83,7 @@ object HomeSummaryCalculator {
             investedMinor = investedMinor.coerceAtLeast(0L),
             uncategorizedExpenseCount = uncategorized,
             accountTotals = totals.sortedByDescending { it.egpMinor },
-            sparkline = trend,
+            cashSparkline = trend,
         )
     }
 }

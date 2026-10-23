@@ -76,6 +76,7 @@ import app.mizan.domain.plan.Recurrence
 import app.mizan.domain.plan.RecurrenceEngine
 import app.mizan.domain.stats.HomeAccountValue
 import app.mizan.domain.stats.HomeBanners
+import app.mizan.domain.stats.HomeCashEntry
 import app.mizan.domain.stats.HomeDebtValue
 import app.mizan.domain.stats.HomeSummary
 import app.mizan.domain.stats.HomeSummaryCalculator
@@ -351,18 +352,18 @@ private fun NetWorthHero(
                 AmountText(summary.netWorthMinor, "EGP", hideAmounts = hideAmounts, textStyle = MzTypography.amountSmall)
             }
             androidx.compose.material3.Text(
-                stringResource(R.string.home_net_worth_history),
+                stringResource(R.string.home_cash_history),
                 color = tokens.textDim,
                 style = MzTypography.bodySmall,
             )
             MzAreaChart(
-                summary.sparkline,
+                summary.cashSparkline,
                 Modifier.fillMaxWidth(),
                 hideAmounts = hideAmounts,
                 chartHeight = 100.dp,
                 xAxisLabels =
                     chartDateLabels(
-                        (0 until summary.sparkline.size).map { today.minusDays((summary.sparkline.lastIndex - it).toLong()) },
+                        (0 until summary.cashSparkline.size).map { today.minusDays((summary.cashSparkline.lastIndex - it).toLong()) },
                     ),
             )
             androidx.compose.material3.Text(
@@ -527,7 +528,7 @@ private fun RecentRow(
             "EXPENSE" -> AmountStyle.EXPENSE
             "INCOME", "ASSET_INCOME" -> AmountStyle.INCOME
             "TRANSFER" -> AmountStyle.TRANSFER
-            "ASSET_BUY", "ASSET_SELL" -> AmountStyle.INVESTMENT
+            "ASSET_BUY", "ASSET_SELL", "INVESTMENT" -> AmountStyle.INVESTMENT
             else -> AmountStyle.NEUTRAL
         }
     MzListRow(
@@ -650,12 +651,12 @@ private data class HomeUiData(
                     accounts.filter { it.includeInTotals }.map { account ->
                         HomeAccountValue(account.id, account.name, accountBuckets[account.id].orEmpty().sumOf { it.egpMinor })
                     },
+                    entries.map { HomeCashEntry(LocalDate.parse(it.bookedDate), it.accountId, it.baseMinor) },
                     holdings,
                     debtValues,
                     rows
                         .filter {
-                            it.kind ==
-                                "ASSET_BUY" &&
+                            it.kind in setOf("ASSET_BUY", "INVESTMENT") &&
                                 LocalDate.parse(it.bookedDate) in month.start..month.end
                         }.sumOf { abs(it.baseMinor) },
                     month,

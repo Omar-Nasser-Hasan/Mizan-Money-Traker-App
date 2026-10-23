@@ -17,7 +17,7 @@
     <string name="chart_axis_egp">EGP %1$s</string>
     <string name="home_cash_available">Cash available</string>
     <string name="home_net_worth">Net worth</string>
-    <string name="home_net_worth_history">Net worth · last 30 days · EGP</string>
+    <string name="home_cash_history">Cash balance · last 30 days · EGP</string>
     <string name="home_cash_flow_change">Cash flow vs last month · %1$s</string>
     <string name="settings_stats_targets">Statistics targets</string>
     <string name="settings_invest_target_explanation">Set the investing rate goal shown in Reports. Rates are measured over the selected Stats period.</string>
@@ -33,4 +33,26 @@
     <string name="p14_voice_no_speech">No speech was recognized. Try again.</string>
     <string name="p14_voice_online_only">Use online recognition only</string>
     <string name="p14_voice_online_info">Mizan tries on-device recognition first and can use your phone’s speech service online if an offline language pack is unavailable. Turn on online-only recognition to always use that service.</string>
+    <string name="wealth_inflation_title">After inflation</string>
+    <string name="wealth_inflation_cpi">CPI · %1$s %2$d</string>
+    <string name="wealth_inflation_monthly_cpi">MONTHLY CPI</string>
+    <string name="wealth_inflation_waiting">Egypt CPI data is not available yet. This section will calculate once the monthly CAPMAS series is cached.</string>
+    <string name="wealth_inflation_unavailable">A real return needs a complete portfolio value and dated investment contributions. Check that investment accounts and holding prices are up to date.</string>
+    <string name="wealth_inflation_calculating">Calculating your inflation-adjusted return…</string>
+    <string name="wealth_inflation_unlinked_investments">A reliable return cannot be calculated yet: these Investment records reduce account cash, but are not linked to valued holdings. The earlier loss figure could therefore be misleading.</string>
+    <string name="wealth_inflation_unlinked_amount">Unlinked Investment records</string>
+    <string name="entry_kind_investment">Investment</string>
+    <string name="entry_kind_investment_description">Classified as invested money, not an expense. Available for Investment accounts.</string>
+    <string name="entry_investment_account_required">Choose an Investment account to mark this as an investment.</string>
+    <string name="wealth_inflation_gain_loss">REAL GAIN / LOSS</string>
+    <string name="wealth_inflation_cumulative">CUMULATIVE REAL RETURN</string>
+    <string name="wealth_inflation_contributions">Inflation-adjusted contributions</string>
+    <string name="wealth_inflation_withdrawals">Inflation-adjusted withdrawals</string>
+    <string name="wealth_inflation_annualized">Annualized real return</string>
+    <string name="wealth_inflation_trend">Real gain trend · monthly</string>
+    <string name="wealth_inflation_source">CAPMAS urban CPI · monthly estimate · through %1$s</string>
+    <string name="wealth_inflation_stale_quotes">Some holding prices are stale; return uses the latest saved prices.</string>
+    <string name="wealth_net_worth_change">Net worth change · 30 days</string>
+    <string name="wealth_net_worth_change_note">Includes deposits, withdrawals, and holding value changes.</string>
+    <string name="wealth_net_worth_change_unavailable">—</string>
 </resources>

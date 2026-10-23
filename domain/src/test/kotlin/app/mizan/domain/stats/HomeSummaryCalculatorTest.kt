@@ -22,6 +22,14 @@ class HomeSummaryCalculatorTest {
             HomeSummaryCalculator.calculate(
                 records = records,
                 accounts = listOf(HomeAccountValue("cash", "Cash", 20_000_00), HomeAccountValue("bank", "Bank", 5_000_00)),
+                cashEntries =
+                    listOf(
+                        HomeCashEntry(today.minusDays(2), "cash", 12_580_00),
+                        HomeCashEntry(today.minusDays(1), "cash", -2_500_00),
+                        HomeCashEntry(today, "cash", -500_00),
+                        HomeCashEntry(today, "cash", -1_000_00),
+                        HomeCashEntry(today.minusDays(2), "excluded", -99_000_00),
+                    ),
                 holdingsMinor = 3_000_00,
                 debts = listOf(HomeDebtValue("LENT", 1_000_00, 200_00), HomeDebtValue("BORROWED", 700_00, 100_00)),
                 investedMinor = 1_000_00,
@@ -37,7 +45,9 @@ class HomeSummaryCalculatorTest {
         assertEquals(1_000_00, home.investedMinor)
         assertEquals(2, home.uncategorizedExpenseCount)
         assertEquals(listOf(20_000_00L, 5_000_00L), home.accountTotals.map { it.egpMinor })
-        assertEquals(30, home.sparkline.size)
+        assertEquals(30, home.cashSparkline.size)
+        assertEquals(16_420_00L, home.cashSparkline.first())
+        assertEquals(25_000_00L, home.cashSparkline.last())
     }
 
     @Test
