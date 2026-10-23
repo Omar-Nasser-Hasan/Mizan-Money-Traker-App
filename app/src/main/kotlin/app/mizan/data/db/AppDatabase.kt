@@ -414,6 +414,16 @@ data class RecordRow(
     val attachments: String,
 )
 
+data class UnlinkedInvestmentRecord(
+    val id: String,
+    val bookedDate: String,
+    val note: String,
+    val payeeName: String?,
+    val accountName: String,
+    val currency: String,
+    val amountMinor: Long,
+)
+
 /** One paging item per transaction; all matching entry details stay together across page boundaries. */
 data class PagedRecordRow(
     val id: String,
@@ -480,6 +490,8 @@ data class StatsEntryRow(
     val accountId: String,
     val baseMinor: Long,
     val txnId: String = "",
+    val kind: String = "",
+    val assetTxnId: String? = null,
 )
 
 data class DebtRepaymentTotal(
@@ -916,6 +928,12 @@ interface LedgerDao {
     @Query("SELECT * FROM entries WHERE txnId = :transactionId")
     suspend fun entriesForTransaction(transactionId: String): List<EntryEntity>
 
+    @Query("SELECT COUNT(*) FROM transactions WHERE assetTxnId = :assetTransactionId AND deletedAt IS NULL AND id != :exceptTransactionId")
+    suspend fun activeAssetLinkCount(
+        assetTransactionId: String,
+        exceptTransactionId: String,
+    ): Int
+
     @Query("SELECT * FROM record_labels WHERE txnId = :transactionId")
     suspend fun labelsForTransaction(transactionId: String): List<RecordLabelEntity>
 
@@ -1044,6 +1062,15 @@ interface LedgerDao {
         updatedAt: Long,
     )
 
+    @Query(
+        "UPDATE transactions SET assetTxnId = :assetTransactionId, updatedAt = :updatedAt WHERE id = :id AND kind = 'INVESTMENT' AND assetTxnId IS NULL AND deletedAt IS NULL",
+    )
+    suspend fun linkInvestmentToAssetLot(
+        id: String,
+        assetTransactionId: String,
+        updatedAt: Long,
+    ): Int
+
     @Query("DELETE FROM transactions WHERE deletedAt IS NOT NULL AND deletedAt < :before")
     suspend fun purgeDeleted(before: Long)
 
@@ -1151,6 +1178,20 @@ interface LedgerDao {
 
     @Query(
         """
+        SELECT t.id, t.bookedDate, t.note, p.name AS payeeName, a.name AS accountName, e.currency, ABS(e.amountMinor) AS amountMinor
+        FROM transactions t
+        JOIN entries e ON e.txnId = t.id
+        JOIN accounts a ON a.id = e.accountId
+        LEFT JOIN payees p ON p.id = t.payeeId
+        WHERE t.kind = 'INVESTMENT' AND t.assetTxnId IS NULL AND t.deletedAt IS NULL
+          AND e.amountMinor < 0 AND e.currency = :currency AND a.type = 'INVESTMENT'
+        ORDER BY t.bookedDate DESC, t.bookedAt DESC
+        """,
+    )
+    fun observeUnlinkedInvestmentRecords(currency: String): Flow<List<UnlinkedInvestmentRecord>>
+
+    @Query(
+        """
         SELECT t.id, e.id AS entryId, t.kind, t.bookedAt, t.bookedDate, t.categoryId, c.name AS categoryName, t.payeeId,
                p.name AS payeeName, t.note, t.status, t.paymentType, t.plannedId, t.debtId, t.assetTxnId, t.createdAt,
                t.updatedAt, e.accountId, a.name AS accountName, e.currency, e.amountMinor, e.rateToBase, e.baseMinor,
@@ -1215,7 +1256,7 @@ interface LedgerDao {
     fun observeStatsRows(): Flow<List<StatsRecordRow>>
 
     @Query(
-        "SELECT t.bookedDate AS bookedDate, e.accountId AS accountId, e.baseMinor AS baseMinor, t.id AS txnId FROM transactions t JOIN entries e ON e.txnId = t.id WHERE t.deletedAt IS NULL",
+        "SELECT t.bookedDate AS bookedDate, e.accountId AS accountId, e.baseMinor AS baseMinor, t.id AS txnId, t.kind AS kind, t.assetTxnId AS assetTxnId FROM transactions t JOIN entries e ON e.txnId = t.id WHERE t.deletedAt IS NULL",
     )
     fun observeStatsEntries(): Flow<List<StatsEntryRow>>
 
@@ -1277,6 +1318,12 @@ interface AssetDao {
 
     @Query("SELECT * FROM asset_transactions WHERE id = :id LIMIT 1")
     suspend fun assetTransaction(id: String): AssetTransactionEntity?
+
+    @Query("UPDATE asset_transactions SET deletedAt = :deletedAt WHERE id = :id")
+    suspend fun setAssetTransactionDeletedAt(
+        id: String,
+        deletedAt: Long?,
+    )
 
     @Query(
         "UPDATE asset_transactions SET date = :date, quantity = :quantity, unitPrice = :unitPrice, feeMinor = :feeMinor, totalMinor = :totalMinor WHERE id = :id AND assetId = :assetId AND kind = 'BUY' AND txnId IS NULL AND deletedAt IS NULL",

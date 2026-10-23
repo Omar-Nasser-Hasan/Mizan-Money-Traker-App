@@ -4,6 +4,7 @@ package app.mizan.worker
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import app.mizan.data.inflation.InflationRepository
 import app.mizan.data.repository.MizanRepository
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -28,4 +29,6 @@ class FxRefreshWorker(
 @InstallIn(SingletonComponent::class)
 interface WorkerEntryPoint {
     fun repository(): MizanRepository
+
+    fun inflationRepository(): InflationRepository
 }

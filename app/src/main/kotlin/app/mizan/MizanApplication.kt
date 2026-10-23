@@ -7,10 +7,12 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import app.mizan.data.inflation.InflationRepository
 import app.mizan.data.repository.MizanRepository
 import app.mizan.notify.NotificationChannels
 import app.mizan.worker.DailyReminderScheduler
 import app.mizan.worker.FxRefreshWorker
+import app.mizan.worker.InflationRefreshWorker
 import app.mizan.worker.TrashPurgeWorker
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
@@ -25,6 +27,8 @@ import javax.inject.Inject
 @HiltAndroidApp
 class MizanApplication : Application() {
     @Inject lateinit var repository: MizanRepository
+
+    @Inject lateinit var inflationRepository: InflationRepository
 
     override fun onCreate() {
         super.onCreate()
@@ -50,6 +54,7 @@ class MizanApplication : Application() {
             repository.seedReferenceData()
             repository.refreshFxIfMissingOrStale()
             repository.refreshGoldPricesIfStale()
+            inflationRepository.refreshIfStale()
             if (repository.dailyExpenseReminderEnabled()) {
                 DailyReminderScheduler.schedule(this@MizanApplication, repository.dailyExpenseReminderTime())
             }
@@ -62,6 +67,13 @@ class MizanApplication : Application() {
             "daily-fx-refresh",
             ExistingPeriodicWorkPolicy.KEEP,
             request,
+        )
+        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
+            "capmas-inflation-refresh",
+            ExistingPeriodicWorkPolicy.KEEP,
+            PeriodicWorkRequestBuilder<InflationRefreshWorker>(30, TimeUnit.DAYS)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .build(),
         )
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(
             "trash-purge",

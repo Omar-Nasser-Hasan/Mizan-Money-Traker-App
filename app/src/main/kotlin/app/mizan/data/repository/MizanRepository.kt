@@ -58,6 +58,7 @@ import app.mizan.data.db.SplitLineEntity
 import app.mizan.data.db.SplitTemplateEntity
 import app.mizan.data.db.StatsRecordRow
 import app.mizan.data.db.TxnEntity
+import app.mizan.data.db.UnlinkedInvestmentRecord
 import app.mizan.data.io.CsvExport
 import app.mizan.data.io.PdfExport
 import app.mizan.data.io.XlsxExport
@@ -904,6 +905,44 @@ class MizanRepository
 
         fun observeAssets(): Flow<List<AssetEntity>> = assetDao.observeAssets()
 
+        fun observeUnlinkedInvestmentRecords(currency: String): Flow<List<UnlinkedInvestmentRecord>> =
+            ledger.observeUnlinkedInvestmentRecords(currency)
+
+        /** Links existing Investment records to one selected buy lot atomically. */
+        suspend fun linkInvestmentRecordsToLot(
+            assetTransactionId: String,
+            transactionIds: Set<String>,
+        ) {
+            require(transactionIds.isNotEmpty()) { "Select at least one Investment record" }
+            val lot = requireNotNull(assetDao.assetTransaction(assetTransactionId)) { "Holding lot was not found" }
+            require(
+                lot.kind == AssetTransactionKind.BUY.name && lot.deletedAt == null,
+            ) { "Only an active buy lot can receive linked records" }
+            val asset = requireNotNull(assetDao.observeAsset(lot.assetId).first()) { "Holding was not found" }
+            val now = clock.millis()
+            database.withTransaction {
+                transactionIds.forEach { transactionId ->
+                    val transaction = requireNotNull(ledger.findTransaction(transactionId)) { "Investment record was not found" }
+                    require(transaction.kind == TxnKind.INVESTMENT.name && transaction.assetTxnId == null) {
+                        "Only unlinked Investment records can be linked"
+                    }
+                    val entries = ledger.entriesForTransaction(transactionId)
+                    require(entries.size == 1 && entries.single().amountMinor < 0L) {
+                        "Investment record must have one cash-outflow entry"
+                    }
+                    val entry = entries.single()
+                    require(asset.quoteCurrency == entry.currency) {
+                        "Lot currency must match the Investment record currency"
+                    }
+                    val account = requireNotNull(accounts.find(entry.accountId)) { "Investment account was not found" }
+                    require(account.type == "INVESTMENT") { "Record must belong to an Investment account" }
+                    check(ledger.linkInvestmentToAssetLot(transaction.id, lot.id, now) == 1) {
+                        "Investment record changed before it could be linked"
+                    }
+                }
+            }
+        }
+
         fun observeAsset(id: String): Flow<AssetEntity?> = assetDao.observeAsset(id)
 
         fun observeAssetTransactions(id: String): Flow<List<AssetTransactionEntity>> = assetDao.observeTransactions(id)
@@ -1620,7 +1659,15 @@ class MizanRepository
             database.withTransaction {
                 val transaction = ledger.findTransaction(id) ?: return@withTransaction
                 val entries = ledger.entriesForTransaction(id)
-                ledger.softDelete(id, clock.millis())
+                val deletedAt = clock.millis()
+                ledger.softDelete(id, deletedAt)
+                transaction.assetTxnId?.let { linkedLotId ->
+                    val linkedLot = assetDao.assetTransaction(linkedLotId)
+                    val linkedPurchaseIsDeleted = linkedLot?.txnId?.let { ledger.findTransaction(it) == null } == true
+                    if (linkedLot != null && linkedPurchaseIsDeleted && ledger.activeAssetLinkCount(linkedLotId, id) == 0) {
+                        assetDao.setAssetTransactionDeletedAt(linkedLotId, deletedAt)
+                    }
+                }
                 applyPaymentSourceDelta(transaction.kind, transaction.paymentType, entries, reverse = true)
             }
         }
@@ -1629,6 +1676,9 @@ class MizanRepository
             database.withTransaction {
                 val transaction = ledger.findDeletedTransaction(id) ?: return@withTransaction
                 ledger.restore(id, clock.millis())
+                transaction.assetTxnId?.let { linkedLotId ->
+                    if (assetDao.assetTransaction(linkedLotId)?.deletedAt != null) assetDao.setAssetTransactionDeletedAt(linkedLotId, null)
+                }
                 applyPaymentSourceDelta(transaction.kind, transaction.paymentType, ledger.entriesForTransaction(id), reverse = false)
             }
         }

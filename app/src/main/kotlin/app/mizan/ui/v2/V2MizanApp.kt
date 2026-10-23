@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.mizan.R
+import app.mizan.data.inflation.InflationRepository
 import app.mizan.data.repository.MizanRepository
 import kotlinx.coroutines.launch
 
@@ -45,6 +46,7 @@ import kotlinx.coroutines.launch
 fun v2MizanApp(
     repository: MizanRepository,
     quickAction: String? = null,
+    inflationRepository: InflationRepository? = null,
 ) {
     val accounts by remember(repository) { repository.observeAccounts() }.collectAsStateWithLifecycle(emptyList())
     val hideAmounts by remember(repository) { repository.observeHideAmounts() }.collectAsStateWithLifecycle(false)
@@ -347,6 +349,7 @@ fun v2MizanApp(
             Box(Modifier.padding(padding)) {
                 V2WealthScreen(
                     repository = repository,
+                    inflationRepository = inflationRepository,
                     hideAmounts = hideAmounts,
                     onOpenAccount = { id -> navigation = navigation.navigate(V2Route.AccountDetail(id)) },
                     onOpenHolding = { id -> navigation = navigation.navigate(V2Route.AssetDetail(id)) },

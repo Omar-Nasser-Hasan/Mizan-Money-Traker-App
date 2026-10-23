@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import app.mizan.data.inflation.InflationRepository
 import app.mizan.data.repository.MizanRepository
 import app.mizan.quick.EXTRA_QUICK_ACTION
 import app.mizan.security.AppLock
@@ -31,6 +32,8 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class MainActivity : FragmentActivity() {
     @Inject lateinit var repository: MizanRepository
+
+    @Inject lateinit var inflationRepository: InflationRepository
     private lateinit var appLock: AppLock
     private val startup = MutableStateFlow<StartupSettings?>(null)
 
@@ -87,7 +90,11 @@ class MainActivity : FragmentActivity() {
                                     }
 
                                     else -> {
-                                        v2MizanApp(repository, intent.getStringExtra(EXTRA_QUICK_ACTION))
+                                        v2MizanApp(
+                                            repository = repository,
+                                            quickAction = intent.getStringExtra(EXTRA_QUICK_ACTION),
+                                            inflationRepository = inflationRepository,
+                                        )
                                     }
                                 }
                             }
