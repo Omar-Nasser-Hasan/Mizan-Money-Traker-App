@@ -45,3 +45,11 @@
 - Other-currency rows show no FX rate age (`V2WealthScreen.kt:343`). SPEC 8 requires the age on every price.
 - Investment-link lot chips in asset detail (not yet committed) show amounts while hide-amounts is on.
 - Chart options without a caller yet, to be wired in Step 4: `includeZeroBaseline`, `chartSlotCount`, and the bar chart's `hideAmounts`, `xAxisLabels` and `pointLabels`.
+
+## Open: amount input outside Entry
+
+- Voice, SMS, import, onboarding, record filter, report, goal, plan and debt amount fields still use their own parsers, looser than Entry's: the voice parser reads a comma as a decimal point, and SMS and CSV import drop commas without checking the grouping.
+
+## Open: Entry amounts that ignore Hide amounts
+
+- On the Entry screen, the Transfer market suggestion, the income split lines and sheet, and the budget line still show amounts, in minor units, while Hide amounts is on.

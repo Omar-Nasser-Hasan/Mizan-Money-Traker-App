@@ -55,4 +55,22 @@
     <string name="wealth_net_worth_change">Holdings gain/loss · all holdings</string>
     <string name="wealth_net_worth_change_note">Combined value compared with combined cost basis.</string>
     <string name="wealth_net_worth_change_unavailable">—</string>
+    <string name="entry_amount_label">Amount or calculation</string>
+    <string name="entry_amount_invalid_character">Use only digits, separators and + − × ÷. Remove spaces, letters and currency names.</string>
+    <string name="entry_amount_bad_grouping">Use commas only for thousands, as in 1,000 or 12,500.</string>
+    <string name="entry_amount_malformed_number">Put digits on both sides of the decimal point, as in 0.5.</string>
+    <plurals name="entry_amount_too_many_decimals">
+        <item quantity="one">%1$s allows %2$d decimal place.</item>
+        <item quantity="other">%1$s allows at most %2$d decimal places.</item>
+    </plurals>
+    <string name="entry_amount_no_decimals">%1$s has no decimal places.</string>
+    <string name="entry_amount_incomplete">Finish the calculation.</string>
+    <string name="entry_amount_divide_by_zero">You can\'t divide by zero.</string>
+    <string name="entry_amount_not_positive">The amount must be more than zero.</string>
+    <string name="entry_amount_too_large">The amount is too large.</string>
+    <string name="entry_discard_action">Discard changes</string>
+    <string name="entry_discard_title">Discard changes?</string>
+    <string name="entry_discard_message">Your edits won\'t be saved.</string>
+    <string name="entry_discard_confirm">Discard</string>
+    <string name="entry_discard_keep">Keep editing</string>
 </resources>

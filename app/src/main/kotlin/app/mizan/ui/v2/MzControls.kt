@@ -47,8 +47,11 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -56,6 +59,8 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
@@ -204,6 +209,8 @@ fun MzInput(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     singleLine: Boolean = true,
+    errorText: String? = null,
+    masked: Boolean = false,
 ) {
     val tokens = LocalMzTokens.current
     var focused by remember { mutableStateOf(false) }
@@ -232,17 +239,30 @@ fun MzInput(
                         )
                     }.onFocusChanged { focused = it.isFocused }
                     .padding(horizontal = 16.dp, vertical = 16.dp)
-                    .semantics { contentDescription = label },
+                    .semantics {
+                        contentDescription = label
+                        if (errorText != null) error(errorText)
+                    },
             enabled = enabled,
             textStyle = MzTypography.body.copy(color = tokens.text, textDirection = TextDirection.Content),
             cursorBrush = SolidColor(tokens.champagne),
             singleLine = singleLine,
+            visualTransformation = if (masked) PasswordVisualTransformation() else VisualTransformation.None,
             decorationBox = { innerTextField ->
                 Box(contentAlignment = Alignment.CenterStart) {
                     innerTextField()
                 }
             },
         )
+        if (errorText != null) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                errorText,
+                color = tokens.warning,
+                style = MzTypography.bodySmall,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
     }
 }
 
@@ -322,7 +342,7 @@ fun MzToggle(
 fun MzKeypad(
     onKey: (String) -> Unit,
     modifier: Modifier = Modifier,
-    keys: List<String> = listOf("7", "8", "9", "÷", "4", "5", "6", "×", "1", "2", "3", "−", ".", "0", "⌫", "+"),
+    keys: List<String> = listOf("7", "8", "9", "÷", "4", "5", "6", "×", "1", "2", "3", "−", ".", "0", "⌫", "+", "="),
 ) {
     val tokens = LocalMzTokens.current
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -333,7 +353,7 @@ fun MzKeypad(
                     Surface(
                         modifier =
                             Modifier
-                                .weight(1f)
+                                .weight(if (row.size == 1) 4f else 1f)
                                 .height(64.dp)
                                 .clip(MzShapes.inner)
                                 .clickable { onKey(key) },

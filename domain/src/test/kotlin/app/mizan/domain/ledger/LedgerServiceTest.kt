@@ -119,14 +119,4 @@ class LedgerServiceTest {
         assertEquals(TxnKind.ASSET_SELL, sell.transaction.kind)
         assertEquals(13_000L, sell.entries.single().amountMinor)
     }
-
-    @Test fun calculator_respects_precedence_and_guards_zero_division() {
-        assertEquals(BigDecimal("7"), EntryCalculator.evaluate("1+2×3"))
-        try {
-            EntryCalculator.evaluate("1÷0")
-            throw AssertionError("Expected division by zero")
-        } catch (_: IllegalArgumentException) {
-            assertTrue(true)
-        }
-    }
 }

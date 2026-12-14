@@ -1,5 +1,12 @@
 # Changelog
 
+## Amount entry: strict parsing
+
+- "," and "٬" are accepted as thousands separators only, with valid grouping: "1,000" is one thousand, while "1,5", "12,50" and "1,00,000" are errors.
+- The Entry amount can be typed or pasted as a calculation, including Arabic-Indic digits and "٫", and the keypad has an "=" key. Only the final result is rounded (HALF_UP); a typed number with more decimals than the currency allows is an error instead of being rounded. The keypad's minus sign is now parsed.
+- Invalid input shows an inline error that TalkBack announces, and disables Save. Transfer fee and amount received follow the same rules instead of silently becoming no fee or the market suggestion. The three amount fields are masked while Hide amounts is on.
+- Editing a saved record has a Discard changes action with confirmation; discarding leaves the original untouched.
+
 ## Wealth inflation view and chart options (build repair)
 
 - Repaired the build: HEAD passed an inflation repository to a Wealth screen that did not accept it yet.

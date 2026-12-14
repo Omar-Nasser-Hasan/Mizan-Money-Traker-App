@@ -23,7 +23,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,9 +36,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.mizan.R
 import app.mizan.data.db.AccountEntity
 import app.mizan.data.db.BudgetEntity
 import app.mizan.data.db.CategoryEntity
@@ -44,6 +48,7 @@ import app.mizan.data.db.LabelEntity
 import app.mizan.data.db.PlannedPaymentEntity
 import app.mizan.data.db.RecordTemplateEntity
 import app.mizan.data.repository.MizanRepository
+import app.mizan.domain.ledger.EntryAmount
 import app.mizan.domain.ledger.EntryCalculator
 import app.mizan.domain.ledger.ExpenseRequest
 import app.mizan.domain.ledger.IncomeAllocation
@@ -130,6 +135,7 @@ fun V2EntryScreen(
     var feeExpression by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     var duplicateConfirmed by remember { mutableStateOf(false) }
+    var confirmDiscardEdit by remember(editTransactionId) { mutableStateOf(false) }
     var showMore by remember { mutableStateOf(false) }
     var showCategoryPicker by remember { mutableStateOf(false) }
     var expandedCategoryParentId by remember { mutableStateOf<String?>(null) }
@@ -185,8 +191,10 @@ fun V2EntryScreen(
     val targetMarketRateFlow = remember(targetCurrency) { repository.observeMarketRate(targetCurrency) }
     val sourceMarketRate by sourceMarketRateFlow.collectAsStateWithLifecycle(null)
     val targetMarketRate by targetMarketRateFlow.collectAsStateWithLifecycle(null)
-    val amount = runCatching { EntryCalculator.minorUnits(expression, decimals) }.getOrDefault(0L)
-    val feeAmount = runCatching { EntryCalculator.minorUnits(feeExpression, decimals) }.getOrDefault(0L)
+    val amountResult = EntryCalculator.parse(expression, decimals)
+    val amount = (amountResult as? EntryAmount.Valid)?.minor ?: 0L
+    val feeResult = EntryCalculator.parse(feeExpression, decimals)
+    val feeAmount = (feeResult as? EntryAmount.Valid)?.minor ?: 0L
     val suggestedReceived =
         if (amount > 0L && sourceMarketRate != null && targetMarketRate != null) {
             runCatching {
@@ -208,8 +216,16 @@ fun V2EntryScreen(
     val inboxDraft by remember(repository, inboxDraftId.orEmpty()) {
         repository.observeInboxDraft(inboxDraftId.orEmpty())
     }.collectAsStateWithLifecycle(null)
+    val receivedResult = EntryCalculator.parse(receivedExpression, targetDecimals)
     val receivedAmount =
-        runCatching { EntryCalculator.minorUnits(receivedExpression, targetDecimals) }.getOrNull() ?: suggestedReceived ?: 0L
+        when (receivedResult) {
+            is EntryAmount.Valid -> receivedResult.minor
+            is EntryAmount.Invalid -> if (receivedResult.error == EntryAmount.Error.EMPTY) suggestedReceived ?: 0L else 0L
+        }
+    val amountError = entryAmountError(amountResult, currency, decimals)
+    val feeError = entryAmountError(feeResult, currency, decimals)
+    val receivedError = entryAmountError(receivedResult, targetCurrency, targetDecimals)
+    val canSave = amountResult is EntryAmount.Valid && (kind != "TRANSFER" || (feeError == null && receivedError == null))
     val activeSplitLines =
         customSplitLines
             ?: persistedLines.map { SplitLine(it.id, it.templateId, it.accountId, SplitMode.valueOf(it.mode), it.value) }
@@ -344,10 +360,6 @@ fun V2EntryScreen(
                 message = "Choose an account for this payment source."
                 return
             }
-        if (amount <= 0L) {
-            message = "Enter an amount"
-            return
-        }
         if (kind == "TRANSFER" && receivedAmount <= 0L) {
             message = "Enter an amount received"
             return
@@ -522,6 +534,15 @@ fun V2EntryScreen(
             }
         }
         item {
+            MzInput(
+                expression,
+                { expression = it },
+                stringResource(R.string.entry_amount_label),
+                errorText = amountError,
+                masked = hideAmounts,
+            )
+        }
+        item {
             AmountText(
                 amount,
                 currency,
@@ -536,7 +557,23 @@ fun V2EntryScreen(
                 textStyle = MzTypography.hero,
             )
         }
-        item { MzKeypad(onKey = { key -> expression = if (key == "⌫") expression.dropLast(1) else expression + key }) }
+        item {
+            MzKeypad(onKey = { key ->
+                when (key) {
+                    "⌫" -> {
+                        expression = expression.dropLast(1)
+                    }
+
+                    "=" -> {
+                        EntryCalculator.resultText(expression, decimals)?.let { expression = it }
+                    }
+
+                    else -> {
+                        expression += key
+                    }
+                }
+            })
+        }
         if (kind == "EXPENSE") {
             item { Text("Paid with", style = MzTypography.labelCaps) }
             item {
@@ -682,6 +719,8 @@ fun V2EntryScreen(
                     value = receivedExpression,
                     onValueChange = { receivedExpression = it },
                     label = "Amount received in $targetCurrency (market suggestion: ${suggestedReceived ?: "unavailable"})",
+                    errorText = receivedError,
+                    masked = hideAmounts,
                 )
             }
             item {
@@ -689,6 +728,8 @@ fun V2EntryScreen(
                     value = feeExpression,
                     onValueChange = { feeExpression = it },
                     label = "Optional fee in $currency",
+                    errorText = feeError,
+                    masked = hideAmounts,
                 )
             }
             item {
@@ -714,13 +755,50 @@ fun V2EntryScreen(
             }
             item { Text("Not income or expense", color = LocalMzTokens.current.textDim, style = MzTypography.bodySmall) }
         }
-        item { MzButton("Save", { scope.launch { saveEntry(keepOpen = false) } }, modifier = Modifier.fillMaxWidth()) }
+        if (editTransactionId != null) {
+            item {
+                MzButton(
+                    stringResource(R.string.entry_discard_action),
+                    { confirmDiscardEdit = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MzButtonStyle.GHOST,
+                )
+            }
+        }
         item {
-            MzButton("Save and add another", {
-                scope.launch { saveEntry(keepOpen = true) }
-            }, style = MzButtonStyle.SECONDARY, modifier = Modifier.fillMaxWidth())
+            MzButton(
+                "Save",
+                { scope.launch { saveEntry(keepOpen = false) } },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = canSave,
+            )
+        }
+        item {
+            MzButton(
+                "Save and add another",
+                { scope.launch { saveEntry(keepOpen = true) } },
+                modifier = Modifier.fillMaxWidth(),
+                style = MzButtonStyle.SECONDARY,
+                enabled = canSave,
+            )
         }
         if (message.isNotBlank()) item { Text(message, color = LocalMzTokens.current.warning) }
+    }
+    if (confirmDiscardEdit) {
+        AlertDialog(
+            onDismissRequest = { confirmDiscardEdit = false },
+            title = { Text(stringResource(R.string.entry_discard_title)) },
+            text = { Text(stringResource(R.string.entry_discard_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDiscardEdit = false
+                    onDone()
+                }) { Text(stringResource(R.string.entry_discard_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDiscardEdit = false }) { Text(stringResource(R.string.entry_discard_keep)) }
+            },
+        )
     }
     if (showDatePicker) {
         MzDatePickerSheet(
@@ -954,6 +1032,55 @@ fun V2EntryScreen(
         }
     }
 }
+
+/** The inline message for a rejected amount; an empty field shows none. */
+@Composable
+private fun entryAmountError(
+    result: EntryAmount,
+    currency: String,
+    decimals: Int,
+): String? =
+    when ((result as? EntryAmount.Invalid)?.error) {
+        null, EntryAmount.Error.EMPTY -> {
+            null
+        }
+
+        EntryAmount.Error.INVALID_CHARACTER -> {
+            stringResource(R.string.entry_amount_invalid_character)
+        }
+
+        EntryAmount.Error.BAD_GROUPING -> {
+            stringResource(R.string.entry_amount_bad_grouping)
+        }
+
+        EntryAmount.Error.MALFORMED_NUMBER -> {
+            stringResource(R.string.entry_amount_malformed_number)
+        }
+
+        EntryAmount.Error.TOO_MANY_DECIMALS -> {
+            if (decimals == 0) {
+                stringResource(R.string.entry_amount_no_decimals, currency)
+            } else {
+                pluralStringResource(R.plurals.entry_amount_too_many_decimals, decimals, currency, decimals)
+            }
+        }
+
+        EntryAmount.Error.INCOMPLETE -> {
+            stringResource(R.string.entry_amount_incomplete)
+        }
+
+        EntryAmount.Error.DIVIDE_BY_ZERO -> {
+            stringResource(R.string.entry_amount_divide_by_zero)
+        }
+
+        EntryAmount.Error.NOT_POSITIVE -> {
+            stringResource(R.string.entry_amount_not_positive)
+        }
+
+        EntryAmount.Error.TOO_LARGE -> {
+            stringResource(R.string.entry_amount_too_large)
+        }
+    }
 
 @Composable
 private fun AccountChips(

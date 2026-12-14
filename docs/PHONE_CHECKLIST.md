@@ -17,6 +17,8 @@ Overlapping entries may share one check and the same evidence. Do not repeat per
 - Open the period sheet, choose Day and then Week, and confirm Apply is enabled and returns to the matching period.
 - Open the Inbox and compare each filter chip count with the visible matching draft count.
 - Open the Records filter sheet and confirm “Show N records” matches the filtered SQL result count.
+- Open a saved record in Edit, change a value without saving, tap Discard changes and confirm the confirmation dialog; expect the original to remain unchanged and absent from Trash.
+- Type 1,000 and ١٬٠٠٠ in an expense and confirm EGP 1,000.00; then type 1,5 and expect an error with Save disabled, and turn Hide amounts on and expect the typed amount masked.
 - Search Records by payee and confirm matches update while typing and an unmatched query shows the empty state.
 - Swipe a record to Edit, save it, then swipe another to Delete and Undo; expect the edit to persist and the deleted row to return.
 - Open an expense detail and confirm kind, amount, category, account, date, and payee are shown.

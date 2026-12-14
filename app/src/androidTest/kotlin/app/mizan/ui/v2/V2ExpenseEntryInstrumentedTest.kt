@@ -1,13 +1,26 @@
 // Copyright (c) 2026 Mizan contributors
 package app.mizan.ui.v2
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.mizan.data.repository.MizanRepository
@@ -383,5 +396,168 @@ class V2ExpenseEntryInstrumentedTest {
                     .any { it.id == original.transaction.id }
             },
         )
+    }
+
+    @Test
+    fun cancel_edit_keeps_the_original_record_and_does_not_create_trash() {
+        val original =
+            runBlocking {
+                val posting =
+                    app.mizan.domain.ledger.LedgerService().postExpense(
+                        app.mizan.domain.ledger.ExpenseRequest(
+                            accountId = accountId,
+                            currency = "EGP",
+                            amountMinor = 100,
+                            currencyDecimals = 2,
+                            rateToBase = java.math.BigDecimal.ONE,
+                            categoryId = "groceries",
+                            bookedAt = java.time.Instant.now(),
+                            bookedDate = java.time.LocalDate.now(java.time.ZoneId.of("Africa/Cairo")),
+                        ),
+                    )
+                repository.post(posting)
+                posting
+            }
+        val completed = AtomicInteger()
+        compose.setContent {
+            MizanTheme {
+                V2EntryScreen(
+                    repository = repository,
+                    initialKind = "EXPENSE",
+                    lastAccountId = accountId,
+                    hideAmounts = false,
+                    editTransactionId = original.transaction.id,
+                    onDone = { completed.incrementAndGet() },
+                )
+            }
+        }
+
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose
+                .onAllNodesWithContentDescription("− EGP 1.00", useUnmergedTree = true)
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        compose.onNode(hasSetTextAction() and hasContentDescription("Amount or calculation")).performTextReplacement("5")
+        compose.onNodeWithText("Discard changes", useUnmergedTree = true).performScrollTo().performClick()
+        compose.onNodeWithText("Discard", useUnmergedTree = true).performClick()
+        compose.waitUntil(timeoutMillis = 10_000) { completed.get() == 1 }
+
+        val current = runBlocking { database.ledgerDao().observeRowsForTransaction(original.transaction.id).first() }
+        assertEquals(1, current.size)
+        assertEquals(-100L, current.single().amountMinor)
+        assertTrue(
+            runBlocking {
+                database
+                    .ledgerDao()
+                    .observeTrash()
+                    .first()
+                    .none { it.id == original.transaction.id }
+            },
+        )
+    }
+
+    @Test
+    fun typed_thousands_separator_saves_one_thousand_pounds() {
+        val completed = AtomicInteger()
+        compose.setContent {
+            MizanTheme {
+                V2EntryScreen(repository, "EXPENSE", accountId, hideAmounts = false, onDone = { completed.incrementAndGet() })
+            }
+        }
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithText(accountName).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        amountField().performTextInput("1,000")
+        compose.onNodeWithContentDescription("− EGP 1,000.00", useUnmergedTree = true).assertExists()
+        scrollTo(hasText("Groceries"))
+        compose.onNodeWithText("Groceries").performClick()
+        scrollTo(hasText("Save"))
+        compose.onNodeWithText("Save").performClick()
+        compose.waitUntil(timeoutMillis = 10_000) { completed.get() == 1 }
+
+        val saved =
+            runBlocking {
+                database
+                    .ledgerDao()
+                    .observeRecent(100)
+                    .first()
+                    .single { it.accountId == accountId }
+            }
+        assertEquals(-100_000L, saved.amountMinor)
+    }
+
+    @Test
+    fun invalid_grouping_disables_save_and_reports_the_error() {
+        compose.setContent {
+            MizanTheme {
+                V2EntryScreen(repository, "EXPENSE", accountId, hideAmounts = false, onDone = {})
+            }
+        }
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithText(accountName).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        amountField().performTextInput("1,5")
+        compose.onNodeWithText("Use commas only for thousands, as in 1,000 or 12,500.").assertExists()
+        amountField().assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error))
+        scrollTo(hasText("Save"))
+        compose.onNodeWithText("Save").assertIsNotEnabled()
+        scrollTo(hasText("Save and add another"))
+        compose.onNodeWithText("Save and add another").assertIsNotEnabled()
+
+        scrollTo(hasContentDescription("Amount or calculation"))
+        amountField().performTextReplacement("١٬٠٠٠")
+        compose.onNodeWithContentDescription("− EGP 1,000.00", useUnmergedTree = true).assertExists()
+        scrollTo(hasText("Save"))
+        compose.onNodeWithText("Save").assertIsEnabled()
+    }
+
+    @Test
+    fun invalid_transfer_fee_disables_save() {
+        compose.setContent {
+            MizanTheme {
+                V2EntryScreen(repository, "TRANSFER", accountId, hideAmounts = false, onDone = {})
+            }
+        }
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithText(accountName).fetchSemanticsNodes().isNotEmpty()
+        }
+        val fee = hasSetTextAction() and hasContentDescription("Optional fee in EGP")
+
+        amountField().performTextInput("100")
+        scrollTo(fee)
+        compose.onNode(fee).performTextInput("1,5")
+        scrollTo(hasText("Save"))
+        compose.onNodeWithText("Save").assertIsNotEnabled()
+        scrollTo(hasText("Save and add another"))
+        compose.onNodeWithText("Save and add another").assertIsNotEnabled()
+
+        scrollTo(fee)
+        compose.onNode(fee).performTextReplacement("1.50")
+        scrollTo(hasText("Save"))
+        compose.onNodeWithText("Save").assertIsEnabled()
+    }
+
+    @Test
+    fun hide_amounts_masks_the_typed_amount() {
+        compose.setContent {
+            MizanTheme {
+                V2EntryScreen(repository, "EXPENSE", accountId, hideAmounts = true, onDone = {})
+            }
+        }
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithText(accountName).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        amountField().performTextInput("1,000")
+        amountField().assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password))
+    }
+
+    private fun amountField() = compose.onNode(hasSetTextAction() and hasContentDescription("Amount or calculation"))
+
+    private fun scrollTo(matcher: SemanticsMatcher) {
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(matcher)
     }
 }

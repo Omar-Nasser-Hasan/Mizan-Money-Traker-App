@@ -129,3 +129,14 @@
 - The after-inflation investment return covers included Investment-account cash and priced holdings. Ordinary Cash/Bank account balances, income, and expenses are outside this portfolio calculation; only transfers crossing the Investment-account boundary and external asset trades are contributions or distributions. Debts are excluded from investment performance. Monthly CPI and stored transaction/FX history set the available precision and history length.
 - The Wealth summary gain/loss aggregates current market value minus cost basis across all current holdings. Its percentage divides that combined gain/loss by the combined cost basis; cash balances and income are not included.
 - Other-currency Wealth rows include nonzero currency buckets from active accounts opted into `includeInTotals`; explicitly excluded or archived accounts remain excluded from Wealth. Each row uses all locally saved FX observations for its average, high, low, rate change, and history chart.
+
+## Amount entry parsing
+
+- "," and "٬" are thousands separators only: a first group of 1 to 3 digits that does not start with 0, then groups of exactly 3, in the integer part. Anything else is an error; a decimal comma is never guessed.
+- "." and "٫" are the only decimal points and need digits on both sides. A typed number with more decimals than the currency's minor units, trailing zeros included, is rejected rather than rounded.
+- A calculation uses + − × ÷ (or ASCII - * /) with normal precedence and an optional final "=". It has no spaces, brackets or negative operands. Division keeps 34 significant digits; only the final result is rounded HALF_UP to the currency's minor units. Dividing by zero is an error.
+- Typing and pasting use the same parser. Only outer whitespace, no-break spaces included, is trimmed; letters, currency codes or symbols and any other character are errors.
+- Zero, negative results and values beyond a Long are errors. A record's sign comes from its kind, never from the amount. An empty amount keeps Save disabled without an error.
+- Arabic-Indic (٠-٩) and Eastern Arabic-Indic (۰-۹) digits, also mixed with Latin digits, are normalised. Other digit scripts are rejected.
+- The "=" key replaces the text with the rounded result, without trailing zeros, and does nothing while the input is invalid.
+- A blank Transfer fee means no fee; a blank amount received keeps the market suggestion.
