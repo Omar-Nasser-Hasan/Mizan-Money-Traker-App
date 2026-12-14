@@ -36,3 +36,12 @@
 - Google Drive remains setup information while the existing OAuth/uploader blocker is unresolved; auto stock/fund prices remain manual after the provider spike. No live backend or financial values are simulated.
 - The P15 layout matrix covers dark phone, light landscape and true-black tablet constraints, each at 1.3x text, using real Room-backed screens. This is a rendering/crash gate; physical TalkBack, visual clipping and phone acceptance remain in PHONE_CHECKLIST.md.
 - The baseline profile is a curated startup class/method profile, packaged by AGP; it has not been generated or validated against a physical-device macrobenchmark. Performance acceptance remains pending the phone checklist, regardless of the provisional emulator result.
+
+## Open: Wealth inflation view and chart options (Step 4)
+
+- Chart day alignment: `MzMultiLine` draws the previous and last-year series over their own length (`MzCharts.kt:521`), so day indexes do not line up with the current series. SPEC 7.3 requires alignment by day index.
+- Wealth compares the full ledger lists against the inflation cache key during composition (`V2WealthScreen.kt:156`).
+- X-axis label count: `chartDateLabels` now returns one label per date while the axis draws only the first, middle and last; label and point counts need to be reconciled.
+- Other-currency rows show no FX rate age (`V2WealthScreen.kt:343`). SPEC 8 requires the age on every price.
+- Investment-link lot chips in asset detail (not yet committed) show amounts while hide-amounts is on.
+- Chart options without a caller yet, to be wired in Step 4: `includeZeroBaseline`, `chartSlotCount`, and the bar chart's `hideAmounts`, `xAxisLabels` and `pointLabels`.

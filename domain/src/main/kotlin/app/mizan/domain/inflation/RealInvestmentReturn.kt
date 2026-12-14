@@ -55,6 +55,7 @@ object RealInvestmentReturnCalculator {
         currentValueMinor: Long,
         valuationDate: LocalDate,
         monthlyChanges: List<MonthlyInflationChange>,
+        includeAnnualizedXirr: Boolean = true,
     ): RealInvestmentReturn? {
         require(currentValueMinor >= 0) { "Current portfolio value cannot be negative." }
         require(cashFlows.all { it.amountMinor > 0 }) { "Cash flow amounts must be positive; use the flow kind for direction." }
@@ -108,7 +109,7 @@ object RealInvestmentReturnCalculator {
             inflationAdjustedContributionsMinor = paidIn,
             inflationAdjustedDistributionsMinor = received,
             cumulativeRealReturnPct = totalReturnPct,
-            annualizedRealXirr = Xirr.calculate(realFlows),
+            annualizedRealXirr = if (includeAnnualizedXirr) Xirr.calculate(realFlows) else null,
             cpiThroughMonth = through,
         )
     }

@@ -56,6 +56,31 @@ data class WealthSummary(
     val payablesEgpMinor: Long = 0L,
 )
 
+data class HoldingsPerformance(
+    val costEgpMinor: Long,
+    val valueEgpMinor: Long,
+    val gainLossEgpMinor: Long,
+    val percent: BigDecimal?,
+)
+
+object HoldingsPerformanceCalculator {
+    /** Aggregates open positions so the portfolio percentage is weighted by invested cost. */
+    fun calculate(holdings: Iterable<WealthHoldingValue>): HoldingsPerformance {
+        val values = holdings.toList()
+        val cost = values.fold(0L) { total, holding -> Math.addExact(total, holding.costEgpMinor) }
+        val marketValue = values.fold(0L) { total, holding -> Math.addExact(total, holding.valueEgpMinor) }
+        val gainLoss = Math.subtractExact(marketValue, cost)
+        val percent =
+            cost.takeIf { it > 0L }?.let {
+                BigDecimal
+                    .valueOf(gainLoss)
+                    .multiply(BigDecimal(100))
+                    .divide(BigDecimal.valueOf(it), 2, RoundingMode.HALF_UP)
+            }
+        return HoldingsPerformance(cost, marketValue, gainLoss, percent)
+    }
+}
+
 /** Converts current cash buckets and market-valued positions into the shared Wealth totals. */
 object WealthCalculator {
     fun calculate(

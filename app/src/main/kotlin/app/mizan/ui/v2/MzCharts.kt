@@ -3,6 +3,8 @@ package app.mizan.ui.v2
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import app.mizan.R
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 data class MzDonutSlice(
     val label: String,
@@ -51,14 +55,65 @@ data class MzDonutSlice(
 
 fun chartDateLabels(dates: List<java.time.LocalDate>): List<String> {
     if (dates.isEmpty()) return emptyList()
-    val selected = if (dates.size <= 3) dates else listOf(dates.first(), dates[dates.lastIndex / 2], dates.last())
     val longRange =
         java.time.temporal.ChronoUnit.DAYS
             .between(dates.first(), dates.last()) >= 90L
     val format =
         java.time.format.DateTimeFormatter
             .ofPattern(if (longRange) "MMM yyyy" else "MMM d", java.util.Locale.ENGLISH)
-    return selected.map { it.format(format) }
+    return dates.map { it.format(format) }
+}
+
+fun chartPointDateLabels(dates: List<java.time.LocalDate>): List<String> =
+    dates.map {
+        it.format(
+            java.time.format.DateTimeFormatter
+                .ofPattern("d MMM yyyy", java.util.Locale.ENGLISH),
+        )
+    }
+
+private fun selectionLabel(
+    index: Int,
+    pointLabels: List<String>,
+    xAxisLabels: List<String>,
+): String = pointLabels.getOrNull(index) ?: xAxisLabels.getOrNull(index).orEmpty()
+
+private fun relativeChartIndex(
+    selectedIndex: Int,
+    chartSlotCount: Int,
+    seriesSize: Int,
+): Int {
+    if (seriesSize <= 1 || chartSlotCount <= 1) return 0
+    return (selectedIndex.toFloat() * (seriesSize - 1) / (chartSlotCount - 1))
+        .roundToInt()
+        .coerceIn(0, seriesSize - 1)
+}
+
+private fun chartIndexAt(
+    x: Float,
+    width: Float,
+    slotCount: Int,
+): Int {
+    if (slotCount <= 1 || width <= 0f) return 0
+    return (x / width * (slotCount - 1)).roundToInt().coerceIn(0, slotCount - 1)
+}
+
+private fun chartExactMoney(minor: Long): String =
+    java.math.BigDecimal
+        .valueOf(minor, 2)
+        .setScale(2, java.math.RoundingMode.HALF_UP)
+        .toPlainString()
+
+private fun DrawScope.dimAfter(
+    x: Float,
+    tokens: MzTokens,
+) {
+    if (x >= size.width) return
+    drawRect(
+        color = tokens.canvas.copy(alpha = 0.20f),
+        topLeft = Offset(x, 0f),
+        size = Size(size.width - x, size.height),
+    )
 }
 
 @Composable
@@ -151,29 +206,72 @@ fun MzSparkline(
 fun MzAreaChart(
     values: List<Long>,
     modifier: Modifier = Modifier,
-    onPointSelected: (Int) -> Unit = {},
+    onPointSelected: (Int?) -> Unit = {},
     hideAmounts: Boolean = false,
     chartHeight: androidx.compose.ui.unit.Dp = 160.dp,
     xAxisLabels: List<String> = emptyList(),
+    pointLabels: List<String> = emptyList(),
+    includeZeroBaseline: Boolean = true,
+    chartSlotCount: Int = values.size,
 ) {
     val tokens = LocalMzTokens.current
+    val selectedIndex = remember(values) { mutableStateOf<Int?>(null) }
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().height(chartHeight), verticalAlignment = Alignment.CenterVertically) {
-            ChartYAxisLabels(values, hideAmounts, Modifier.width(70.dp).fillMaxHeight())
+            val scale = scaleFor(values, includeZeroBaseline)
+            ChartYAxisLabels(values, hideAmounts, Modifier.width(86.dp).fillMaxHeight(), scale = scale)
             Canvas(
                 modifier =
-                    Modifier.weight(1f).fillMaxHeight().pointerInput(values) {
-                        detectTapGestures { offset ->
-                            if (values.isNotEmpty()) {
-                                onPointSelected(
-                                    ((offset.x / size.width) * values.lastIndex).toInt().coerceIn(0, values.lastIndex),
-                                )
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .pointerInput(values, chartSlotCount) {
+                            detectDragGestures(
+                                onDragStart = { offset ->
+                                    if (values.isNotEmpty()) {
+                                        val index =
+                                            chartIndexAt(
+                                                offset.x,
+                                                size.width.toFloat(),
+                                                chartSlotCount,
+                                            ).coerceAtMost(values.lastIndex)
+                                        selectedIndex.value = index
+                                        onPointSelected(index)
+                                    }
+                                },
+                                onDrag = { change, _ ->
+                                    if (values.isNotEmpty()) {
+                                        val index =
+                                            chartIndexAt(
+                                                change.position.x,
+                                                size.width.toFloat(),
+                                                chartSlotCount,
+                                            ).coerceAtMost(values.lastIndex)
+                                        selectedIndex.value = index
+                                        onPointSelected(index)
+                                    }
+                                },
+                                onDragEnd = {
+                                    selectedIndex.value = null
+                                    onPointSelected(null)
+                                },
+                                onDragCancel = {
+                                    selectedIndex.value = null
+                                    onPointSelected(null)
+                                },
+                            )
+                        }.pointerInput(values, chartSlotCount) {
+                            detectTapGestures { offset ->
+                                if (values.isNotEmpty()) {
+                                    val index = chartIndexAt(offset.x, size.width.toFloat(), chartSlotCount).coerceAtMost(values.lastIndex)
+                                    selectedIndex.value = index
+                                    onPointSelected(index)
+                                }
                             }
-                        }
-                    },
+                        },
             ) {
                 drawHorizontalGrid(tokens)
-                val points = points(values)
+                val points = points(values, scale, chartSlotCount)
                 if (points.isEmpty()) return@Canvas
                 val path = pathFor(points)
                 val fill =
@@ -185,7 +283,27 @@ fun MzAreaChart(
                     }
                 drawPath(fill, tokens.champagne.copy(alpha = 0.20f))
                 drawPath(path, tokens.champagne, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+                selectedIndex.value?.let { index ->
+                    val point = points[index]
+                    dimAfter(point.x, tokens)
+                    drawLine(tokens.textDim, Offset(point.x, 0f), Offset(point.x, size.height), 1.dp.toPx())
+                    drawCircle(tokens.champagne, 5.dp.toPx(), point)
+                }
             }
+        }
+        selectedIndex.value?.let { index ->
+            Text(
+                "${selectionLabel(
+                    index,
+                    pointLabels,
+                    xAxisLabels,
+                ).takeIf { it.isNotBlank() }?.plus(" · ").orEmpty()}${if (hideAmounts) "••••" else compactMoney(values[index])} EGP",
+                color = tokens.text,
+                style = MzTypography.bodySmall,
+                modifier = Modifier.padding(start = 86.dp, top = 4.dp),
+                maxLines = 1,
+                softWrap = false,
+            )
         }
         ChartXAxisLabels(xAxisLabels)
     }
@@ -199,17 +317,72 @@ fun MzLineChart(
     hideAmounts: Boolean = false,
     chartHeight: androidx.compose.ui.unit.Dp = 160.dp,
     xAxisLabels: List<String> = emptyList(),
+    pointLabels: List<String> = emptyList(),
+    formatValue: ((Long) -> String)? = null,
+    chartSlotCount: Int = values.size,
 ) {
     val tokens = LocalMzTokens.current
+    val selectedIndex = remember(values) { mutableStateOf<Int?>(null) }
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().height(chartHeight), verticalAlignment = Alignment.CenterVertically) {
-            ChartYAxisLabels(values, hideAmounts, Modifier.width(70.dp).fillMaxHeight())
-            Canvas(Modifier.weight(1f).fillMaxHeight()) {
+            ChartYAxisLabels(values, hideAmounts, Modifier.width(86.dp).fillMaxHeight(), formatValue)
+            Canvas(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .pointerInput(values, chartSlotCount) {
+                        detectDragGestures(
+                            onDragStart = { offset ->
+                                if (values.isNotEmpty()) {
+                                    selectedIndex.value =
+                                        chartIndexAt(offset.x, size.width.toFloat(), chartSlotCount).coerceAtMost(values.lastIndex)
+                                }
+                            },
+                            onDrag = { change, _ ->
+                                if (values.isNotEmpty()) {
+                                    selectedIndex.value =
+                                        chartIndexAt(change.position.x, size.width.toFloat(), chartSlotCount).coerceAtMost(values.lastIndex)
+                                }
+                            },
+                            onDragEnd = { selectedIndex.value = null },
+                            onDragCancel = { selectedIndex.value = null },
+                        )
+                    }.pointerInput(values, chartSlotCount) {
+                        detectTapGestures { offset ->
+                            if (values.isNotEmpty()) {
+                                selectedIndex.value =
+                                    chartIndexAt(offset.x, size.width.toFloat(), chartSlotCount).coerceAtMost(values.lastIndex)
+                            }
+                        }
+                    },
+            ) {
                 drawHorizontalGrid(tokens)
-                val chartPoints = points(values)
+                val chartPoints = points(values, slotCount = chartSlotCount)
                 if (chartPoints.size < 2) return@Canvas
                 drawPath(pathFor(chartPoints), tokens.champagne, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+                selectedIndex.value?.let { index ->
+                    val point = chartPoints[index]
+                    dimAfter(point.x, tokens)
+                    drawLine(tokens.textDim, Offset(point.x, 0f), Offset(point.x, size.height), 1.dp.toPx())
+                    drawCircle(tokens.champagne, 5.dp.toPx(), point)
+                }
             }
+        }
+        selectedIndex.value?.let { index ->
+            Text(
+                "${selectionLabel(index, pointLabels, xAxisLabels).takeIf { it.isNotBlank() }?.plus(" · ").orEmpty()}${if (hideAmounts) {
+                    "••••"
+                } else {
+                    formatValue?.invoke(
+                        values[index],
+                    ) ?: compactMoney(values[index]) + " EGP"
+                }}",
+                color = tokens.text,
+                style = MzTypography.bodySmall,
+                modifier = Modifier.padding(start = 86.dp, top = 4.dp),
+                maxLines = 1,
+                softWrap = false,
+            )
         }
         ChartXAxisLabels(xAxisLabels)
     }
@@ -221,23 +394,84 @@ fun MzBarChart(
     income: List<Long>,
     expense: List<Long>,
     modifier: Modifier = Modifier,
+    hideAmounts: Boolean = false,
+    xAxisLabels: List<String> = emptyList(),
+    pointLabels: List<String> = emptyList(),
 ) {
     val tokens = LocalMzTokens.current
-    Canvas(modifier = modifier.fillMaxWidth().height(180.dp)) {
-        val count = max(income.size, expense.size)
-        if (count == 0) return@Canvas
-        val absolute = (income + expense).maxOfOrNull { kotlin.math.abs(it) }?.coerceAtLeast(1L) ?: 1L
-        val midpoint = size.height / 2f
-        val slot = size.width / count
-        val bar = min(slot * 0.28f, 18.dp.toPx())
-        drawLine(tokens.outline.copy(alpha = 0.4f), Offset.Zero.copy(y = midpoint), Offset(size.width, midpoint), 1.dp.toPx())
-        repeat(count) { index ->
-            val x = index * slot + slot / 2f
-            val incomeHeight = (income.getOrElse(index) { 0L }.toFloat() / absolute) * (midpoint - 8.dp.toPx())
-            val expenseHeight = (expense.getOrElse(index) { 0L }.toFloat() / absolute) * (midpoint - 8.dp.toPx())
-            drawRect(tokens.income, Offset(x - bar - 2.dp.toPx(), midpoint - incomeHeight), Size(bar, incomeHeight))
-            drawRect(tokens.expense, Offset(x + 2.dp.toPx(), midpoint), Size(bar, expenseHeight))
+    val selectedIndex = remember(income, expense) { mutableStateOf<Int?>(null) }
+    Column(modifier.fillMaxWidth()) {
+        Canvas(
+            modifier =
+                modifier
+                    .fillMaxWidth()
+                    .height(180.dp)
+                    .pointerInput(income, expense) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = { offset ->
+                                val count = max(income.size, expense.size)
+                                if (count > 0) selectedIndex.value = ((offset.x / size.width) * count).toInt().coerceIn(0, count - 1)
+                            },
+                            onDrag = { change, _ ->
+                                val count = max(income.size, expense.size)
+                                if (count > 0) {
+                                    selectedIndex.value =
+                                        ((change.position.x / size.width) * count)
+                                            .toInt()
+                                            .coerceIn(0, count - 1)
+                                }
+                            },
+                            onDragEnd = { selectedIndex.value = null },
+                            onDragCancel = { selectedIndex.value = null },
+                        )
+                    }.pointerInput(income, expense) {
+                        detectTapGestures { offset ->
+                            val count = max(income.size, expense.size)
+                            if (count > 0) {
+                                selectedIndex.value =
+                                    ((offset.x / size.width) * count)
+                                        .toInt()
+                                        .coerceIn(0, count - 1)
+                            }
+                        }
+                    },
+        ) {
+            val count = max(income.size, expense.size)
+            if (count == 0) return@Canvas
+            val absolute = (income + expense).maxOfOrNull { kotlin.math.abs(it) }?.coerceAtLeast(1L) ?: 1L
+            val midpoint = size.height / 2f
+            val slot = size.width / count
+            val bar = min(slot * 0.28f, 18.dp.toPx())
+            drawLine(tokens.outline.copy(alpha = 0.4f), Offset.Zero.copy(y = midpoint), Offset(size.width, midpoint), 1.dp.toPx())
+            repeat(count) { index ->
+                val x = index * slot + slot / 2f
+                val incomeHeight = (income.getOrElse(index) { 0L }.toFloat() / absolute) * (midpoint - 8.dp.toPx())
+                val expenseHeight = (expense.getOrElse(index) { 0L }.toFloat() / absolute) * (midpoint - 8.dp.toPx())
+                drawRect(tokens.income, Offset(x - bar - 2.dp.toPx(), midpoint - incomeHeight), Size(bar, incomeHeight))
+                drawRect(tokens.expense, Offset(x + 2.dp.toPx(), midpoint), Size(bar, expenseHeight))
+            }
+            selectedIndex.value?.let { index ->
+                val x = (index + 0.5f) * slot
+                dimAfter(x, tokens)
+                drawLine(tokens.textDim, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
+            }
         }
+        selectedIndex.value?.let { index ->
+            Text(
+                "${selectionLabel(index, pointLabels, xAxisLabels).takeIf { it.isNotBlank() }?.plus(" · ").orEmpty()}${if (hideAmounts) {
+                    "••••"
+                } else {
+                    "${compactMoney(
+                        income.getOrElse(index) { 0L },
+                    )} / ${compactMoney(expense.getOrElse(index) { 0L })} EGP"
+                }}",
+                color = tokens.text,
+                style = MzTypography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+        ChartXAxisLabels(xAxisLabels)
     }
 }
 
@@ -251,22 +485,95 @@ fun MzMultiLine(
     hideAmounts: Boolean = false,
     chartHeight: androidx.compose.ui.unit.Dp = 160.dp,
     xAxisLabels: List<String> = emptyList(),
+    pointLabels: List<String> = emptyList(),
+    chartSlotCount: Int = current.size,
 ) {
     val tokens = LocalMzTokens.current
     val all = current + previous + (lastYear ?: emptyList())
+    val selectedIndex = remember(current, previous, lastYear) { mutableStateOf<Int?>(null) }
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().height(chartHeight), verticalAlignment = Alignment.CenterVertically) {
-            ChartYAxisLabels(all, hideAmounts, Modifier.width(70.dp).fillMaxHeight())
-            Canvas(Modifier.weight(1f).fillMaxHeight()) {
+            ChartYAxisLabels(all, hideAmounts, Modifier.width(86.dp).fillMaxHeight())
+            Canvas(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .pointerInput(current, previous, lastYear, chartSlotCount) {
+                        detectDragGestures(
+                            onDragStart = { offset ->
+                                selectedIndex.value = chartIndexAt(offset.x, size.width.toFloat(), chartSlotCount)
+                            },
+                            onDrag = { change, _ ->
+                                selectedIndex.value = chartIndexAt(change.position.x, size.width.toFloat(), chartSlotCount)
+                            },
+                            onDragEnd = { selectedIndex.value = null },
+                            onDragCancel = { selectedIndex.value = null },
+                        )
+                    }.pointerInput(current, previous, lastYear, chartSlotCount) {
+                        detectTapGestures { offset ->
+                            selectedIndex.value = chartIndexAt(offset.x, size.width.toFloat(), chartSlotCount)
+                        }
+                    },
+            ) {
                 val scale = scaleFor(all)
                 drawHorizontalGrid(tokens)
-                drawLineSeries(current, tokens.champagne, 2.dp.toPx(), scale)
-                drawLineSeries(previous, tokens.expense, 2.dp.toPx(), scale)
-                lastYear?.let { drawLineSeries(it, tokens.income, 2.dp.toPx(), scale, dashed = true) }
+                drawLineSeries(current, tokens.champagne, 2.dp.toPx(), scale, chartSlotCount)
+                drawLineSeries(previous, tokens.expense, 2.dp.toPx(), scale, previous.size)
+                lastYear?.let { drawLineSeries(it, tokens.income, 2.dp.toPx(), scale, it.size, dashed = true) }
+                selectedIndex.value?.let { index ->
+                    val currentPoints = points(current, scale, chartSlotCount)
+                    val previousPoints = points(previous, scale, previous.size)
+                    val lastYearSize = lastYear?.size ?: 0
+                    val lastYearPoints = lastYear?.let { points(it, scale, it.size) }
+                    val x = if (chartSlotCount <= 1) size.width / 2f else size.width * index / (chartSlotCount - 1)
+                    dimAfter(x, tokens)
+                    drawLine(tokens.textDim, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
+                    currentPoints.getOrNull(index)?.let { drawCircle(tokens.champagne, 4.dp.toPx(), it) }
+                    previousPoints.getOrNull(relativeChartIndex(index, chartSlotCount, previous.size))?.let {
+                        drawCircle(tokens.expense, 4.dp.toPx(), it)
+                    }
+                    lastYearPoints?.getOrNull(relativeChartIndex(index, chartSlotCount, lastYearSize))?.let {
+                        drawCircle(tokens.income, 4.dp.toPx(), it)
+                    }
+                }
+            }
+        }
+        selectedIndex.value?.let { index ->
+            val currentValue = current.getOrNull(index)
+            val previousValue = previous.getOrNull(relativeChartIndex(index, chartSlotCount, previous.size))
+            val lastYearValue = lastYear?.getOrNull(relativeChartIndex(index, chartSlotCount, lastYear.size))
+            Column(Modifier.padding(start = 86.dp, top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                val label = selectionLabel(index, pointLabels, xAxisLabels)
+                if (label.isNotBlank()) Text(label, color = tokens.textDim, style = MzTypography.labelCaps)
+                Text(
+                    if (currentValue ==
+                        null
+                    ) {
+                        "Current period · Not reached yet"
+                    } else {
+                        "Current period · ${if (hideAmounts) "••••" else "EGP ${chartExactMoney(currentValue)}"}"
+                    },
+                    color = tokens.champagne,
+                    style = MzTypography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                )
+                previousValue?.let {
+                    Text(
+                        "Previous period · ${if (hideAmounts) "••••" else "EGP ${chartExactMoney(it)}"}",
+                        color = tokens.expense,
+                        style = MzTypography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                    )
+                }
+                lastYearValue?.let {
+                    Text(
+                        "Same period last year · ${if (hideAmounts) "••••" else "EGP ${chartExactMoney(it)}"}",
+                        color = tokens.income,
+                        style = MzTypography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                    )
+                }
             }
         }
         ChartXAxisLabels(xAxisLabels)
-        Column(Modifier.fillMaxWidth().padding(start = 70.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.fillMaxWidth().padding(start = 86.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 ChartLegendItem("Current period", tokens.champagne)
                 ChartLegendItem("Previous period", tokens.expense)
@@ -285,16 +592,16 @@ fun ChartYAxisLabels(
     hideAmounts: Boolean,
     modifier: Modifier = Modifier,
     formatValue: ((Long) -> String)? = null,
+    scale: SeriesScale = scaleFor(values),
 ) {
     val tokens = LocalMzTokens.current
-    val scale = scaleFor(values)
     val ticks = chartTicks(scale)
     Column(modifier, verticalArrangement = Arrangement.SpaceBetween) {
         ticks.forEach { value ->
             Text(
                 if (hideAmounts) "•••" else formatValue?.invoke(value) ?: stringResource(R.string.chart_axis_egp, compactMoney(value)),
                 color = tokens.textDim,
-                style = MzTypography.labelCaps.copy(fontSize = 9.sp),
+                style = MzTypography.labelCaps.copy(fontSize = 9.sp, fontFeatureSettings = "tnum"),
                 maxLines = 1,
                 softWrap = false,
             )
@@ -308,7 +615,7 @@ private fun ChartXAxisLabels(labels: List<String>) {
     if (labels.isEmpty()) return
     val tokens = LocalMzTokens.current
     val visible = if (labels.size <= 3) labels else listOf(labels.first(), labels[labels.lastIndex / 2], labels.last())
-    Row(Modifier.fillMaxWidth().padding(start = 70.dp, top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+    Row(Modifier.fillMaxWidth().padding(start = 86.dp, top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         visible.forEach { label ->
             Text(label, color = tokens.textDim, style = MzTypography.bodySmall, maxLines = 1, softWrap = false)
         }
@@ -630,17 +937,26 @@ fun MzProgressRing(
     }
 }
 
-private data class SeriesScale(
+data class SeriesScale(
     val min: Long,
     val max: Long,
 )
 
-private fun scaleFor(values: List<Long>): SeriesScale {
+private fun scaleFor(
+    values: List<Long>,
+    includeZero: Boolean = true,
+): SeriesScale {
     if (values.isEmpty()) return SeriesScale(0L, 1L)
-    val minimum = minOf(0L, values.minOrNull() ?: 0L)
-    val maximum = values.maxOrNull() ?: 1L
-    val ceiling = niceCeiling(maximum.coerceAtLeast(1L))
-    return SeriesScale(minimum, ceiling.coerceAtLeast(1L))
+    val rawMinimum = values.minOrNull() ?: 0L
+    val rawMaximum = values.maxOrNull() ?: 1L
+    if (includeZero) {
+        val minimum = minOf(0L, rawMinimum)
+        val ceiling = niceCeiling(rawMaximum.coerceAtLeast(1L))
+        return SeriesScale(minimum, ceiling.coerceAtLeast(1L))
+    }
+    val span = (rawMaximum - rawMinimum).coerceAtLeast(1L)
+    val padding = (span / 10L).coerceAtLeast(1L)
+    return SeriesScale(rawMinimum - padding, rawMaximum + padding)
 }
 
 private fun niceCeiling(value: Long): Long {
@@ -661,11 +977,12 @@ private fun niceCeiling(value: Long): Long {
 private fun DrawScope.points(
     values: List<Long>,
     scale: SeriesScale = scaleFor(values),
+    slotCount: Int = values.size,
 ): List<Offset> {
     if (values.isEmpty()) return emptyList()
     val span = (scale.max - scale.min).toFloat().coerceAtLeast(1f)
     return values.mapIndexed { index, value ->
-        val x = if (values.size == 1) size.width / 2f else size.width * index / values.lastIndex
+        val x = if (slotCount <= 1) size.width / 2f else size.width * index / (slotCount - 1)
         val y = size.height - ((value - scale.min) / span) * size.height
         Offset(x, y)
     }
@@ -701,9 +1018,10 @@ private fun DrawScope.drawLineSeries(
     color: Color,
     strokeWidth: Float,
     scale: SeriesScale = scaleFor(values),
+    slotCount: Int = values.size,
     dashed: Boolean = false,
 ) {
-    val points = points(values, scale)
+    val points = points(values, scale, slotCount)
     if (points.size < 2) return
     drawPath(
         pathFor(points),

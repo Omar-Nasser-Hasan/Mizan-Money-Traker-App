@@ -494,6 +494,13 @@ data class StatsEntryRow(
     val assetTxnId: String? = null,
 )
 
+data class WealthEntryRow(
+    val bookedDate: String,
+    val accountId: String,
+    val currency: String,
+    val amountMinor: Long,
+)
+
 data class DebtRepaymentTotal(
     val debtId: String,
     val repaidMinor: Long,
@@ -1259,6 +1266,11 @@ interface LedgerDao {
         "SELECT t.bookedDate AS bookedDate, e.accountId AS accountId, e.baseMinor AS baseMinor, t.id AS txnId, t.kind AS kind, t.assetTxnId AS assetTxnId FROM transactions t JOIN entries e ON e.txnId = t.id WHERE t.deletedAt IS NULL",
     )
     fun observeStatsEntries(): Flow<List<StatsEntryRow>>
+
+    @Query(
+        "SELECT t.bookedDate AS bookedDate, e.accountId AS accountId, e.currency AS currency, e.amountMinor AS amountMinor FROM transactions t JOIN entries e ON e.txnId = t.id WHERE t.deletedAt IS NULL",
+    )
+    fun observeWealthEntries(): Flow<List<WealthEntryRow>>
 
     @Query(
         """

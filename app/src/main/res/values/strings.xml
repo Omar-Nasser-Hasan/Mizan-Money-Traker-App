@@ -52,7 +52,7 @@
     <string name="wealth_inflation_trend">Real gain trend · monthly</string>
     <string name="wealth_inflation_source">CAPMAS urban CPI · monthly estimate · through %1$s</string>
     <string name="wealth_inflation_stale_quotes">Some holding prices are stale; return uses the latest saved prices.</string>
-    <string name="wealth_net_worth_change">Net worth change · 30 days</string>
-    <string name="wealth_net_worth_change_note">Includes deposits, withdrawals, and holding value changes.</string>
+    <string name="wealth_net_worth_change">Holdings gain/loss · all holdings</string>
+    <string name="wealth_net_worth_change_note">Combined value compared with combined cost basis.</string>
     <string name="wealth_net_worth_change_unavailable">—</string>
 </resources>

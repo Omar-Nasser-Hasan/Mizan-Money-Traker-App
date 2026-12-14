@@ -893,6 +893,8 @@ class MizanRepository
 
         fun observeStatsEntries() = ledger.observeStatsEntries()
 
+        fun observeWealthEntries() = ledger.observeWealthEntries()
+
         fun observeAccountBalances(): Flow<List<AccountBalanceRow>> = marketBalances(ledger.observeAccountBalances())
 
         fun observeAllAccountBalances(): Flow<List<AccountBalanceRow>> = marketBalances(ledger.observeAllAccountBalances())

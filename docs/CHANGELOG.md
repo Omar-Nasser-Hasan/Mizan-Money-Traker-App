@@ -1,5 +1,24 @@
 # Changelog
 
+## Wealth inflation view and chart options (build repair)
+
+- Repaired the build: HEAD passed an inflation repository to a Wealth screen that did not accept it yet.
+- Added a bottom-of-Wealth summary with inflation-adjusted gain/loss, cumulative real return, annualized real XIRR when defined, inflation-restated contributions/withdrawals, and a monthly real-gain line chart.
+- Wired the view to the cached monthly CAPMAS Urban CPI history and the existing real-return domain calculator; no front-end CPI feed or new persistence schema was added.
+- The chart compares each month-end portfolio valuation in the latest available CPI purchasing-power basis. It remains unavailable when CPI history, dated funding flows, or a complete current holding valuation is missing.
+- The after-inflation return and trend cover only the cash of non-archived Investment accounts enabled for wealth totals, plus priced holdings. Cash and Bank accounts and outstanding debts are excluded, so wallet salary and spending do not count as contributions or distributions.
+- Cached the calculated inflation snapshot across Wealth-screen visits; account/holding records, prices, FX, CPI, and valuation date form its invalidation inputs. The on-screen cache lookup is lock-free.
+- Real-return chart points no longer run the costly XIRR solver independently for every month; only the selected current return calculates annualized XIRR.
+- Suppressed real-return figures when manually classified Investment records have no linked valued holding, and displayed the unlinked amount instead of presenting the cash outflow as an apparent portfolio loss.
+- Fixed linked owned buy lots being counted a second time as external contributions; their purchase basis is no longer added when a linked investment-account record already represents the cash outflow.
+- Added a regression case for a linked lot bought from existing Investment-account cash, asserting only the original funding is treated as a contribution.
+- Wealth now lists each non-EGP balance by account and currency, with current EGP value, saved-rate history chart, average/high/low rates, and change since the first saved rate. The Wealth allocation split separates EGP cash from other currencies.
+- Replaced the misleading net-worth change with a combined current-holdings gain/loss: sums the cost basis and market value across holdings, then shows the total difference and weighted return percentage.
+- Line, area and multi-line charts support tap and drag to inspect a point; bar charts support tap and long-press drag. Drag selections clear when the gesture ends or is cancelled.
+- Selected values show a date instead of a point index (the full date on Wealth); compact axis labels still show the first, middle, and last dates.
+- The selected vertical guide divides the chart into a normal region before the point and a subtly dimmed region after it, updated as the finger moves. This applies to area, line, multi-line, and bar charts.
+- Added the read-only `observeWealthEntries` query for historical per-account cash. The database schema and version are unchanged.
+
 ## Wealth and asset management follow-up
 
 - Shared line and area charts now use a zero baseline for nonnegative data and round the upper axis to readable increments (including 22k → 25k, 26k → 30k, and 191k → 200k).
