@@ -1,16 +1,26 @@
 // Copyright (c) 2026 Mizan contributors
 package app.mizan.domain.accounts
 
+import app.mizan.domain.ledger.EntryAmount
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OnboardingSetupTest {
-    @Test fun `opening balances use currency decimals and half up rounding`() {
+    @Test fun `opening balances use currency decimals and may be zero or negative`() {
         assertEquals(424_025L, OnboardingSetup.openingMinor("4240.25", 2))
-        assertEquals(101L, OnboardingSetup.openingMinor("1.005", 2))
-        assertEquals(1_235L, OnboardingSetup.openingMinor("1.2345", 3))
-        assertEquals(2L, OnboardingSetup.openingMinor("1.5", 0))
-        assertEquals(-101L, OnboardingSetup.openingMinor("-1.005", 2))
+        assertEquals(100_000L, OnboardingSetup.openingMinor("1,000", 2))
+        assertEquals(1_235L, OnboardingSetup.openingMinor("1.235", 3))
+        assertEquals(0L, OnboardingSetup.openingMinor("0", 2))
+        assertEquals(-101L, OnboardingSetup.openingMinor("-1.01", 2))
+    }
+
+    @Test fun `opening balances are never rounded or guessed`() {
+        listOf("1.005" to 2, "1.5" to 0, "1,5" to 2, "" to 2).forEach { (input, decimals) ->
+            assertTrue(input, OnboardingSetup.openingAmount(input, decimals) is EntryAmount.Invalid)
+            assertThrows(IllegalArgumentException::class.java) { OnboardingSetup.openingMinor(input, decimals) }
+        }
     }
 
     @Test fun `defaults keep ten forty fifty and new accounts start at zero percent`() {

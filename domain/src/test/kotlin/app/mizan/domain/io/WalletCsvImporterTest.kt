@@ -70,4 +70,24 @@ class WalletCsvImporterTest {
         assertEquals("Bank", result.records.single().destination)
         org.junit.Assert.assertTrue(WalletCsvImporter.preview(header + "2026-10-01,Cash,-10,,TRUE").errors.isNotEmpty())
     }
+
+    @Test fun `an amount with bad grouping fails its row without echoing it`() {
+        val csv =
+            "date,account,category,amount,currency,type\n" +
+                "2026-10-01,Cash,Food,\"-1,000\",EGP,Expense\n" +
+                "2026-10-02,Cash,Food,\"-1,5\",EGP,Expense\n" +
+                "2026-10-03,Cash,Food,-1.005,EGP,Expense"
+
+        val preview = WalletCsvImporter.preview(csv)
+
+        assertEquals(listOf(-100_000L), preview.records.map { it.amountMinor })
+        assertEquals(2, preview.rowsWithErrors)
+        assertEquals(
+            listOf(
+                "Row 3: amount uses commas other than as thousands separators",
+                "Row 4: amount has more decimals than the currency allows",
+            ),
+            preview.errors,
+        )
+    }
 }

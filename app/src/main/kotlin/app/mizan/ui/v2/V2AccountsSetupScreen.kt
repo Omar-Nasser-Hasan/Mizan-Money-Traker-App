@@ -36,6 +36,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.mizan.R
 import app.mizan.data.db.CurrencyEntity
+import app.mizan.domain.accounts.OnboardingSetup
+import app.mizan.domain.ledger.EntryAmount
 import java.util.UUID
 
 @Composable
@@ -117,7 +119,14 @@ fun V2AccountsSetupScreen(
         onBack,
         onContinue,
         onSkip,
-        enabled = currencies.isNotEmpty(),
+        // A blank balance is still reported by Continue; a rejected one blocks it.
+        enabled =
+            currencies.isNotEmpty() &&
+                accounts.all { account ->
+                    account.balances.all { (currency, balance) ->
+                        balance.isBlank() || openingBalance(balance, currency, currencies) is EntryAmount.Valid
+                    }
+                },
         error = error,
     ) { padding ->
         LazyColumn(
@@ -142,6 +151,15 @@ fun V2AccountsSetupScreen(
                                 )
                             }
                             account.balances.forEach { (currency, balance) ->
+                                val balanceError =
+                                    openingBalance(balance, currency, currencies)?.let { read ->
+                                        amountInputError(
+                                            read,
+                                            currency,
+                                            currencies.first { it.code == currency }.decimals,
+                                            numberOnly = true,
+                                        )
+                                    }
                                 OutlinedTextField(
                                     balance,
                                     { value ->
@@ -158,6 +176,8 @@ fun V2AccountsSetupScreen(
                                         )
                                     },
                                     label = { Text(stringResource(R.string.setup_balance, currency)) },
+                                    isError = balanceError != null,
+                                    supportingText = balanceError?.let { message -> { Text(message) } },
                                     modifier = Modifier.fillMaxWidth(),
                                     singleLine = true,
                                 )
@@ -191,3 +211,10 @@ fun V2AccountsSetupScreen(
         }
     }
 }
+
+/** Null until the currency's decimals are loaded. */
+private fun openingBalance(
+    balance: String,
+    currency: String,
+    currencies: List<CurrencyEntity>,
+): EntryAmount? = currencies.firstOrNull { it.code == currency }?.let { OnboardingSetup.openingAmount(balance, it.decimals) }

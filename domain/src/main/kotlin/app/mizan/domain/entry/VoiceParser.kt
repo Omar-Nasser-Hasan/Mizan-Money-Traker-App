@@ -1,12 +1,12 @@
 // Copyright (c) 2026 Mizan contributors
 package app.mizan.domain.entry
 
+import app.mizan.domain.ledger.EntryAmount
+import app.mizan.domain.ledger.EntryCalculator
 import app.mizan.domain.ledger.IncomeAllocation
 import app.mizan.domain.ledger.IncomeSplitCalculator
 import app.mizan.domain.ledger.PaymentType
 import app.mizan.domain.ledger.SplitLine
-import java.math.BigDecimal
-import java.math.RoundingMode
 import java.time.LocalDate
 
 enum class DraftKind { EXPENSE, INCOME }
@@ -14,7 +14,8 @@ enum class DraftKind { EXPENSE, INCOME }
 /** A proposed record only. The parser has no persistence dependency and can never post a transaction. */
 data class DraftRecord(
     val kind: DraftKind,
-    val amountMinor: Long,
+    /** Null when a number was spoken but could not be read; it is never guessed. */
+    val amountMinor: Long?,
     val currency: String,
     val date: LocalDate,
     val accountId: String?,
@@ -52,7 +53,7 @@ data class ParserContext(
 )
 
 object VoiceParser {
-    private val numberRegex = Regex("(?<![\\p{L}\\d])(\\d+(?:[.,]\\d+)?)(?:\\s*([kK]))?")
+    private val numberRegex = Regex("(?<![\\p{L}\\d])([.٫]?\\d+(?:[.,٫٬]\\d+)*)(?:\\s*([kK])(?!\\p{L}))?")
     private val payeeRegex = Regex("(?:at|to|on|في|عند)\\s+([\\p{L}][\\p{L}\\d-]{1,30})")
     private val arabicDigits =
         mapOf(
@@ -166,7 +167,7 @@ object VoiceParser {
             val amountMinor = toMinor(amount, currency, context)
             val allocations =
                 when {
-                    kind != DraftKind.INCOME -> {
+                    kind != DraftKind.INCOME || amountMinor == null -> {
                         emptyList()
                     }
 
@@ -226,16 +227,14 @@ object VoiceParser {
 
     private fun splitClauses(value: String): List<String> =
         value
-            .split(Regex("\\s*(?:,|;|\\band\\b|\\bthen\\b|\\bafter that\\b|وكمان|و كمان|ثم|وبعدين|\\s+و\\s+)\\s*"))
+            .split(Regex("\\s*(?:،|,(?=\\s)|;|\\band\\b|\\bthen\\b|\\bafter that\\b|وكمان|و كمان|ثم|وبعدين|\\s+و\\s+)\\s*"))
             .map(String::trim)
             .filter(String::isNotBlank)
 
-    private fun extractAmount(clause: String): BigDecimal? {
+    /** The number written or spoken in a clause, or null when it has none. */
+    private fun extractAmount(clause: String): SpokenNumber? {
         val numeric = numberRegex.find(clause)
-        if (numeric != null) {
-            val base = numeric.groupValues[1].replace(',', '.').toBigDecimalOrNull() ?: return null
-            return if (numeric.groupValues[2].isNotEmpty()) base.multiply(BigDecimal(1000)) else base
-        }
+        if (numeric != null) return SpokenNumber(numeric.groupValues[1], numeric.groupValues[2].isNotEmpty())
         val words = clause.split(Regex("\\s+"))
         var total = 0
         var found = false
@@ -245,7 +244,7 @@ object VoiceParser {
                 total = if (value == 100 && total > 0) total * value else total + value
             }
         }
-        return total.takeIf { found && it > 0 }?.let(::BigDecimal)
+        return total.takeIf { found && it > 0 }?.let { SpokenNumber(it.toString(), thousands = false) }
     }
 
     private fun extractCurrency(clause: String): String? =
@@ -324,11 +323,21 @@ object VoiceParser {
         return context.categories.firstOrNull { category -> category.names.map(::normalize).any { name -> name in clause } }?.id
     }
 
+    /** A "k" suffix is three more places, so the number is still read without any arithmetic. */
     private fun toMinor(
-        amount: BigDecimal,
+        amount: SpokenNumber,
         currency: String,
         context: ParserContext,
-    ): Long = amount.movePointRight(context.decimalsByCurrency[currency] ?: 2).setScale(0, RoundingMode.HALF_UP).longValueExact()
+    ): Long? {
+        val decimals = context.decimalsByCurrency[currency] ?: return null
+        val places = if (amount.thousands) decimals + 3 else decimals
+        return (EntryCalculator.parseNumber(amount.text, places) as? EntryAmount.Valid)?.minor
+    }
+
+    private data class SpokenNumber(
+        val text: String,
+        val thousands: Boolean,
+    )
 
     private val incomeWords = setOf("got", "received", "salary", "قبضت", "جالي", "جاتلي", "دخللي", "دخلتلي", "استلمت")
 }

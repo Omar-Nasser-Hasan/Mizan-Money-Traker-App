@@ -39,6 +39,8 @@ import app.mizan.data.db.GoalContributionEntity
 import app.mizan.data.db.GoalEntity
 import app.mizan.data.db.GoalLinkEntity
 import app.mizan.data.repository.MizanRepository
+import app.mizan.domain.ledger.EntryAmount
+import app.mizan.domain.ledger.EntryCalculator
 import app.mizan.domain.plan.GoalMath
 import app.mizan.domain.plan.GoalProgress
 import app.mizan.domain.plan.GoalStatus
@@ -281,13 +283,18 @@ fun V2GoalsScreen(
                 }
                 var amount by rememberSaveable(id) { mutableStateOf("") }
                 var note by rememberSaveable(id) { mutableStateOf("") }
-                MzInput(amount, { amount = it }, "Add contribution (EGP)")
+                val contribution = EntryCalculator.parse(amount, 2)
+                MzInput(
+                    amount,
+                    { amount = it },
+                    "Add contribution (EGP)",
+                    errorText = amountInputError(contribution, "EGP", 2),
+                    masked = hideAmounts,
+                )
                 MzInput(note, { note = it }, "Note")
                 MzButton("Add contribution", {
-                    val minor = minorUnits(amount)
-                    if (minor >
-                        0L
-                    ) {
+                    val minor = (contribution as? EntryAmount.Valid)?.minor
+                    if (minor != null) {
                         scope.launch {
                             repository.saveGoalContribution(
                                 GoalContributionEntity(UUID.randomUUID().toString(), id, today.toString(), minor, note),
@@ -297,7 +304,7 @@ fun V2GoalsScreen(
                             note = ""
                         }
                     }
-                }, Modifier.fillMaxWidth(), enabled = minorUnits(amount) > 0)
+                }, Modifier.fillMaxWidth(), enabled = contribution is EntryAmount.Valid)
                 MzButton("Edit goal", {
                     selected = null
                     onNavigate(V2Route.EditGoal(id))
@@ -397,9 +404,12 @@ fun V2GoalForm(
                 }
         }
     }
-    val targets = minorUnits(target)
+    val targetResult = EntryCalculator.parse(target, 2)
+    val targets = (targetResult as? EntryAmount.Valid)?.minor ?: 0L
     val validTargetDate = targetDate.isBlank() || runCatching { LocalDate.parse(targetDate) }.isSuccess
-    val amount = minorUnits(deposit)
+    val depositResult = EntryCalculator.parse(deposit, 2)
+    val amount = (depositResult as? EntryAmount.Valid)?.minor ?: 0L
+    val validDeposit = deposit.isBlank() || depositResult is EntryAmount.Valid
     val today = LocalDate.now(ZoneId.of("Africa/Cairo"))
     val linked =
         GoalDebtCalculations
@@ -526,7 +536,13 @@ fun V2GoalForm(
             }
         }
         item {
-            MzInput(target, { target = it }, "Target amount (EGP)")
+            MzInput(
+                target,
+                { target = it },
+                "Target amount (EGP)",
+                errorText = amountInputError(targetResult, "EGP", 2),
+                masked = hideAmounts,
+            )
             MzInput(targetDate, { targetDate = it }, "Target date (YYYY-MM-DD)")
             Text("A target a few years ahead spreads the monthly amount over a longer horizon.", style = MzTypography.bodySmall)
         }
@@ -555,7 +571,15 @@ fun V2GoalForm(
                 )
             }
         }
-        item { MzInput(deposit, { deposit = it }, "One-time initial deposit (EGP)") }
+        item {
+            MzInput(
+                deposit,
+                { deposit = it },
+                "One-time initial deposit (EGP)",
+                errorText = amountInputError(depositResult, "EGP", 2),
+                masked = hideAmounts,
+            )
+        }
         item {
             MzCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -572,47 +596,52 @@ fun V2GoalForm(
             }
         }
         item {
-            MzButton(if (goalId == null) "Create goal" else "Save changes", {
-                if (name.isBlank() || targets <= 0L || !validTargetDate || !validAllocations()) return@MzButton
-                val id = goalId ?: UUID.randomUUID().toString()
-                val entity =
-                    GoalEntity(
-                        id,
-                        name.trim(),
-                        targets,
-                        targetDate.takeIf(String::isNotBlank),
-                        icon.ifBlank {
-                            "flag"
-                        },
-                        color,
-                        status,
-                        System.currentTimeMillis(),
-                    )
-                val links =
-                    selectedSources.map { (key, pct) ->
-                        val value = key.removePrefix("account:").takeIf { key.startsWith("account:") }
-                        val asset = key.removePrefix("asset:").takeIf { key.startsWith("asset:") }
-                        GoalLinkEntity(id, value.orEmpty(), asset.orEmpty(), pct.toLongOrNull() ?: 0L)
-                    }
-                scope.launch {
-                    repository.saveGoal(entity)
-                    repository.replaceGoalLinks(id, links)
-                    if (goalId == null &&
-                        amount > 0L
-                    ) {
-                        repository.saveGoalContribution(
-                            GoalContributionEntity(UUID.randomUUID().toString(), id, today.toString(), amount, "Initial deposit"),
+            MzButton(
+                if (goalId == null) "Create goal" else "Save changes",
+                {
+                    val blocked = name.isBlank() || targets <= 0L || !validDeposit
+                    if (blocked || !validTargetDate || !validAllocations()) return@MzButton
+                    val id = goalId ?: UUID.randomUUID().toString()
+                    val entity =
+                        GoalEntity(
+                            id,
+                            name.trim(),
+                            targets,
+                            targetDate.takeIf(String::isNotBlank),
+                            icon.ifBlank {
+                                "flag"
+                            },
+                            color,
+                            status,
+                            System.currentTimeMillis(),
                         )
+                    val links =
+                        selectedSources.map { (key, pct) ->
+                            val value = key.removePrefix("account:").takeIf { key.startsWith("account:") }
+                            val asset = key.removePrefix("asset:").takeIf { key.startsWith("asset:") }
+                            GoalLinkEntity(id, value.orEmpty(), asset.orEmpty(), pct.toLongOrNull() ?: 0L)
+                        }
+                    scope.launch {
+                        repository.saveGoal(entity)
+                        repository.replaceGoalLinks(id, links)
+                        if (goalId == null &&
+                            amount > 0L
+                        ) {
+                            repository.saveGoalContribution(
+                                GoalContributionEntity(UUID.randomUUID().toString(), id, today.toString(), amount, "Initial deposit"),
+                            )
+                        }
+                        onSaved()
                     }
-                    onSaved()
-                }
-            }, Modifier.fillMaxWidth(), enabled = name.isNotBlank() && targets > 0L && validTargetDate && validAllocations())
+                },
+                Modifier.fillMaxWidth(),
+                enabled =
+                    name.isNotBlank() && targets > 0L && validDeposit && validTargetDate && validAllocations(),
+            )
             MzButton("Cancel", onBack, Modifier.fillMaxWidth(), MzButtonStyle.GHOST)
         }
     }
 }
-
-private fun minorUnits(value: String): Long = runCatching { BigDecimal(value).movePointRight(2).longValueExact() }.getOrDefault(0L)
 
 @Composable
 private fun GoalAmountLine(

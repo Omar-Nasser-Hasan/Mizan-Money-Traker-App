@@ -263,7 +263,8 @@ class MizanRepository
                     id = id,
                     source = source,
                     sender = draft.sender,
-                    amountMinor = draft.amountMinor,
+                    // Zero is never a parsed amount, so it marks one that was not read.
+                    amountMinor = draft.amountMinor ?: 0L,
                     currency = draft.currency,
                     merchant = draft.merchant,
                     cardLastFour = draft.cardLastFour,
@@ -275,11 +276,13 @@ class MizanRepository
                     rawMessage = draft.rawMessage,
                 )
             return database.withTransaction {
-                if (draft.kind != SmsDraftKind.REVERSAL) return@withTransaction saveInboxDraft(entity)
+                val amountMinor = draft.amountMinor
+                // A reversal whose amount was not read stays in the Inbox instead of cancelling anything.
+                if (draft.kind != SmsDraftKind.REVERSAL || amountMinor == null) return@withTransaction saveInboxDraft(entity)
                 val original =
                     draft.reference?.let { inbox.findByReference(it, id) }
                         ?: inbox.findReversalFallback(
-                            draft.amountMinor,
+                            amountMinor,
                             draft.currency,
                             draft.merchant,
                             draft.cardLastFour,

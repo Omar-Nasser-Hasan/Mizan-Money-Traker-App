@@ -20,7 +20,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -67,6 +66,9 @@ import app.mizan.domain.assets.AssetTransaction
 import app.mizan.domain.assets.AssetTransactionKind
 import app.mizan.domain.assets.AssetValuation
 import app.mizan.domain.assets.AverageCost
+import app.mizan.domain.ledger.AmountRange
+import app.mizan.domain.ledger.EntryAmount
+import app.mizan.domain.ledger.EntryCalculator
 import app.mizan.domain.money.MoneyMath
 import app.mizan.domain.plan.NetWorthMath
 import app.mizan.domain.stats.Period
@@ -380,7 +382,7 @@ private fun PaymentSourceBalancesCard(
     var credit by remember(editing, hideAmounts) { mutableStateOf(if (hideAmounts) "" else sourceAmountText(balances.creditOwedMinor)) }
     val cashMinor = sourceAmountMinor(cash)
     val bankMinor = sourceAmountMinor(bank)
-    val creditMinor = sourceAmountMinor(credit)?.takeIf { it >= 0 }
+    val creditMinor = (cardOwedAmount(credit) as? EntryAmount.Valid)?.minor
     val reconciliation =
         app.mizan.domain.stats.PaymentSourceBalancesCalculator.reconcile(
             totalIncludedNonCardBalanceMinor,
@@ -424,9 +426,27 @@ private fun PaymentSourceBalancesCard(
                 "Set the cash, bank and card portions of your included account balances. Any remaining account balance stays unallocated.",
                 style = MzTypography.bodySmall,
             )
-            OutlinedTextField(cash, { cash = it }, label = { Text("Cash on hand · EGP") }, singleLine = true)
-            OutlinedTextField(bank, { bank = it }, label = { Text("Bank balance · EGP") }, singleLine = true)
-            OutlinedTextField(credit, { credit = it }, label = { Text("Credit card owed · EGP") }, singleLine = true)
+            MzInput(
+                cash,
+                { cash = it },
+                "Cash on hand · EGP",
+                errorText = amountInputError(cashOrBankAmount(cash), "EGP", 2, numberOnly = true),
+                masked = hideAmounts,
+            )
+            MzInput(
+                bank,
+                { bank = it },
+                "Bank balance · EGP",
+                errorText = amountInputError(cashOrBankAmount(bank), "EGP", 2, numberOnly = true),
+                masked = hideAmounts,
+            )
+            MzInput(
+                credit,
+                { credit = it },
+                "Credit card owed · EGP",
+                errorText = amountInputError(cardOwedAmount(credit), "EGP", 2, numberOnly = true),
+                masked = hideAmounts,
+            )
             MzButton(
                 "Save balances",
                 {
@@ -461,10 +481,12 @@ private fun SourceBalanceCell(
 
 private fun sourceAmountText(minor: Long) = BigDecimal.valueOf(minor, 2).setScale(2, RoundingMode.HALF_UP).toPlainString()
 
-private fun sourceAmountMinor(value: String): Long? =
-    runCatching {
-        BigDecimal(value.trim()).movePointRight(2).setScale(0, RoundingMode.HALF_UP).longValueExact()
-    }.getOrNull()
+/** Cash and bank portions may be negative. */
+internal fun cashOrBankAmount(value: String): EntryAmount = EntryCalculator.parseNumber(value, 2, AmountRange.ANY)
+
+internal fun cardOwedAmount(value: String): EntryAmount = EntryCalculator.parseNumber(value, 2, AmountRange.ZERO_OR_MORE)
+
+private fun sourceAmountMinor(value: String): Long? = (cashOrBankAmount(value) as? EntryAmount.Valid)?.minor
 
 private fun totalIncludedNonCardBalance(
     balances: List<AccountBalanceRow>,

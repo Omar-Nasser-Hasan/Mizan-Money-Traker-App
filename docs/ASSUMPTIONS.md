@@ -139,6 +139,12 @@
 - Zero, negative results and values beyond a Long are errors. A record's sign comes from its kind, never from the amount. An empty amount keeps Save disabled without an error.
 - Arabic-Indic (٠-٩) and Eastern Arabic-Indic (۰-۹) digits, also mixed with Latin digits, are normalised. Other digit scripts are rejected.
 - The "=" key replaces the text with the rounded result, without trailing zeros, and does nothing while the input is invalid.
-- A blank Transfer fee means no fee; a blank amount received keeps the market suggestion.
+- A blank Transfer fee means no fee; a blank amount received keeps the market suggestion. Without a suggestion above zero, Save is disabled and the field asks for an amount.
 - An invalid amount disables Save. On a Transfer, an invalid fee or amount received also disables Save and is never replaced by no fee or the market suggestion.
 - While Hide amounts is on, the Entry amount, Transfer fee and amount received fields show dots and the preview is masked; the saved value is unchanged. Error messages name only the fault, currency and decimal count, never what was typed.
+- Entry reads nothing and cannot save until the decimals of its currency (and of a transfer's target currency) are loaded. Applying a template switches to the template's currency; typed text is re-checked against it, never rounded.
+- Voice splits records on "،", on a comma followed by whitespace, and on the existing word separators. A number that cannot be read is kept as a draft without an amount; only a clause with no number at all is dropped or merged. A "k" suffix moves the decimal point three places.
+- A bank message with an unreadable amount is stored in the Inbox with an amount of 0, which no parsed amount can be; the schema is unchanged. It cannot be confirmed, is not checked for duplicates and, if it is a reversal, cancels nothing. The test for it is a real redacted sample with only its amount changed.
+- Imports stay all-or-nothing: any rejected row blocks the commit, so the dry run still reconciles per account. Rows are reported by number and fault without the file's value.
+- Fields that take one number (record filters, payment-source balances, opening balances) accept no calculation. Cash, bank and opening balances may be negative; card owed and filter bounds may be zero but not negative. Goals, budgets, planned payments, debts and voice review accept the same calculations as Entry.
+- A blank record filter clears that bound; a rejected one shows its fault and is not applied.

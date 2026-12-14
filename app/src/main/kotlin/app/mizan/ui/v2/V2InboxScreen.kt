@@ -20,8 +20,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.mizan.R
 import app.mizan.data.db.AccountEntity
 import app.mizan.data.db.InboxDraftEntity
 import app.mizan.data.repository.MizanRepository
@@ -56,6 +58,7 @@ fun V2InboxScreen(
                     .filter { draft ->
                         val payeeId = payees.firstOrNull { it.name.equals(draft.merchant, true) }?.id
                         suggestedAccount != null &&
+                            draft.amountMinor > 0L &&
                             repository.isPossibleDuplicate(
                                 suggestedAccount.id,
                                 draft.amountMinor,
@@ -124,17 +127,23 @@ internal fun InboxDraftCard(
                 Text(draft.merchant ?: draft.kind.lowercase().replaceFirstChar(Char::uppercase), style = MzTypography.title)
                 if (possibleDuplicate) Text("Possible duplicate", color = LocalMzTokens.current.expense, style = MzTypography.bodySmall)
             }
-            AmountText(
-                draft.amountMinor,
-                draft.currency,
-                when (draft.kind) {
-                    "INCOME" -> AmountStyle.INCOME
-                    "TRANSFER" -> AmountStyle.TRANSFER
-                    "REVERSAL" -> AmountStyle.NEUTRAL
-                    else -> AmountStyle.EXPENSE
-                },
-                hideAmounts,
-            )
+            // Zero marks a message whose amount was not read; it can only be completed in Entry.
+            val amountRead = draft.amountMinor > 0L
+            if (amountRead) {
+                AmountText(
+                    draft.amountMinor,
+                    draft.currency,
+                    when (draft.kind) {
+                        "INCOME" -> AmountStyle.INCOME
+                        "TRANSFER" -> AmountStyle.TRANSFER
+                        "REVERSAL" -> AmountStyle.NEUTRAL
+                        else -> AmountStyle.EXPENSE
+                    },
+                    hideAmounts,
+                )
+            } else {
+                Text(stringResource(R.string.amount_not_read), color = LocalMzTokens.current.warning, style = MzTypography.title)
+            }
             val occurred = Instant.ofEpochMilli(draft.occurredAt).atZone(java.time.ZoneId.of("Africa/Cairo"))
             Text(
                 "${draft.source} · ${draft.sender} · ${occurred.toLocalDate()} ${occurred.toLocalTime().withSecond(0).withNano(0)}",
@@ -155,7 +164,9 @@ internal fun InboxDraftCard(
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MzButton(if (draft.kind == "REVERSAL") "Confirm adjustment" else "Confirm", onConfirm, Modifier.weight(1f))
+                if (amountRead) {
+                    MzButton(if (draft.kind == "REVERSAL") "Confirm adjustment" else "Confirm", onConfirm, Modifier.weight(1f))
+                }
                 MzButton("Edit", onEdit, Modifier.weight(1f), MzButtonStyle.SECONDARY)
             }
             MzButton("Dismiss", onDismiss, Modifier.fillMaxWidth(), MzButtonStyle.GHOST)

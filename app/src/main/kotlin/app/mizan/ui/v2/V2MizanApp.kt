@@ -294,7 +294,7 @@ fun v2MizanApp(
             Box(Modifier.padding(padding)) { V2DebtsScreen(repository, hideAmounts) { navigation = navigation.navigate(it) } }
         } else if (activeRoute == V2Route.NewDebt || activeRoute is V2Route.EditDebt) {
             Box(Modifier.padding(padding)) {
-                V2DebtForm(repository, (activeRoute as? V2Route.EditDebt)?.id, onSaved = {
+                V2DebtForm(repository, (activeRoute as? V2Route.EditDebt)?.id, hideAmounts = hideAmounts, onSaved = {
                     navigation =
                         navigation.back()
                 }, onBack = { navigation = navigation.back() })
@@ -311,7 +311,7 @@ fun v2MizanApp(
             }
         } else if (activeRoute == V2Route.NewPlannedPayment || activeRoute is V2Route.EditPlannedPayment) {
             Box(Modifier.padding(padding)) {
-                V2PlannedPaymentForm(repository, (activeRoute as? V2Route.EditPlannedPayment)?.id, onSaved = {
+                V2PlannedPaymentForm(repository, (activeRoute as? V2Route.EditPlannedPayment)?.id, hideAmounts = hideAmounts, onSaved = {
                     navigation =
                         navigation.back()
                 }, onBack = { navigation = navigation.back() })

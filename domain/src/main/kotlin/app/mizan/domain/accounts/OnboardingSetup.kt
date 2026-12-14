@@ -1,6 +1,9 @@
 // Copyright (c) 2026 Mizan contributors
 package app.mizan.domain.accounts
 
+import app.mizan.domain.ledger.AmountRange
+import app.mizan.domain.ledger.EntryAmount
+import app.mizan.domain.ledger.EntryCalculator
 import java.math.BigDecimal
 import java.math.RoundingMode
 
@@ -41,10 +44,20 @@ data class OnboardingSetup(
     }
 
     companion object {
+        /** An opening balance may be zero or negative; it is never rounded. */
+        fun openingAmount(
+            input: String,
+            decimals: Int,
+        ): EntryAmount = EntryCalculator.parseNumber(input, decimals, AmountRange.ANY)
+
         fun openingMinor(
             input: String,
             decimals: Int,
-        ): Long = BigDecimal(input.trim()).movePointRight(decimals).setScale(0, RoundingMode.HALF_UP).longValueExact()
+        ): Long {
+            val read = openingAmount(input, decimals)
+            require(read is EntryAmount.Valid) { "Invalid amount" }
+            return read.minor
+        }
 
         fun percentBasisPoints(input: String): Long =
             BigDecimal(input.trim()).movePointRight(2).setScale(0, RoundingMode.UNNECESSARY).longValueExact().also {

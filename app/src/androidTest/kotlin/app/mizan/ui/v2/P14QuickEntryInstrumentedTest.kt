@@ -101,6 +101,7 @@ class P14QuickEntryInstrumentedTest {
                     listOf(draft),
                     mapOf("cash" to "Fun"),
                     mapOf(DraftKind.EXPENSE to mapOf("food" to "Food"), DraftKind.INCOME to emptyMap()),
+                    mapOf("EGP" to 2),
                     false,
                     false,
                     { _, replacement -> if (replacement.amountMinor != draft.amountMinor) edits++ },

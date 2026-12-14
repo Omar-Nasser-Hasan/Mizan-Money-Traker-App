@@ -29,6 +29,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.mizan.data.db.BudgetEntity
 import app.mizan.data.db.PlannedPaymentEntity
 import app.mizan.data.repository.MizanRepository
+import app.mizan.domain.ledger.EntryAmount
+import app.mizan.domain.ledger.EntryCalculator
 import app.mizan.domain.plan.BudgetPeriod
 import app.mizan.domain.plan.BudgetStatus
 import app.mizan.domain.plan.Frequency
@@ -379,7 +381,8 @@ fun V2BudgetForm(
         alert80 = "80" in existing.alertPcts.split(',')
         alert100 = "100" in existing.alertPcts.split(',')
     }
-    val cents = runCatching { BigDecimal(amount).movePointRight(2).longValueExact() }.getOrDefault(0L)
+    val limitResult = EntryCalculator.parse(amount, 2)
+    val cents = (limitResult as? EntryAmount.Valid)?.minor ?: 0L
     val selectedPeriod = BudgetPeriod.valueOf(period)
     val days =
         when (selectedPeriod) {
@@ -466,7 +469,13 @@ fun V2BudgetForm(
             }
         }
         item {
-            MzInput(amount, { amount = it }, "Limit (EGP)")
+            MzInput(
+                amount,
+                { amount = it },
+                "Limit (EGP)",
+                errorText = amountInputError(limitResult, "EGP", 2),
+                masked = hideAmounts,
+            )
             AmountLine("Daily allowance", if (days > 0) cents / days else 0, hideAmounts, MzTypography.bodySmall)
         }
         item {
@@ -559,6 +568,7 @@ fun V2PlannedPaymentForm(
     paymentId: String?,
     onSaved: () -> Unit,
     onBack: () -> Unit,
+    hideAmounts: Boolean = false,
 ) {
     val context = LocalContext.current
     val accounts by remember(repository) { repository.observeAccounts() }.collectAsStateWithLifecycle(emptyList())
@@ -612,8 +622,10 @@ fun V2PlannedPaymentForm(
                 accounts.firstOrNull { it.id != accountId }?.id.orEmpty()
         }
     }
-    val decimals = currencies.firstOrNull { it.code == currency }?.decimals ?: 2
-    val minor = runCatching { BigDecimal(amount).movePointRight(decimals).longValueExact() }.getOrDefault(0L)
+    val decimals = currencies.firstOrNull { it.code == currency }?.decimals
+    val amountResult =
+        decimals?.let { EntryCalculator.parse(amount, it) } ?: EntryAmount.Invalid(EntryAmount.Error.EMPTY)
+    val minor = (amountResult as? EntryAmount.Valid)?.minor ?: 0L
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = MzSpacing.sideMargin),
         verticalArrangement = Arrangement.spacedBy(MzSpacing.gutter),
@@ -629,7 +641,13 @@ fun V2PlannedPaymentForm(
         }
         item {
             MzInput(name, { name = it }, "Name")
-            MzInput(amount, { amount = it }, "Amount")
+            MzInput(
+                amount,
+                { amount = it },
+                "Amount",
+                errorText = amountInputError(amountResult, currency, decimals ?: 0),
+                masked = hideAmounts,
+            )
         }
         item {
             Text("Currency", style = MzTypography.labelCaps)

@@ -18,7 +18,7 @@ class EntrySaveTest {
 
     @Test
     fun `a blank fee means no fee`() {
-        val result = save(isTransfer = true, fee = "")
+        val result = save(isTransfer = true, fee = "", suggestion = 5_000L)
 
         assertTrue(result.allowed)
         assertEquals(0L, result.feeMinor)
@@ -48,8 +48,29 @@ class EntrySaveTest {
     }
 
     @Test
-    fun `a blank amount received without a suggestion stays zero`() {
-        assertEquals(0L, save(isTransfer = true, received = "", suggestion = null).receivedMinor)
+    fun `a blank amount received without a suggestion blocks the transfer and asks for it`() {
+        listOf(null, 0L).forEach { suggestion ->
+            val result = save(isTransfer = true, received = "", suggestion = suggestion)
+
+            assertFalse("$suggestion", result.allowed)
+            assertTrue("$suggestion", result.needsReceived)
+            assertEquals("$suggestion", 0L, result.receivedMinor)
+        }
+    }
+
+    @Test
+    fun `an amount received is only asked for once the rest can be judged`() {
+        assertFalse(save(isTransfer = true, amount = "", received = "").needsReceived)
+        assertFalse(save(isTransfer = true, received = "1,5").needsReceived)
+        assertFalse(save(isTransfer = true, received = "", suggestion = 5_000L).needsReceived)
+        assertFalse(save(isTransfer = false).needsReceived)
+    }
+
+    @Test
+    fun `nothing saves until the currency's decimals are loaded`() {
+        assertFalse(save(decimalsKnown = false).allowed)
+        assertFalse(save(isTransfer = true, received = "100", decimalsKnown = false).allowed)
+        assertTrue(save(isTransfer = true, received = "100").allowed)
     }
 
     @Test
@@ -78,11 +99,13 @@ class EntrySaveTest {
         fee: String = "",
         received: String = "",
         suggestion: Long? = null,
+        decimalsKnown: Boolean = true,
     ) = EntrySave.of(
         isTransfer,
         EntryCalculator.parse(amount, 2),
         EntryCalculator.parse(fee, 2),
         EntryCalculator.parse(received, 2),
         suggestion,
+        decimalsKnown,
     )
 }

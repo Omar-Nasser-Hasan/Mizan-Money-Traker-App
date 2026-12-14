@@ -56,6 +56,43 @@ class VoiceParserTest {
         }
     }
 
+    @Test fun `a comma inside a number groups thousands and never splits or becomes a decimal point`() {
+        val drafts = VoiceParser.parse("coffee 1,000", context)
+
+        assertEquals(listOf<Long?>(100_000L), drafts.map { it.amountMinor })
+    }
+
+    @Test fun `records split on an Arabic comma or a comma followed by a space`() {
+        listOf("قهوة 50، أكل 120", "coffee 50, food 120", "coffee 1,050، food 120").forEach { transcript ->
+            assertEquals(transcript, 2, VoiceParser.parse(transcript, context).size)
+        }
+    }
+
+    @Test fun `an unreadable amount is kept as a draft without an amount`() {
+        listOf("coffee 1,5", "coffee 0", "coffee 1.005", "coffee .5").forEach { transcript ->
+            val drafts = VoiceParser.parse(transcript, context)
+
+            assertEquals(transcript, 1, drafts.size)
+            assertEquals(transcript, null, drafts.single().amountMinor)
+        }
+    }
+
+    @Test fun `an unreadable amount is not merged into the income before it`() {
+        val drafts = VoiceParser.parse("received 2000 EGP, put 1,5 in investments", context)
+
+        assertEquals(listOf<Long?>(200_000L, null), drafts.map { it.amountMinor })
+    }
+
+    @Test fun `spoken words and thousands suffixes are read without guessing`() {
+        fun amount(transcript: String) = VoiceParser.parse(transcript, context).single()
+
+        assertEquals(5_000L, amount("دفعت خمسين تاكسي").amountMinor)
+        assertEquals(150_000L, amount("spent 1.5k on lunch").amountMinor)
+        assertEquals(1_500L, amount("spent 1.5k yen on lunch").amountMinor)
+        assertEquals("KWD", amount("spent 50 kwd on lunch").currency)
+        assertEquals(50_000L, amount("spent 50 kwd on lunch").amountMinor)
+    }
+
     @Test fun `extracts currency relative dates income and learned payee`() {
         val drafts = VoiceParser.parse("received 12.5 dollars at Starbucks yesterday from cash", context)
         assertEquals(1, drafts.size)

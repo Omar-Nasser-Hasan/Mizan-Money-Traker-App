@@ -58,6 +58,17 @@ class SmsParserTest {
     }
 
     @Test
+    fun `an unreadable amount keeps the draft and never guesses a number`() {
+        // A real redacted sample with only its amount changed.
+        val sample = loadSamples().first { "now debited by EGP 470" in it.text }
+        val malformed = sample.text.replace("now debited by EGP 470", "now debited by EGP 4,7")
+        val draft = requireNotNull(SmsParser.parse(sample.sender, malformed, Instant.now()))
+
+        assertEquals(null, draft.amountMinor)
+        assertEquals(sample.expect.balance?.let(::toMinor), draft.balanceMinor)
+    }
+
+    @Test
     fun `duplicate guard allows distinct bank balances`() {
         val draft =
             SmsParser.parse(

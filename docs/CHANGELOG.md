@@ -1,5 +1,14 @@
 # Changelog
 
+## Amount parsing: one strict reader everywhere
+
+- Voice, SMS, both imports, onboarding, record filters, payment-source balances, goals, budgets, planned payments and debts now read amounts with the same rules as Entry: "," only groups thousands, and typed or imported numbers are never rounded or guessed.
+- Voice splits records only on "،" or a comma followed by a space, so "1,000" stays one amount. A number that cannot be read stays in review as "Amount not read" and blocks Save all. "50 kwd" is no longer read as 50 thousand.
+- A bank message whose amount cannot be read reaches the Inbox as "Amount not read", with no amount and no Confirm; Edit opens Entry with a blank amount.
+- An import row with an unreadable amount is reported by row number and fault, with a count of rejected rows; nothing is imported until the file is fixed.
+- Screens with a rejected amount show an inline message and disable Save. A rejected record filter is shown and not applied.
+- Entry waits for the currency's decimals before reading or saving, switches to a template's currency, and asks for an amount received on a transfer that has none.
+
 ## Amount entry: strict parsing
 
 - "," and "٬" are accepted as thousands separators only, with valid grouping: "1,000" is one thousand, while "1,5", "12,50" and "1,00,000" are errors.

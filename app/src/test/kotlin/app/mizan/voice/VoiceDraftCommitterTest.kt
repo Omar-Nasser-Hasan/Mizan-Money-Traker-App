@@ -156,4 +156,20 @@ class VoiceDraftCommitterTest {
         assertEquals(listOf(120_000L, 80_000L), captured.single().entries.map { it.amountMinor })
         assertEquals(PaymentType.CASH, captured.single().transaction.paymentType)
     }
+
+    @Test fun a_draft_whose_amount_was_not_read_prevents_every_ledger_write() {
+        val draft =
+            VoiceParser
+                .parse(
+                    "coffee 1,5 EGP",
+                    ParserContext(emptyList(), emptyList(), defaultAccountId = "cash", today = LocalDate.parse("2026-10-19")),
+                ).single()
+                .copy(categoryId = "food", paymentType = PaymentType.CASH)
+        var writes = 0
+        val committer = VoiceDraftCommitter { writes += it.size }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            kotlinx.coroutines.runBlocking { committer.saveAll(listOf(draft), setOf("cash"), mapOf("EGP" to BigDecimal.ONE)) }
+        }
+        assertEquals(0, writes)
+    }
 }

@@ -1,7 +1,9 @@
 // Copyright (c) 2026 Mizan contributors
 package app.mizan.domain.entry
 
-import java.math.RoundingMode
+import app.mizan.domain.ledger.AmountRange
+import app.mizan.domain.ledger.EntryAmount
+import app.mizan.domain.ledger.EntryCalculator
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -13,7 +15,8 @@ enum class SmsDraftKind { EXPENSE, INCOME, TRANSFER, REVERSAL }
 data class SmsDraft(
     val sender: String,
     val kind: SmsDraftKind,
-    val amountMinor: Long,
+    /** Null when the message's amount could not be read; it is never guessed. */
+    val amountMinor: Long?,
     val currency: String,
     val merchant: String?,
     val cardLastFour: String?,
@@ -196,10 +199,7 @@ object SmsParser {
     ) = SmsDraft(
         sender,
         kind,
-        minor(
-            amount,
-            currency,
-        ),
+        minor(amount, currency, AmountRange.POSITIVE),
         currency,
         merchant?.trim()?.takeIf(
             String::isNotEmpty,
@@ -207,7 +207,7 @@ object SmsParser {
         card?.takeIf(String::isNotEmpty),
         ref?.takeIf(String::isNotEmpty),
         balance?.let {
-            minor(it, currency)
+            minor(it, currency, AmountRange.ZERO_OR_MORE)
         },
         occurredAt,
         message,
@@ -236,20 +236,11 @@ object SmsParser {
     private fun minor(
         amount: String,
         currency: String,
-    ): Long =
-        amount
-            .replace(",", "")
-            .toBigDecimal()
-            .movePointRight(
-                if (currency ==
-                    "JPY"
-                ) {
-                    0
-                } else {
-                    2
-                },
-            ).setScale(0, RoundingMode.HALF_UP)
-            .longValueExact()
+        range: AmountRange,
+    ): Long? {
+        val decimals = if (currency == "JPY") 0 else 2
+        return (EntryCalculator.parseNumber(amount, decimals, range) as? EntryAmount.Valid)?.minor
+    }
 }
 
 data class DuplicateCandidate(

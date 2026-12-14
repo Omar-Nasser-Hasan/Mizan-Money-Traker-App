@@ -48,12 +48,10 @@
 
 ## Open: Entry and amount input follow-ups
 
-Line numbers are as of the commit that moved the Save rule to the domain module, in a tree that also holds the uncommitted Investment lines.
+Line numbers are as of the commit that routed all amount parsing through the domain parser.
 
-- Step 2b: `V2EntryScreen.kt:267` fills an edited record's amount assuming 2 decimals if currencies have not loaded yet (wrong for JPY and KWD).
-- Step 2b: `V2EntryScreen.kt:340` (`applyPreset`) fills a template's amount without switching to the template's currency.
-- Step 2b: `VoiceParser.kt:229` splits clauses on commas and `VoiceParser.kt:236` reads a comma as a decimal point.
-- Step 2b: `SmsParser.kt:241`, `MizanImport.kt:263` and `WalletCsvImporter.kt:116` drop commas without checking the grouping.
-- Step 2b: screen parsers looser than Entry's: `V2VoiceReviewScreen.kt:377`, `OnboardingSetup.kt:47`, `V2RecordsScreen.kt:731`, `V2StatsScreen.kt:560`, `V2GoalScreens.kt:615`, `V2PlanScreens.kt:382` and `:616`, `V2DebtScreens.kt:499`.
-- Step 4: `V2EntryScreen.kt:738` (split lines), `:767` (Transfer market suggestion), `:989` (split sheet) and `:1258` (budget line) show raw minor units, also while Hide amounts is on.
+- Later: the planned-payment (`V2EntryScreen.kt:248`) and edit (`V2EntryScreen.kt:264`) load effects set the account and the currency together, so choosing a different account resets the currency to that account's default.
+- Later: the debt screens (`V2DebtScreens.kt:181`, `:265`, `:275`) and the planned-payment edit prefill (`V2PlanScreens.kt:603`) still assume 2 decimals before currencies load.
+- Later: SMS (`SmsParser.kt:241`), voice (`VoiceParser.kt:52`, `VoiceDraftPoster.kt:27`), imports (`MizanImport.kt:271`, `WalletCsvImporter.kt:124`) and the Stats source balances take currency decimals from a fixed list, not the currencies table.
+- Step 4: `V2EntryScreen.kt:721` (split lines), `:750` (Transfer market suggestion), `:972` and `:978` (split sheet) and `:1192` (budget line) show raw minor units, also while Hide amounts is on.
 - Later: "1," and "1,00" show a grouping error while the number is still being typed.

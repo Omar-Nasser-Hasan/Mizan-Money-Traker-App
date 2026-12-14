@@ -6,6 +6,7 @@ data class EntrySave(
     val allowed: Boolean,
     val feeMinor: Long,
     val receivedMinor: Long,
+    val needsReceived: Boolean,
 ) {
     companion object {
         private val blank = EntryAmount.Invalid(EntryAmount.Error.EMPTY)
@@ -13,7 +14,9 @@ data class EntrySave(
         /**
          * A blank fee means no fee and a blank amount received takes the market suggestion.
          * A rejected field is never replaced by either default. The amount must always be valid;
-         * the fee and amount received only count on a transfer.
+         * the fee and amount received only count on a transfer, which also needs an amount received
+         * above zero. Nothing may be saved while [decimalsKnown] is false, because the amounts were
+         * then read without the currency's minor units.
          */
         fun of(
             isTransfer: Boolean,
@@ -21,12 +24,18 @@ data class EntrySave(
             fee: EntryAmount,
             received: EntryAmount,
             suggestedReceivedMinor: Long?,
-        ): EntrySave =
-            EntrySave(
-                allowed = amount is EntryAmount.Valid && (!isTransfer || (fee.accepted() && received.accepted())),
+            decimalsKnown: Boolean,
+        ): EntrySave {
+            val receivedMinor = received.minorOr(suggestedReceivedMinor ?: 0L)
+            val transferAllowed = fee.accepted() && received.accepted() && receivedMinor > 0L
+            return EntrySave(
+                allowed = decimalsKnown && amount is EntryAmount.Valid && (!isTransfer || transferAllowed),
                 feeMinor = fee.minorOr(0L),
-                receivedMinor = received.minorOr(suggestedReceivedMinor ?: 0L),
+                receivedMinor = receivedMinor,
+                needsReceived =
+                    isTransfer && decimalsKnown && amount is EntryAmount.Valid && received == blank && receivedMinor <= 0L,
             )
+        }
 
         private fun EntryAmount.accepted(): Boolean = this is EntryAmount.Valid || this == blank
 

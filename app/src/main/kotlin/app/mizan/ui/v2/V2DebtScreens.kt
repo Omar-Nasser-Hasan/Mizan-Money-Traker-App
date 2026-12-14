@@ -25,8 +25,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.mizan.data.db.CurrencyEntity
 import app.mizan.data.db.DebtEntity
 import app.mizan.data.repository.MizanRepository
+import app.mizan.domain.ledger.EntryAmount
+import app.mizan.domain.ledger.EntryCalculator
 import app.mizan.domain.plan.DebtBalance
 import app.mizan.worker.PlanningReminderScheduler
 import kotlinx.coroutines.launch
@@ -176,12 +179,19 @@ fun V2DebtsScreen(
             var date by rememberSaveable(id) { mutableStateOf(today.toString()) }
             var accountId by rememberSaveable(id) { mutableStateOf(debt.accountId) }
             val decimals = currencies.firstOrNull { it.code == debt.currency }?.decimals ?: 2
-            val minor = parseMinor(amount, decimals)
+            val amountResult = debtAmount(amount, debt.currency, currencies)
+            val minor = (amountResult as? EntryAmount.Valid)?.minor ?: 0L
             MzSheet(onDismissRequest = { repaymentDebtId = null }) {
                 Text("Add repayment · ${debt.person}", style = MzTypography.title)
                 Text("Remaining", style = MzTypography.bodySmall)
                 AmountText((debt.principalMinor - (totals[id] ?: 0L)).coerceAtLeast(0L), debt.currency, hideAmounts = hideAmounts)
-                MzInput(amount, { amount = it }, "Amount (${debt.currency})")
+                MzInput(
+                    amount,
+                    { amount = it },
+                    "Amount (${debt.currency})",
+                    errorText = amountInputError(amountResult, debt.currency, decimals),
+                    masked = hideAmounts,
+                )
                 MzInput(date, { date = it }, "Date (YYYY-MM-DD)")
                 Text("Account", style = MzTypography.labelCaps)
                 accountOptions.forEach { account ->
@@ -228,6 +238,7 @@ fun V2DebtForm(
     debtId: String?,
     onSaved: () -> Unit,
     onBack: () -> Unit,
+    hideAmounts: Boolean = false,
 ) {
     val accounts by remember(repository) { repository.observeAccounts() }.collectAsStateWithLifecycle(emptyList())
     val currencies by remember(repository) { repository.observeCurrencies() }.collectAsStateWithLifecycle(emptyList())
@@ -269,7 +280,8 @@ fun V2DebtForm(
                 settlementAccounts.firstOrNull()?.id.orEmpty()
         }
     }
-    val amountMinor = parseMinor(principal, decimals)
+    val principalResult = debtAmount(principal, currency, currencies)
+    val amountMinor = (principalResult as? EntryAmount.Valid)?.minor ?: 0L
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = MzSpacing.sideMargin),
         verticalArrangement = Arrangement.spacedBy(MzSpacing.gutter),
@@ -305,7 +317,13 @@ fun V2DebtForm(
             }
         }
         item {
-            MzInput(principal, { principal = it }, "Principal")
+            MzInput(
+                principal,
+                { principal = it },
+                "Principal",
+                errorText = amountInputError(principalResult, currency, decimals),
+                masked = hideAmounts,
+            )
             Text("Currency", style = MzTypography.labelCaps)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 currencies.filter { it.enabled }.forEach { item ->
@@ -437,13 +455,14 @@ private fun V2DebtCard(
     }
 }
 
-private fun parseMinor(
-    value: String,
-    decimals: Int,
-): Long =
-    runCatching {
-        BigDecimal(value).movePointRight(decimals).longValueExact()
-    }.getOrDefault(0L)
+/** Nothing is read until the currency's decimals are loaded. */
+private fun debtAmount(
+    text: String,
+    currency: String,
+    currencies: List<CurrencyEntity>,
+): EntryAmount =
+    currencies.firstOrNull { it.code == currency }?.let { EntryCalculator.parse(text, it.decimals) }
+        ?: EntryAmount.Invalid(EntryAmount.Error.EMPTY)
 
 private fun accountBalance(
     openingMinor: Long,

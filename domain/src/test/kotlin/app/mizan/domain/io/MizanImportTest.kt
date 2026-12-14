@@ -244,4 +244,24 @@ class MizanImportTest {
         assertTrue(preview.errors.any { it.contains("Missing asset_id") })
         assertTrue(preview.errors.any { it.contains("Debt direction") })
     }
+
+    @Test fun `an amount with bad grouping fails its row without echoing it`() {
+        val csv =
+            "event_id,date,event_kind,account,currency,amount,category\n" +
+                "a,2026-10-01,EXPENSE,Cash,EGP,\"1,000\",Food\n" +
+                "b,2026-10-02,EXPENSE,Cash,EGP,\"1,5\",Food\n" +
+                "c,2026-10-03,EXPENSE,Cash,EGP,-5,Food"
+
+        val preview = MizanImportParser.preview(csv)
+
+        assertEquals(listOf(100_000L), preview.events.map { it.amountMinor })
+        assertEquals(2, preview.rowsWithErrors)
+        assertEquals(
+            listOf(
+                "Row 3: amount uses commas other than as thousands separators",
+                "Row 4: amount must be more than zero",
+            ),
+            preview.errors,
+        )
+    }
 }

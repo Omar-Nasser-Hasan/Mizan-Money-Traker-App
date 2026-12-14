@@ -9,6 +9,7 @@ import java.math.RoundingMode
  * Strict reader for Entry amounts: one number, or a four-function calculation over numbers.
  * "," and "٬" only separate thousands, typed numbers are never rounded, and only the final
  * result is rounded, once, HALF_UP to the currency's minor units. No floating point is used.
+ * [parseNumber] reads a single number with the same rules, for every source other than Entry.
  */
 object EntryCalculator {
     private const val OPERATORS = "+-*/"
@@ -27,6 +28,20 @@ object EntryCalculator {
         }
     }
 
+    /** One number without operators; [range] decides whether zero or a leading minus is accepted. */
+    fun parseNumber(
+        text: String,
+        decimals: Int,
+        range: AmountRange = AmountRange.POSITIVE,
+    ): EntryAmount {
+        require(decimals >= 0) { "Currency decimals cannot be negative" }
+        return try {
+            EntryAmount.Valid(signedMinorUnits(text, decimals, range))
+        } catch (rejection: Rejection) {
+            EntryAmount.Invalid(rejection.error)
+        }
+    }
+
     /** The rounded result as text that [parse] reads back, or null when the input is invalid. */
     fun resultText(
         expression: String,
@@ -40,7 +55,7 @@ object EntryCalculator {
         expression: String,
         decimals: Int,
     ): Long {
-        val source = symbols(expression)
+        val source = symbols(trimmed(expression).removeSuffix("="))
         if (source.startsWith('-')) reject(EntryAmount.Error.NOT_POSITIVE)
         val operands = source.split(*OPERATORS.toCharArray())
         if (operands.any { it.isEmpty() }) reject(EntryAmount.Error.INCOMPLETE)
@@ -52,9 +67,29 @@ object EntryCalculator {
         return minor.longValueExact()
     }
 
-    /** Trims outer whitespace and one trailing "=", then maps every character to ASCII. */
-    private fun symbols(expression: String): String {
-        val trimmed = expression.trim { it.isWhitespace() || Character.isSpaceChar(it) }.removeSuffix("=")
+    private fun signedMinorUnits(
+        text: String,
+        decimals: Int,
+        range: AmountRange,
+    ): Long {
+        val source = symbols(trimmed(text))
+        val negative = source.startsWith('-')
+        val digits = if (negative) source.drop(1) else source
+        if (digits.isEmpty()) reject(EntryAmount.Error.INCOMPLETE)
+        if (digits.any { it in OPERATORS }) reject(EntryAmount.Error.INVALID_CHARACTER)
+        val minor = number(digits, decimals).movePointRight(decimals)
+        if (negative && range != AmountRange.ANY) {
+            reject(if (range == AmountRange.POSITIVE) EntryAmount.Error.NOT_POSITIVE else EntryAmount.Error.NEGATIVE)
+        }
+        if (minor.signum() == 0 && range == AmountRange.POSITIVE) reject(EntryAmount.Error.NOT_POSITIVE)
+        if (minor > BigDecimal.valueOf(Long.MAX_VALUE)) reject(EntryAmount.Error.TOO_LARGE)
+        return if (negative) -minor.longValueExact() else minor.longValueExact()
+    }
+
+    private fun trimmed(text: String): String = text.trim { it.isWhitespace() || Character.isSpaceChar(it) }
+
+    /** Maps every character of a trimmed, non-empty input to ASCII. */
+    private fun symbols(trimmed: String): String {
         if (trimmed.isEmpty()) reject(EntryAmount.Error.EMPTY)
         return buildString(trimmed.length) {
             trimmed.forEach { char ->

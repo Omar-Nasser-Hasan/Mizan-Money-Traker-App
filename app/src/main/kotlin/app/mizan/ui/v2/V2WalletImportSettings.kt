@@ -19,6 +19,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -189,6 +190,7 @@ fun V2WalletImportScreen(repository: MizanRepository) {
                     }
                 }
             }
+            if (checked.rowsWithErrors > 0) item { RowsWithErrors(checked.rowsWithErrors) }
             items(checked.errors, key = { "mizan-error-${it.hashCode()}" }) { message ->
                 Text(message, color = LocalMzTokens.current.expense)
             }
@@ -221,6 +223,7 @@ fun V2WalletImportScreen(repository: MizanRepository) {
                     }
                 }
             }
+            if (checked.rowsWithErrors > 0) item { RowsWithErrors(checked.rowsWithErrors) }
             items(checked.errors, key = { "wallet-error-${it.hashCode()}" }) { message ->
                 Text(message, color = LocalMzTokens.current.expense)
             }
@@ -250,4 +253,10 @@ fun V2WalletImportScreen(repository: MizanRepository) {
             }
         }
     }
+}
+
+@Composable
+@Suppress("ktlint:standard:function-naming")
+private fun RowsWithErrors(count: Int) {
+    Text(pluralStringResource(R.plurals.import_rows_with_errors, count, count), color = LocalMzTokens.current.expense)
 }

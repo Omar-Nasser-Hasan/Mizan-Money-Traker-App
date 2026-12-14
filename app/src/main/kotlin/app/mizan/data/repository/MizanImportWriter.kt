@@ -143,7 +143,7 @@ class MizanImportWriter(
                     }
                 }
             }
-            MizanImportPreview(parsed.events, parsed.bucketTotalsMinor, parsed.reviews, errors.distinct())
+            parsed.copy(errors = errors.distinct())
         }
 
     suspend fun commit(csv: String): Int =

@@ -1,7 +1,10 @@
 // Copyright (c) 2026 Mizan contributors
 package app.mizan.domain.ledger
 
-/** The outcome of reading an amount typed or pasted into Entry. */
+/** Which signs a number-only amount may have. */
+enum class AmountRange { POSITIVE, ZERO_OR_MORE, ANY }
+
+/** The outcome of reading an amount that was typed, pasted, spoken or imported. */
 sealed interface EntryAmount {
     data class Valid(
         val minor: Long,
@@ -21,5 +24,6 @@ sealed interface EntryAmount {
         DIVIDE_BY_ZERO,
         NOT_POSITIVE,
         TOO_LARGE,
+        NEGATIVE,
     }
 }

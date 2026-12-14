@@ -34,6 +34,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -44,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -55,6 +57,8 @@ import app.mizan.domain.entry.ParserAccount
 import app.mizan.domain.entry.ParserCategory
 import app.mizan.domain.entry.ParserContext
 import app.mizan.domain.entry.VoiceParser
+import app.mizan.domain.ledger.EntryAmount
+import app.mizan.domain.ledger.EntryCalculator
 import app.mizan.domain.ledger.IncomeSplitCalculator
 import app.mizan.domain.ledger.SplitLine
 import app.mizan.domain.ledger.SplitMode
@@ -223,6 +227,7 @@ fun V2VoiceReviewScreen(
                     app.mizan.domain.entry.DraftKind.EXPENSE to expenses.associate { it.id to it.name },
                     app.mizan.domain.entry.DraftKind.INCOME to incomes.associate { it.id to it.name },
                 ),
+            decimalsByCurrency = parserContext.decimalsByCurrency,
             hideAmounts = hideAmounts,
             saving = saving,
             onEdit = { index, replacement -> editedDrafts[index] = replacement },
@@ -292,13 +297,6 @@ private fun startVoice(
     recognizer.start(language, onTranscript, onError, onPartialTranscript, continuous = true, onStopped = onStopped)
 }
 
-private fun voiceCurrencyDecimals(currency: String) =
-    when (currency) {
-        "KWD" -> 3
-        "JPY" -> 0
-        else -> 2
-    }
-
 @Composable
 private fun VoiceWaveform(listening: Boolean) {
     val tokens = LocalMzTokens.current
@@ -335,12 +333,33 @@ internal fun VoiceReviewSheet(
     drafts: List<DraftRecord>,
     accounts: Map<String, String>,
     categories: Map<app.mizan.domain.entry.DraftKind, Map<String, String>>,
+    decimalsByCurrency: Map<String, Int>,
     hideAmounts: Boolean,
     saving: Boolean,
     onEdit: (Int, DraftRecord) -> Unit,
     onDismiss: () -> Unit,
     onSaveAll: () -> Unit,
 ) {
+    // Amount text that has not been applied to its draft yet. It blocks Save all.
+    val typedAmounts = remember { mutableStateMapOf<Int, String>() }
+
+    fun committedText(draft: DraftRecord): String {
+        val decimals = decimalsByCurrency[draft.currency] ?: return ""
+        return draft.amountMinor?.let { BigDecimal.valueOf(it, decimals).toPlainString() }.orEmpty()
+    }
+
+    fun amountOf(
+        text: String,
+        draft: DraftRecord,
+    ): EntryAmount =
+        decimalsByCurrency[draft.currency]?.let { EntryCalculator.parse(text, it) }
+            ?: EntryAmount.Invalid(EntryAmount.Error.EMPTY)
+
+    fun unapplied(index: Int): Boolean {
+        val text = typedAmounts[index] ?: return false
+        return (amountOf(text, drafts[index]) as? EntryAmount.Valid)?.minor != drafts[index].amountMinor
+    }
+
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = LocalMzTokens.current.surface) {
         LazyColumn(
             Modifier.fillMaxWidth().padding(horizontal = MzSpacing.sideMargin),
@@ -350,33 +369,35 @@ internal fun VoiceReviewSheet(
             items(drafts.indices.toList(), key = { drafts[it].sourceClause + it }) { index ->
                 var editing by remember(index, drafts[index]) {
                     mutableStateOf(
-                        drafts[index].accountId == null || drafts[index].categoryId == null ||
-                            drafts[index].paymentType == null,
+                        drafts[index].amountMinor == null || drafts[index].accountId == null ||
+                            drafts[index].categoryId == null || drafts[index].paymentType == null,
                     )
                 }
-                var amount by remember(drafts[index].amountMinor) {
-                    mutableStateOf(
-                        BigDecimal
-                            .valueOf(
-                                drafts[index].amountMinor,
-                            ).movePointLeft(voiceCurrencyDecimals(drafts[index].currency))
-                            .toPlainString(),
-                    )
-                }
+                val showEditor = editing || unapplied(index)
+                val amount = typedAmounts[index] ?: committedText(drafts[index])
+                val amountResult = amountOf(amount, drafts[index])
                 var payee by remember(drafts[index].payee) { mutableStateOf(drafts[index].payee.orEmpty()) }
                 MzCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(MzSpacing.gutter), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("${drafts[index].kind.name.lowercase().replaceFirstChar(Char::uppercase)} · ${drafts[index].currency}")
                         drafts[index].payee?.let { Text(it, style = MzTypography.body) }
-                        if (editing) {
-                            OutlinedTextField(amount, { amount = it }, label = { Text("Amount") })
+                        if (showEditor) {
+                            MzInput(
+                                amount,
+                                { typedAmounts[index] = it },
+                                "Amount",
+                                errorText =
+                                    amountInputError(
+                                        amountResult,
+                                        drafts[index].currency,
+                                        decimalsByCurrency[drafts[index].currency] ?: 0,
+                                    ),
+                                masked = hideAmounts,
+                            )
                             OutlinedTextField(payee, { payee = it }, label = { Text("Payee") })
                             MzButton("Done editing", {
-                                val minor =
-                                    runCatching {
-                                        BigDecimal(amount).movePointRight(voiceCurrencyDecimals(drafts[index].currency)).longValueExact()
-                                    }.getOrNull()
-                                if (minor != null && minor > 0) {
+                                val minor = (amountResult as? EntryAmount.Valid)?.minor
+                                if (minor != null) {
                                     val current = drafts[index]
                                     val allocations =
                                         if (current.incomeSplitLines.isNotEmpty()) {
@@ -397,11 +418,19 @@ internal fun VoiceReviewSheet(
                                             incomeAllocations = allocations,
                                         ),
                                     )
+                                    typedAmounts.remove(index)
                                 }
                                 editing = false
-                            })
+                            }, enabled = amountResult is EntryAmount.Valid)
                         } else {
-                            AmountText(drafts[index].amountMinor, drafts[index].currency, hideAmounts = hideAmounts)
+                            drafts[index].amountMinor?.let { AmountText(it, drafts[index].currency, hideAmounts = hideAmounts) }
+                        }
+                        if (drafts[index].amountMinor == null) {
+                            Text(
+                                stringResource(app.mizan.R.string.voice_amount_not_read),
+                                color = LocalMzTokens.current.warning,
+                                style = MzTypography.bodySmall,
+                            )
                         }
                         Text(
                             "${drafts[index].date} · " +
@@ -420,7 +449,7 @@ internal fun VoiceReviewSheet(
                                 style = MzTypography.bodySmall,
                             )
                         }
-                        if (editing) {
+                        if (showEditor) {
                             Text("Account", style = MzTypography.labelCaps)
                             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 accounts.forEach { (id, name) ->
@@ -496,8 +525,9 @@ internal fun VoiceReviewSheet(
                         }
                     ) &&
                         draft.categoryId?.let(categories[draft.kind].orEmpty()::containsKey) == true &&
-                        draft.paymentType != null
-                }
+                        draft.paymentType != null &&
+                        draft.amountMinor != null
+                } && drafts.indices.none(::unapplied)
             if (!ready) {
                 item {
                     Text(

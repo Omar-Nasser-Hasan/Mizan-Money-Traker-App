@@ -126,4 +126,35 @@ class EntryCalculatorMinorUnitsTest {
     ) = expressions.forEach { expression ->
         assertEquals("\"$expression\"", EntryAmount.Invalid(error), EntryCalculator.parse(expression, decimals))
     }
+
+    @Test
+    fun `a single number follows the same grouping and decimal rules`() {
+        assertEquals(EntryAmount.Valid(100_000L), EntryCalculator.parseNumber(" 1,000 ", 2))
+        assertEquals(EntryAmount.Valid(150_000L), EntryCalculator.parseNumber("١٬٥٠٠", 2))
+        assertEquals(EntryAmount.Invalid(Error.BAD_GROUPING), EntryCalculator.parseNumber("1,5", 2))
+        assertEquals(EntryAmount.Invalid(Error.TOO_MANY_DECIMALS), EntryCalculator.parseNumber("1.005", 2))
+    }
+
+    @Test
+    fun `a single number is not a calculation`() {
+        listOf("1+1", "5=", "2*3", "--5").forEach { text ->
+            assertEquals(
+                text,
+                EntryAmount.Invalid(Error.INVALID_CHARACTER),
+                EntryCalculator.parseNumber(text, 2, AmountRange.ANY),
+            )
+        }
+    }
+
+    @Test
+    fun `the range decides whether zero and a minus sign are accepted`() {
+        assertEquals(EntryAmount.Invalid(Error.NOT_POSITIVE), EntryCalculator.parseNumber("0", 2))
+        assertEquals(EntryAmount.Invalid(Error.NOT_POSITIVE), EntryCalculator.parseNumber("-5", 2))
+        assertEquals(EntryAmount.Valid(0L), EntryCalculator.parseNumber("0", 2, AmountRange.ZERO_OR_MORE))
+        assertEquals(EntryAmount.Invalid(Error.NEGATIVE), EntryCalculator.parseNumber("-5", 2, AmountRange.ZERO_OR_MORE))
+        assertEquals(EntryAmount.Valid(0L), EntryCalculator.parseNumber("0", 2, AmountRange.ANY))
+        assertEquals(EntryAmount.Valid(-500L), EntryCalculator.parseNumber("−5", 2, AmountRange.ANY))
+        assertEquals(EntryAmount.Invalid(Error.INCOMPLETE), EntryCalculator.parseNumber("-", 2, AmountRange.ANY))
+        assertEquals(EntryAmount.Invalid(Error.EMPTY), EntryCalculator.parseNumber("  ", 2, AmountRange.ANY))
+    }
 }

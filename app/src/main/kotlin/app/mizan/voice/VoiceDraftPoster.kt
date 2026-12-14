@@ -28,6 +28,7 @@ object VoiceDraftPoster {
                 "JPY" -> 0
                 else -> 2
             }
+        val amountMinor = requireNotNull(draft.amountMinor) { "Enter an amount for each voice draft before saving." }
         return if (draft.kind.name == "INCOME") {
             if (draft.incomeSplitLines.isNotEmpty() && draft.incomeAllocations.isNotEmpty()) {
                 LedgerService().postSplitIncome(
@@ -48,7 +49,7 @@ object VoiceDraftPoster {
                     IncomeRequest(
                         accountId,
                         draft.currency,
-                        draft.amountMinor,
+                        amountMinor,
                         decimals,
                         rateToEgp,
                         postedAt,
@@ -64,7 +65,7 @@ object VoiceDraftPoster {
                 ExpenseRequest(
                     accountId,
                     draft.currency,
-                    draft.amountMinor,
+                    amountMinor,
                     decimals,
                     rateToEgp,
                     category,

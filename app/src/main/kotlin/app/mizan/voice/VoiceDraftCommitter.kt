@@ -25,6 +25,7 @@ class VoiceDraftCommitter(
                 }
             },
         ) { "Choose an account for each voice draft before saving." }
+        require(drafts.all { it.amountMinor != null }) { "Enter an amount for each voice draft before saving." }
         require(drafts.all { it.categoryId != null }) { "Choose a category for each voice draft before saving." }
         require(drafts.all { it.paymentType != null }) { "Choose the cash, bank, or card source for each voice draft before saving." }
 

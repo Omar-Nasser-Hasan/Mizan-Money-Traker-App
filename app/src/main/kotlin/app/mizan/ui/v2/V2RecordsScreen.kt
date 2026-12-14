@@ -64,6 +64,9 @@ import app.mizan.data.db.AccountEntity
 import app.mizan.data.db.CategoryEntity
 import app.mizan.data.db.PagedRecordRow
 import app.mizan.data.repository.MizanRepository
+import app.mizan.domain.ledger.AmountRange
+import app.mizan.domain.ledger.EntryAmount
+import app.mizan.domain.ledger.EntryCalculator
 import app.mizan.domain.ports.RecordQuery
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
@@ -329,6 +332,7 @@ fun V2RecordsScreen(
             onChange = { query = it },
             onAddLabel = onManageLabels,
             onDismiss = { showFilters = false },
+            hideAmounts = hideAmounts,
         )
     }
 }
@@ -582,8 +586,10 @@ private fun RecordFiltersSheet(
     onChange: (RecordQuery) -> Unit,
     onAddLabel: () -> Unit,
     onDismiss: () -> Unit,
+    hideAmounts: Boolean,
 ) {
-    var minimumText by remember(query.amountMin, query.currency) {
+    // Keyed on the currency only: a rejected bound leaves the query, and its text and error must stay.
+    var minimumText by remember(query.currency) {
         mutableStateOf(
             query.amountMin
                 ?.let {
@@ -594,7 +600,7 @@ private fun RecordFiltersSheet(
                 }.orEmpty(),
         )
     }
-    var maximumText by remember(query.amountMax, query.currency) {
+    var maximumText by remember(query.currency) {
         mutableStateOf(
             query.amountMax
                 ?.let {
@@ -686,14 +692,28 @@ private fun RecordFiltersSheet(
             val amountCurrency = query.currency ?: "EGP"
             Text("Amount range · $amountCurrency", style = MzTypography.labelCaps)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MzInput(minimumText, {
-                    minimumText = it
-                    parseMinorInput(it, amountCurrency)?.let { value -> onChange(query.copy(amountMin = value)) }
-                }, "Min", Modifier.weight(1f))
-                MzInput(maximumText, {
-                    maximumText = it
-                    parseMinorInput(it, amountCurrency)?.let { value -> onChange(query.copy(amountMax = value)) }
-                }, "Max", Modifier.weight(1f))
+                MzInput(
+                    minimumText,
+                    {
+                        minimumText = it
+                        onChange(query.copy(amountMin = amountFilterBound(it, amountCurrency).minorOrNull()))
+                    },
+                    "Min",
+                    Modifier.weight(1f),
+                    errorText = amountFilterError(minimumText, amountCurrency),
+                    masked = hideAmounts,
+                )
+                MzInput(
+                    maximumText,
+                    {
+                        maximumText = it
+                        onChange(query.copy(amountMax = amountFilterBound(it, amountCurrency).minorOrNull()))
+                    },
+                    "Max",
+                    Modifier.weight(1f),
+                    errorText = amountFilterError(maximumText, amountCurrency),
+                    masked = hideAmounts,
+                )
             }
             Text("Date range", style = MzTypography.labelCaps)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -716,7 +736,11 @@ private fun RecordFiltersSheet(
                 MzChip("Any date", false, { onChange(query.copy(dateStart = null, dateEnd = null)) })
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                MzButton("Reset", { onChange(RecordQuery()) }, Modifier.weight(1f), MzButtonStyle.SECONDARY)
+                MzButton("Reset", {
+                    minimumText = ""
+                    maximumText = ""
+                    onChange(RecordQuery())
+                }, Modifier.weight(1f), MzButtonStyle.SECONDARY)
                 MzButton("Show $count records", onDismiss, Modifier.weight(2f))
             }
         }
@@ -733,13 +757,19 @@ private fun formatMinorInput(
         .stripTrailingZeros()
         .toPlainString()
 
-private fun parseMinorInput(
-    value: String,
+/** A filter bound as typed. Only a valid one is applied to the query. */
+internal fun amountFilterBound(
+    text: String,
     currency: String,
-): Long? =
-    runCatching {
-        BigDecimal(value.trim()).movePointRight(currencyDecimals(currency)).setScale(0, RoundingMode.HALF_UP).longValueExact()
-    }.getOrNull()
+): EntryAmount = EntryCalculator.parseNumber(text, currencyDecimals(currency), AmountRange.ZERO_OR_MORE)
+
+private fun EntryAmount.minorOrNull(): Long? = (this as? EntryAmount.Valid)?.minor
+
+@Composable
+private fun amountFilterError(
+    text: String,
+    currency: String,
+): String? = amountInputError(amountFilterBound(text, currency), currency, currencyDecimals(currency), numberOnly = true)
 
 private fun currencyDecimals(currency: String): Int =
     when (currency) {

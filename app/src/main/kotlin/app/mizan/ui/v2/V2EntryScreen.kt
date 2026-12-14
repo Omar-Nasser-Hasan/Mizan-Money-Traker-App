@@ -50,6 +50,7 @@ import app.mizan.data.db.RecordTemplateEntity
 import app.mizan.data.repository.MizanRepository
 import app.mizan.domain.ledger.EntryAmount
 import app.mizan.domain.ledger.EntryCalculator
+import app.mizan.domain.ledger.EntryPreset
 import app.mizan.domain.ledger.EntrySave
 import app.mizan.domain.ledger.ExpenseRequest
 import app.mizan.domain.ledger.IncomeAllocation
@@ -186,23 +187,25 @@ fun V2EntryScreen(
     val targetBuckets by remember(repository, targetId) { repository.observeBuckets(targetId) }.collectAsStateWithLifecycle(emptyList())
     var currency by remember(accountId, account?.defaultCurrency) { mutableStateOf(account?.defaultCurrency ?: "EGP") }
     var targetCurrency by remember(targetId, target?.defaultCurrency) { mutableStateOf(target?.defaultCurrency ?: "EGP") }
-    val decimals = currencies.firstOrNull { it.code == currency }?.decimals ?: 2
-    val targetDecimals = currencies.firstOrNull { it.code == targetCurrency }?.decimals ?: 2
+    val decimalsOrNull = currencies.firstOrNull { it.code == currency }?.decimals
+    val targetDecimalsOrNull = currencies.firstOrNull { it.code == targetCurrency }?.decimals
     val sourceMarketRateFlow = remember(currency) { repository.observeMarketRate(currency) }
     val targetMarketRateFlow = remember(targetCurrency) { repository.observeMarketRate(targetCurrency) }
     val sourceMarketRate by sourceMarketRateFlow.collectAsStateWithLifecycle(null)
     val targetMarketRate by targetMarketRateFlow.collectAsStateWithLifecycle(null)
-    val amountResult = EntryCalculator.parse(expression, decimals)
+    val amountResult = entryField(expression, decimalsOrNull)
     val amount = (amountResult as? EntryAmount.Valid)?.minor ?: 0L
-    val feeResult = EntryCalculator.parse(feeExpression, decimals)
+    val feeResult = entryField(feeExpression, decimalsOrNull)
     val suggestedReceived =
-        if (amount > 0L && sourceMarketRate != null && targetMarketRate != null) {
+        if (amount > 0L && decimalsOrNull != null && targetDecimalsOrNull != null &&
+            sourceMarketRate != null && targetMarketRate != null
+        ) {
             runCatching {
                 MoneyMath.convertMinor(
                     amount,
-                    decimals,
+                    decimalsOrNull,
                     sourceMarketRate!!.egpPerUnit,
-                    targetDecimals,
+                    targetDecimalsOrNull,
                     targetMarketRate!!.egpPerUnit,
                 )
             }.getOrNull()
@@ -216,11 +219,21 @@ fun V2EntryScreen(
     val inboxDraft by remember(repository, inboxDraftId.orEmpty()) {
         repository.observeInboxDraft(inboxDraftId.orEmpty())
     }.collectAsStateWithLifecycle(null)
-    val receivedResult = EntryCalculator.parse(receivedExpression, targetDecimals)
-    val save = EntrySave.of(kind == "TRANSFER", amountResult, feeResult, receivedResult, suggestedReceived)
-    val amountError = entryAmountError(amountResult, currency, decimals)
-    val feeError = entryAmountError(feeResult, currency, decimals)
-    val receivedError = entryAmountError(receivedResult, targetCurrency, targetDecimals)
+    val receivedResult = entryField(receivedExpression, targetDecimalsOrNull)
+    val save =
+        EntrySave.of(
+            kind == "TRANSFER",
+            amountResult,
+            feeResult,
+            receivedResult,
+            suggestedReceived,
+            decimalsKnown = decimalsOrNull != null && (kind != "TRANSFER" || targetDecimalsOrNull != null),
+        )
+    val amountError = amountInputError(amountResult, currency, decimalsOrNull ?: 0)
+    val feeError = amountInputError(feeResult, currency, decimalsOrNull ?: 0)
+    val receivedError =
+        amountInputError(receivedResult, targetCurrency, targetDecimalsOrNull ?: 0)
+            ?: if (save.needsReceived) stringResource(R.string.entry_received_required) else null
     val activeSplitLines =
         customSplitLines
             ?: persistedLines.map { SplitLine(it.id, it.templateId, it.accountId, SplitMode.valueOf(it.mode), it.value) }
@@ -233,12 +246,12 @@ fun V2EntryScreen(
     androidx.compose.runtime.LaunchedEffect(plannedPaymentId, accounts, currencies, categories, payees) {
         val id = plannedPaymentId ?: return@LaunchedEffect
         val planned = repository.activePlannedPayment(id) ?: return@LaunchedEffect
+        val amountDecimals = currencies.firstOrNull { it.code == planned.currency }?.decimals ?: return@LaunchedEffect
         kind = planned.kind
         accountId = planned.accountId
         targetId = planned.toAccountId ?: targetId
         currency = planned.currency
         categoryId = planned.categoryId ?: MizanRepository.UNCATEGORIZED_ID
-        val amountDecimals = currencies.firstOrNull { it.code == planned.currency }?.decimals ?: 2
         expression = BigDecimal.valueOf(planned.amountMinor).movePointLeft(amountDecimals).toPlainString()
         note = planned.name
         payeeQuery = payees.firstOrNull { it.id == planned.payeeId }?.name.orEmpty()
@@ -251,7 +264,11 @@ fun V2EntryScreen(
         val first = editRows.first()
         val sourceRow = editRows.firstOrNull { it.amountMinor < 0L } ?: first
         val destinationRow = editRows.firstOrNull { it.amountMinor > 0L }
-        val sourceDecimals = currencies.firstOrNull { it.code == sourceRow.currency }?.decimals ?: 2
+        val sourceDecimals = currencies.firstOrNull { it.code == sourceRow.currency }?.decimals ?: return@LaunchedEffect
+        val destinationDecimals =
+            destinationRow?.let { row ->
+                currencies.firstOrNull { it.code == row.currency }?.decimals ?: return@LaunchedEffect
+            }
         kind = first.kind
         accountId = sourceRow.accountId
         currency = sourceRow.currency
@@ -288,8 +305,8 @@ fun V2EntryScreen(
         if (first.kind == "TRANSFER" && destinationRow != null) {
             targetId = destinationRow.accountId
             targetCurrency = destinationRow.currency
-            val destinationDecimals = currencies.firstOrNull { it.code == destinationRow.currency }?.decimals ?: 2
-            receivedExpression = BigDecimal.valueOf(destinationRow.amountMinor).movePointLeft(destinationDecimals).toPlainString()
+            receivedExpression =
+                BigDecimal.valueOf(destinationRow.amountMinor).movePointLeft(requireNotNull(destinationDecimals)).toPlainString()
             targetBookingRateOverride = BigDecimal(destinationRow.rateToBase)
         }
         editLoaded = true
@@ -297,13 +314,15 @@ fun V2EntryScreen(
     androidx.compose.runtime.LaunchedEffect(inboxDraftId, inboxDraft, currencies, accounts, categories, learnedPayeeCategories) {
         val draft = inboxDraft ?: return@LaunchedEffect
         if (editTransactionId != null || editLoaded) return@LaunchedEffect
-        val draftDecimals = currencies.firstOrNull { it.code == draft.currency }?.decimals ?: 2
+        val draftDecimals = currencies.firstOrNull { it.code == draft.currency }?.decimals ?: return@LaunchedEffect
         kind = if (draft.kind == "INCOME" || draft.kind == "REVERSAL") "INCOME" else draft.kind
         currency = draft.currency
         draft.merchant?.trim()?.lowercase()?.let { learnedPayeeCategories[it] }?.let { suggested ->
             if (categories.any { it.id == suggested }) categoryId = suggested
         }
-        expression = BigDecimal.valueOf(draft.amountMinor).movePointLeft(draftDecimals).toPlainString()
+        // Zero marks a message whose amount was not read, so the field starts blank.
+        expression =
+            if (draft.amountMinor > 0L) BigDecimal.valueOf(draft.amountMinor).movePointLeft(draftDecimals).toPlainString() else ""
         payeeQuery = draft.merchant.orEmpty()
         bookedDate = Instant.ofEpochMilli(draft.occurredAt).atZone(ZoneId.of("Africa/Cairo")).toLocalDate()
         timeText =
@@ -324,15 +343,29 @@ fun V2EntryScreen(
         editLoaded = true
     }
 
+    // Changing the account resets the currency, so a template's currency is applied after that.
+    var presetCurrency by remember { mutableStateOf<String?>(null) }
+    androidx.compose.runtime.LaunchedEffect(accountId, presetCurrency) {
+        presetCurrency?.let {
+            currency = it
+            presetCurrency = null
+        }
+    }
+
     fun applyPreset(preset: RecordTemplateEntity) {
-        preset.accountId?.takeIf { candidate -> accounts.any { it.id == candidate } }?.let { accountId = it }
+        val chosen = preset.accountId?.let { candidate -> accounts.firstOrNull { it.id == candidate } }
+        val fill =
+            EntryPreset.fill(
+                preset.currency,
+                preset.amountMinor,
+                chosen?.takeIf { it.id != accountId }?.defaultCurrency ?: currency,
+            ) { code -> currencies.firstOrNull { it.code == code }?.decimals }
+        chosen?.let { accountId = it.id }
+        presetCurrency = fill.currency
         preset.categoryId?.let { categoryId = it }
         templateId = preset.splitTemplateId
         customSplitLines = null
-        preset.amountMinor?.let { minor ->
-            val presetDecimals = currencies.firstOrNull { it.code == (preset.currency ?: currency) }?.decimals ?: decimals
-            expression = BigDecimal.valueOf(minor).movePointLeft(presetDecimals).toPlainString()
-        }
+        fill.expression?.let { expression = it }
     }
 
     fun clearForAnother() {
@@ -350,15 +383,13 @@ fun V2EntryScreen(
     }
 
     suspend fun saveEntry(keepOpen: Boolean) {
+        // Save stays disabled until the currency is loaded, so this never assumes its decimals.
+        val decimals = decimalsOrNull ?: return
         val current =
             account ?: run {
                 message = "Choose an account for this payment source."
                 return
             }
-        if (kind == "TRANSFER" && save.receivedMinor <= 0L) {
-            message = "Enter an amount received"
-            return
-        }
         val rate = bookingRateOverride ?: repository.effectiveRate(currency, bookedDate)
         if (rate == null) {
             message = "No booking rate is available for $currency on $bookedDate"
@@ -453,6 +484,7 @@ fun V2EntryScreen(
                             message = "No booking rate is available for $targetCurrency"
                             return
                         }
+                    val targetDecimals = targetDecimalsOrNull ?: return
                     LedgerService().postTransfer(
                         TransferRequest(
                             current.id,
@@ -560,7 +592,9 @@ fun V2EntryScreen(
                     }
 
                     "=" -> {
-                        EntryCalculator.resultText(expression, decimals)?.let { expression = it }
+                        decimalsOrNull?.let { known ->
+                            EntryCalculator.resultText(expression, known)?.let { expression = it }
+                        }
                     }
 
                     else -> {
@@ -1028,55 +1062,6 @@ fun V2EntryScreen(
     }
 }
 
-/** The inline message for a rejected amount; an empty field shows none. */
-@Composable
-private fun entryAmountError(
-    result: EntryAmount,
-    currency: String,
-    decimals: Int,
-): String? =
-    when ((result as? EntryAmount.Invalid)?.error) {
-        null, EntryAmount.Error.EMPTY -> {
-            null
-        }
-
-        EntryAmount.Error.INVALID_CHARACTER -> {
-            stringResource(R.string.entry_amount_invalid_character)
-        }
-
-        EntryAmount.Error.BAD_GROUPING -> {
-            stringResource(R.string.entry_amount_bad_grouping)
-        }
-
-        EntryAmount.Error.MALFORMED_NUMBER -> {
-            stringResource(R.string.entry_amount_malformed_number)
-        }
-
-        EntryAmount.Error.TOO_MANY_DECIMALS -> {
-            if (decimals == 0) {
-                stringResource(R.string.entry_amount_no_decimals, currency)
-            } else {
-                pluralStringResource(R.plurals.entry_amount_too_many_decimals, decimals, currency, decimals)
-            }
-        }
-
-        EntryAmount.Error.INCOMPLETE -> {
-            stringResource(R.string.entry_amount_incomplete)
-        }
-
-        EntryAmount.Error.DIVIDE_BY_ZERO -> {
-            stringResource(R.string.entry_amount_divide_by_zero)
-        }
-
-        EntryAmount.Error.NOT_POSITIVE -> {
-            stringResource(R.string.entry_amount_not_positive)
-        }
-
-        EntryAmount.Error.TOO_LARGE -> {
-            stringResource(R.string.entry_amount_too_large)
-        }
-    }
-
 @Composable
 private fun AccountChips(
     accounts: List<AccountEntity>,
@@ -1209,3 +1194,9 @@ private fun V2EntryBudgetLine(
     }
     summary?.let { Text(it, color = LocalMzTokens.current.textDim, style = MzTypography.bodySmall) }
 }
+
+/** Without the currency's decimals nothing can be read yet, so the field counts as empty. */
+private fun entryField(
+    text: String,
+    decimals: Int?,
+): EntryAmount = decimals?.let { EntryCalculator.parse(text, it) } ?: EntryAmount.Invalid(EntryAmount.Error.EMPTY)

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mizan contributors
 package app.mizan.domain.io
 
-import java.math.RoundingMode
+import app.mizan.domain.ledger.AmountRange
 import java.time.LocalDate
 
 enum class WalletImportKind { EXPENSE, INCOME, TRANSFER, ASSET_BUY }
@@ -27,6 +27,7 @@ data class WalletImportPreview(
     val accountTotalsMinor: Map<String, Long>,
     val errors: List<String>,
     val bucketTotalsMinor: Map<WalletBucket, Long> = emptyMap(),
+    val rowsWithErrors: Int = 0,
 )
 
 /** Wallet transaction kinds come from the export's type/transfer fields, never its category label. */
@@ -60,6 +61,7 @@ object WalletCsvImporter {
             rows.drop(1).mapIndexedNotNull { index, row ->
                 runCatching { record(headers, row, mapping) }.onFailure { errors += "Row ${index + 2}: ${it.message}" }.getOrNull()
             }
+        val rowsWithErrors = errors.size
         val consumed = mutableSetOf<Int>()
         val records =
             raw.mapIndexedNotNull { index, record ->
@@ -95,7 +97,8 @@ object WalletCsvImporter {
             it.destination?.let { destination -> add(WalletBucket(destination, it.currency), -it.amountMinor) }
         }
         // Compatibility field is EGP only: different currencies must never be summed.
-        return WalletImportPreview(records, totals.filterKeys { it.currency == "EGP" }.mapKeys { it.key.account }, errors, totals)
+        val egpTotals = totals.filterKeys { it.currency == "EGP" }.mapKeys { it.key.account }
+        return WalletImportPreview(records, egpTotals, errors, totals, rowsWithErrors)
     }
 
     private fun record(
@@ -113,20 +116,16 @@ object WalletCsvImporter {
         val category = value("category") ?: "Uncategorized"
         val currency = (value("currency") ?: "EGP").uppercase()
         require(currency.matches(Regex("[A-Z]{3}"))) { "Invalid currency" }
-        val amount = requireNotNull(value("amount")) { "Missing amount" }.replace(",", "").toBigDecimal()
+        val amount = requireNotNull(value("amount")) { "Missing amount" }
+        val negative = amount.startsWith('-') || amount.startsWith('−')
+        val magnitude = if (negative || amount.startsWith('+')) amount.drop(1) else amount
         val decimals =
             when (currency) {
                 "JPY" -> 0
                 "KWD" -> 3
                 else -> 2
             }
-        val minor =
-            amount
-                .abs()
-                .movePointRight(decimals)
-                .setScale(0, RoundingMode.HALF_UP)
-                .longValueExact()
-        require(minor > 0) { "Amount must be nonzero" }
+        val minor = importedMinor("amount", magnitude, decimals, AmountRange.POSITIVE)
         val type = value("type")?.lowercase().orEmpty()
         val transfer =
             type.contains("transfer") ||
@@ -136,14 +135,14 @@ object WalletCsvImporter {
                 transfer -> WalletImportKind.TRANSFER
                 type.contains("expense") -> WalletImportKind.EXPENSE
                 type.contains("income") -> WalletImportKind.INCOME
-                amount.signum() < 0 -> WalletImportKind.EXPENSE
+                negative -> WalletImportKind.EXPENSE
                 else -> WalletImportKind.INCOME
             }
         val destination = value("destination")
         require(destination == null || destination != account) { "Transfer destination must differ from source" }
         val signed =
             if (kind == WalletImportKind.EXPENSE || destination != null ||
-                (kind == WalletImportKind.TRANSFER && amount.signum() < 0)
+                (kind == WalletImportKind.TRANSFER && negative)
             ) {
                 -minor
             } else {

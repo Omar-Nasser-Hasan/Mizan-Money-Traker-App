@@ -73,4 +73,13 @@
     <string name="entry_discard_message">Your edits won\'t be saved.</string>
     <string name="entry_discard_confirm">Discard</string>
     <string name="entry_discard_keep">Keep editing</string>
+    <string name="amount_number_invalid_character">Use one number: digits, commas for thousands and a decimal point. No calculations, letters or currency names.</string>
+    <string name="amount_negative">The amount can\'t be negative.</string>
+    <string name="amount_not_read">Amount not read</string>
+    <string name="entry_received_required">Enter an amount received.</string>
+    <string name="voice_amount_not_read">Amount not read. Edit this record and enter it before saving.</string>
+    <plurals name="import_rows_with_errors">
+        <item quantity="one">%1$d row can\'t be imported.</item>
+        <item quantity="other">%1$d rows can\'t be imported.</item>
+    </plurals>
 </resources>

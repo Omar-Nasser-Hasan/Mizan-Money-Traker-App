@@ -3,9 +3,9 @@ package app.mizan.domain.io
 
 import app.mizan.domain.assets.AssetType
 import app.mizan.domain.ledger.AccountType
+import app.mizan.domain.ledger.AmountRange
 import app.mizan.domain.ledger.PaymentType
 import java.math.BigDecimal
-import java.math.RoundingMode
 import java.time.LocalDate
 
 enum class MizanImportKind { EXPENSE, INCOME, TRANSFER, ASSET_BUY, DEBT_OPENING, DEBT_BORROW, DEBT_LEND, DEBT_REPAY_IN, DEBT_REPAY_OUT }
@@ -51,6 +51,7 @@ data class MizanImportPreview(
     val bucketTotalsMinor: Map<WalletBucket, Long>,
     val reviews: List<MizanImportReview>,
     val errors: List<String>,
+    val rowsWithErrors: Int = 0,
 )
 
 /** Parser for the single-sheet `Mizan Import` workbook manifest. Amounts in the file are major units. */
@@ -63,6 +64,7 @@ object MizanImportParser {
         if (rows.size < 2) return MizanImportPreview(emptyList(), emptyMap(), emptyList(), listOf("The Mizan Import sheet has no events."))
         val headers = rows.first().map { it.trim().lowercase() }
         val errors = mutableListOf<String>()
+        var rowsWithErrors = 0
         val reviews = mutableListOf<MizanImportReview>()
         val events = mutableListOf<MizanImportEvent>()
         val seenIds = mutableSetOf<String>()
@@ -83,6 +85,7 @@ object MizanImportParser {
             }
             if (headers.none { it == "event_kind" }) {
                 errors += "Row $lineNumber: missing event_kind column."
+                rowsWithErrors++
                 return@forEachIndexed
             }
             runCatching {
@@ -93,8 +96,7 @@ object MizanImportParser {
                 val account = raw("account").also { require(it.isNotBlank()) { "Missing account" } }
                 val currency = raw("currency").uppercase().also { require(it.matches(Regex("[A-Z]{3}"))) { "Invalid currency" } }
                 val decimals = currencyDecimals(currency)
-                val amount = amountMinor(raw("amount"), decimals)
-                require(amount > 0L) { "Amount must be positive" }
+                val amount = importedMinor("amount", raw("amount"), decimals, AmountRange.POSITIVE)
                 val accountType = AccountType.valueOf(raw("account_type").ifBlank { "BANK" }.uppercase())
                 val paymentType = paymentType(raw("payment_type"))
                 val destination = raw("destination").ifBlank { null }
@@ -121,8 +123,8 @@ object MizanImportParser {
                     assetGoldForm = raw("asset_gold_form").ifBlank { null }
                     quantity = raw("quantity").toBigDecimal().also { require(it > BigDecimal.ZERO) { "Quantity must be positive" } }
                     unitPrice = raw("unit_price").toBigDecimal().also { require(it > BigDecimal.ZERO) { "Unit price must be positive" } }
-                    feeMinor = if (raw("fee").isBlank()) 0L else amountMinor(raw("fee"), decimals)
-                    require(amount > 0L) { "Asset cost must be positive" }
+                    feeMinor =
+                        if (raw("fee").isBlank()) 0L else importedMinor("fee", raw("fee"), decimals, AmountRange.ZERO_OR_MORE)
                 } else {
                     assetId = null
                     assetName = null
@@ -162,7 +164,12 @@ object MizanImportParser {
                                     (kind == MizanImportKind.DEBT_LEND && debtDirection == "LENT"),
                             ) { "Debt event kind and direction do not match" }
                         }
-                        debtPrincipal = if (raw("debt_principal").isBlank()) amount else amountMinor(raw("debt_principal"), decimals)
+                        debtPrincipal =
+                            if (raw("debt_principal").isBlank()) {
+                                amount
+                            } else {
+                                importedMinor("debt_principal", raw("debt_principal"), decimals, AmountRange.ZERO_OR_MORE)
+                            }
                         require(debtPrincipal == amount) { "Debt principal must equal the draw amount" }
                         debtOpenedAt = raw("debt_opened_at").takeIf(String::isNotBlank)?.let(LocalDate::parse) ?: date
                         debtDueDate = raw("debt_due_date").takeIf(String::isNotBlank)?.let(LocalDate::parse)
@@ -210,7 +217,10 @@ object MizanImportParser {
                     debtOpenedAt,
                     debtDueDate,
                 ).also(events::add)
-            }.onFailure { errors += "Row $lineNumber: ${it.message ?: "Invalid event"}" }
+            }.onFailure {
+                errors += "Row $lineNumber: ${it.message ?: "Invalid event"}"
+                rowsWithErrors++
+            }
         }
 
         val totals = linkedMapOf<WalletBucket, Long>()
@@ -241,7 +251,7 @@ object MizanImportParser {
                 add(requireNotNull(event.destination), event.currency, event.amountMinor)
             }
         }
-        return MizanImportPreview(events, totals, reviews, errors)
+        return MizanImportPreview(events, totals, reviews, errors, rowsWithErrors)
     }
 
     private fun paymentType(value: String): PaymentType =
@@ -255,15 +265,6 @@ object MizanImportParser {
             "WEB_PAYMENT", "OTHER" -> PaymentType.OTHER
             else -> error("Unknown payment_type '$value'")
         }
-
-    private fun amountMinor(
-        value: String,
-        decimals: Int,
-    ): Long {
-        val amount = value.replace(",", "").toBigDecimal()
-        require(amount.signum() >= 0) { "Use positive amounts; event_kind determines the ledger sign" }
-        return amount.movePointRight(decimals).setScale(0, RoundingMode.HALF_UP).longValueExact()
-    }
 
     private fun currencyDecimals(currency: String): Int =
         when (currency) {
