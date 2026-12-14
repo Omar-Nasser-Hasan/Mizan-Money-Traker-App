@@ -19,6 +19,8 @@ Overlapping entries may share one check and the same evidence. Do not repeat per
 - Open the Records filter sheet and confirm “Show N records” matches the filtered SQL result count.
 - Open a saved record in Edit, change a value without saving, tap Discard changes and confirm the confirmation dialog; expect the original to remain unchanged and absent from Trash.
 - Type 1,000 and ١٬٠٠٠ in an expense and confirm EGP 1,000.00; then type 1,5 and expect an error with Save disabled, and turn Hide amounts on and expect the typed amount masked.
+- With Hide amounts on, type 12,500 in a new expense and expect dots in the amount field and a masked preview; then type 12,50 and expect an error that does not repeat your digits.
+- With Hide amounts and TalkBack on, focus the amount field, the preview and an error on Expense, Income and Transfer (including the fee and amount received fields); expect no typed digits to be read. The Transfer suggestion and split lines are known exceptions (docs/UI/GAPS.md).
 - Search Records by payee and confirm matches update while typing and an unmatched query shows the empty state.
 - Swipe a record to Edit, save it, then swipe another to Delete and Undo; expect the edit to persist and the deleted row to return.
 - Open an expense detail and confirm kind, amount, category, account, date, and payee are shown.

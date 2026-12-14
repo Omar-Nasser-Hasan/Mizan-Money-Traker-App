@@ -46,10 +46,14 @@
 - Investment-link lot chips in asset detail (not yet committed) show amounts while hide-amounts is on.
 - Chart options without a caller yet, to be wired in Step 4: `includeZeroBaseline`, `chartSlotCount`, and the bar chart's `hideAmounts`, `xAxisLabels` and `pointLabels`.
 
-## Open: amount input outside Entry
+## Open: Entry and amount input follow-ups
 
-- Voice, SMS, import, onboarding, record filter, report, goal, plan and debt amount fields still use their own parsers, looser than Entry's: the voice parser reads a comma as a decimal point, and SMS and CSV import drop commas without checking the grouping.
+Line numbers are as of the commit that moved the Save rule to the domain module, in a tree that also holds the uncommitted Investment lines.
 
-## Open: Entry amounts that ignore Hide amounts
-
-- On the Entry screen, the Transfer market suggestion, the income split lines and sheet, and the budget line still show amounts, in minor units, while Hide amounts is on.
+- Step 2b: `V2EntryScreen.kt:267` fills an edited record's amount assuming 2 decimals if currencies have not loaded yet (wrong for JPY and KWD).
+- Step 2b: `V2EntryScreen.kt:340` (`applyPreset`) fills a template's amount without switching to the template's currency.
+- Step 2b: `VoiceParser.kt:229` splits clauses on commas and `VoiceParser.kt:236` reads a comma as a decimal point.
+- Step 2b: `SmsParser.kt:241`, `MizanImport.kt:263` and `WalletCsvImporter.kt:116` drop commas without checking the grouping.
+- Step 2b: screen parsers looser than Entry's: `V2VoiceReviewScreen.kt:377`, `OnboardingSetup.kt:47`, `V2RecordsScreen.kt:731`, `V2StatsScreen.kt:560`, `V2GoalScreens.kt:615`, `V2PlanScreens.kt:382` and `:616`, `V2DebtScreens.kt:499`.
+- Step 4: `V2EntryScreen.kt:738` (split lines), `:767` (Transfer market suggestion), `:989` (split sheet) and `:1258` (budget line) show raw minor units, also while Hide amounts is on.
+- Later: "1," and "1,00" show a grouping error while the number is still being typed.

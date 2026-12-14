@@ -50,6 +50,7 @@ import app.mizan.data.db.RecordTemplateEntity
 import app.mizan.data.repository.MizanRepository
 import app.mizan.domain.ledger.EntryAmount
 import app.mizan.domain.ledger.EntryCalculator
+import app.mizan.domain.ledger.EntrySave
 import app.mizan.domain.ledger.ExpenseRequest
 import app.mizan.domain.ledger.IncomeAllocation
 import app.mizan.domain.ledger.IncomeRequest
@@ -194,7 +195,6 @@ fun V2EntryScreen(
     val amountResult = EntryCalculator.parse(expression, decimals)
     val amount = (amountResult as? EntryAmount.Valid)?.minor ?: 0L
     val feeResult = EntryCalculator.parse(feeExpression, decimals)
-    val feeAmount = (feeResult as? EntryAmount.Valid)?.minor ?: 0L
     val suggestedReceived =
         if (amount > 0L && sourceMarketRate != null && targetMarketRate != null) {
             runCatching {
@@ -217,15 +217,10 @@ fun V2EntryScreen(
         repository.observeInboxDraft(inboxDraftId.orEmpty())
     }.collectAsStateWithLifecycle(null)
     val receivedResult = EntryCalculator.parse(receivedExpression, targetDecimals)
-    val receivedAmount =
-        when (receivedResult) {
-            is EntryAmount.Valid -> receivedResult.minor
-            is EntryAmount.Invalid -> if (receivedResult.error == EntryAmount.Error.EMPTY) suggestedReceived ?: 0L else 0L
-        }
+    val save = EntrySave.of(kind == "TRANSFER", amountResult, feeResult, receivedResult, suggestedReceived)
     val amountError = entryAmountError(amountResult, currency, decimals)
     val feeError = entryAmountError(feeResult, currency, decimals)
     val receivedError = entryAmountError(receivedResult, targetCurrency, targetDecimals)
-    val canSave = amountResult is EntryAmount.Valid && (kind != "TRANSFER" || (feeError == null && receivedError == null))
     val activeSplitLines =
         customSplitLines
             ?: persistedLines.map { SplitLine(it.id, it.templateId, it.accountId, SplitMode.valueOf(it.mode), it.value) }
@@ -360,7 +355,7 @@ fun V2EntryScreen(
                 message = "Choose an account for this payment source."
                 return
             }
-        if (kind == "TRANSFER" && receivedAmount <= 0L) {
+        if (kind == "TRANSFER" && save.receivedMinor <= 0L) {
             message = "Enter an amount received"
             return
         }
@@ -467,7 +462,7 @@ fun V2EntryScreen(
                             rate,
                             destination.id,
                             targetCurrency,
-                            receivedAmount,
+                            save.receivedMinor,
                             targetDecimals,
                             targetRate,
                             bookedAt,
@@ -476,11 +471,11 @@ fun V2EntryScreen(
                             status,
                             paymentType,
                             fee =
-                                if (feeAmount > 0L) {
+                                if (save.feeMinor > 0L) {
                                     ExpenseRequest(
                                         current.id,
                                         currency,
-                                        feeAmount,
+                                        save.feeMinor,
                                         decimals,
                                         rate,
                                         categoryId,
@@ -770,7 +765,7 @@ fun V2EntryScreen(
                 "Save",
                 { scope.launch { saveEntry(keepOpen = false) } },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = canSave,
+                enabled = save.allowed,
             )
         }
         item {
@@ -779,7 +774,7 @@ fun V2EntryScreen(
                 { scope.launch { saveEntry(keepOpen = true) } },
                 modifier = Modifier.fillMaxWidth(),
                 style = MzButtonStyle.SECONDARY,
-                enabled = canSave,
+                enabled = save.allowed,
             )
         }
         if (message.isNotBlank()) item { Text(message, color = LocalMzTokens.current.warning) }

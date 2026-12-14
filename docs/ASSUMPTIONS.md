@@ -140,3 +140,5 @@
 - Arabic-Indic (٠-٩) and Eastern Arabic-Indic (۰-۹) digits, also mixed with Latin digits, are normalised. Other digit scripts are rejected.
 - The "=" key replaces the text with the rounded result, without trailing zeros, and does nothing while the input is invalid.
 - A blank Transfer fee means no fee; a blank amount received keeps the market suggestion.
+- An invalid amount disables Save. On a Transfer, an invalid fee or amount received also disables Save and is never replaced by no fee or the market suggestion.
+- While Hide amounts is on, the Entry amount, Transfer fee and amount received fields show dots and the preview is masked; the saved value is unchanged. Error messages name only the fault, currency and decimal count, never what was typed.

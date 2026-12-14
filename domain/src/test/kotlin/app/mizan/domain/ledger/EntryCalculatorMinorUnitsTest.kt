@@ -104,6 +104,13 @@ class EntryCalculatorMinorUnitsTest {
         }
     }
 
+    @Test
+    fun `a rejection carries nothing that was typed`() {
+        listOf("12,34" to "98,76", "12.345" to "98.765", "EGP 12" to "USD 98").forEach { (first, second) ->
+            assertEquals(EntryCalculator.parse(first, 2), EntryCalculator.parse(second, 2))
+        }
+    }
+
     private fun accepts(
         minor: Long,
         vararg expressions: String,
