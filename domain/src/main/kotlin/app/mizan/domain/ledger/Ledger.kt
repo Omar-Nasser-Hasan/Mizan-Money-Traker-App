@@ -11,6 +11,10 @@ import java.util.UUID
 
 enum class AccountType { CASH, BANK, EWALLET, SAVINGS, CREDIT_CARD, INVESTMENT, OTHER }
 
+/** Whether a new account of this type takes part in the Cash/Bank/Card reconciliation. */
+fun reconciledByDefault(accountType: String): Boolean =
+    AccountType.entries.any { it.name == accountType && it != AccountType.INVESTMENT && it != AccountType.OTHER }
+
 enum class CategoryKind { EXPENSE, INCOME }
 
 enum class TxnKind {

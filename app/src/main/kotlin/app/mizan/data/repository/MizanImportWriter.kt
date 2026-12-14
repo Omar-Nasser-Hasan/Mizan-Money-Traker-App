@@ -25,6 +25,7 @@ import app.mizan.domain.ledger.PaymentType
 import app.mizan.domain.ledger.TransferRequest
 import app.mizan.domain.ledger.TxnKind
 import app.mizan.domain.ledger.TxnStatus
+import app.mizan.domain.ledger.reconciledByDefault
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -206,6 +207,7 @@ class MizanImportWriter(
                             true,
                             false,
                             accounts.size,
+                            includeInSourceReconciliation = reconciledByDefault(event.accountType.name),
                         ).also {
                             database.accountDao().upsert(it)
                             accounts[event.account] = it
@@ -554,6 +556,7 @@ class MizanImportWriter(
                 true,
                 false,
                 accounts.size,
+                includeInSourceReconciliation = reconciledByDefault("BANK"),
             ).also {
                 database.accountDao().upsert(it)
                 accounts[name] = it

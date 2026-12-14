@@ -571,8 +571,9 @@ fun v2MizanApp(
                     if (draft.kind == "REVERSAL") {
                         scope.launch {
                             val accountId = lastAccountId ?: accounts.firstOrNull { !it.archived }?.id
-                            if (accountId != null) {
-                                repository.postInboxAdjustment(draft.id, accountId, draft.currency, draft.amountMinor)
+                            val amount = draft.amountMinor
+                            if (accountId != null && amount != null) {
+                                repository.postInboxAdjustment(draft.id, accountId, draft.currency, amount)
                             }
                         }
                     } else {

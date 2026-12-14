@@ -21,14 +21,13 @@ class InboxDraftRulesTest {
 
     @Test
     fun `an unread amount is stored as not read and never guessed`() {
-        assertEquals(0L, unread.amountMinor)
+        assertNull(unread.amountMinor)
         assertEquals(2_299_085L, unread.balanceMinor)
     }
 
     @Test
-    fun `an unread draft offers no amount to show or to match by`() {
-        assertNull(unread.readAmountMinor)
-        assertEquals(47_000L, read.readAmountMinor)
+    fun `a read draft keeps its amount`() {
+        assertEquals(47_000L, read.amountMinor)
     }
 
     @Test

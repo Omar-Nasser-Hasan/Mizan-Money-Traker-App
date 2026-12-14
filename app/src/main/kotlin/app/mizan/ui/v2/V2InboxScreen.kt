@@ -27,7 +27,6 @@ import app.mizan.R
 import app.mizan.data.db.AccountEntity
 import app.mizan.data.db.InboxDraftEntity
 import app.mizan.data.repository.MizanRepository
-import app.mizan.data.repository.readAmountMinor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -58,7 +57,7 @@ fun V2InboxScreen(
                 drafts
                     .filter { draft ->
                         val payeeId = payees.firstOrNull { it.name.equals(draft.merchant, true) }?.id
-                        val amount = draft.readAmountMinor
+                        val amount = draft.amountMinor
                         suggestedAccount != null &&
                             amount != null &&
                             repository.isPossibleDuplicate(
@@ -130,7 +129,7 @@ internal fun InboxDraftCard(
                 if (possibleDuplicate) Text("Possible duplicate", color = LocalMzTokens.current.expense, style = MzTypography.bodySmall)
             }
             // A message whose amount was not read can only be completed in Entry.
-            val amount = draft.readAmountMinor
+            val amount = draft.amountMinor
             if (amount != null) {
                 AmountText(
                     amount,

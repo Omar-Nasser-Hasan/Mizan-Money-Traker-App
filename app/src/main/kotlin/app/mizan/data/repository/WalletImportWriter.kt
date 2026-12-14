@@ -15,6 +15,7 @@ import app.mizan.domain.ledger.ExpenseRequest
 import app.mizan.domain.ledger.IncomeRequest
 import app.mizan.domain.ledger.LedgerService
 import app.mizan.domain.ledger.TransferRequest
+import app.mizan.domain.ledger.reconciledByDefault
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -105,6 +106,7 @@ class WalletImportWriter(
                                 true,
                                 false,
                                 0,
+                                includeInSourceReconciliation = reconciledByDefault("BANK"),
                             ).also {
                                 database.accountDao().upsert(it)
                                 accounts[name] = it

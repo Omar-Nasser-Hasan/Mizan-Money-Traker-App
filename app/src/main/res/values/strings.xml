@@ -82,4 +82,9 @@
         <item quantity="one">%1$d row can\'t be imported.</item>
         <item quantity="other">%1$d rows can\'t be imported.</item>
     </plurals>
+    <string name="trade_paid_with">Paid with</string>
+    <string name="trade_received_into">Received into</string>
+    <string name="trade_method_cash">Cash</string>
+    <string name="trade_method_bank">Bank</string>
+    <string name="trade_method_card">Card</string>
 </resources>

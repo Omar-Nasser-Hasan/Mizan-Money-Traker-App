@@ -1,5 +1,15 @@
 # Changelog
 
+## Stored tracker effects and Room v17
+
+- Each record now stores what it changed in Cash, Bank and Card owed, and delete, Undo, Trash restore and edit reverse exactly that. Records made before this upgrade are untracked and reverse nothing.
+- Transfers move Cash/Bank/Card by the two account types; split income follows its receipt method; investment records, asset buys and sales, and duplicated records are tracked too. Buy and Sell gained a Cash/Bank/Card selector.
+- Money moved from a Cash or Bank account into a card account is marked as a card payment.
+- New accounts are flagged for Cash/Bank/Card reconciliation by type, like the accounts opted in by the upgrade.
+- A bank message whose amount was not read is stored with no amount instead of 0.
+- Room 13→17: reconciliation flag on accounts, card-payment flag on records, debt payment method, the tracker-effect table, and nullable Inbox amounts.
+- Backups include the tracker figures, tracker effects and Inbox drafts, and a restore is refused when the row counts do not match.
+
 ## Amount parsing: one strict reader everywhere
 
 - Voice, SMS, both imports, onboarding, record filters, payment-source balances, goals, budgets, planned payments and debts now read amounts with the same rules as Entry: "," only groups thousands, and typed or imported numbers are never rounded or guessed.

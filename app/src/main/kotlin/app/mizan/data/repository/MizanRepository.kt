@@ -81,10 +81,12 @@ import app.mizan.domain.ledger.PaymentType
 import app.mizan.domain.ledger.TransferRequest
 import app.mizan.domain.ledger.TxnKind
 import app.mizan.domain.ledger.TxnStatus
+import app.mizan.domain.ledger.reconciledByDefault
 import app.mizan.domain.money.MoneyMath
 import app.mizan.domain.money.bankAdjustedRate
 import app.mizan.domain.ports.GoldPriceProvider
 import app.mizan.domain.ports.RecordQuery
+import app.mizan.domain.stats.TrackerRules
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -116,21 +118,6 @@ data class MarketRate(
 
 private val Context.dataStore by preferencesDataStore("mizan_preferences")
 private val cairo = ZoneId.of("Africa/Cairo")
-
-private data class SourceBalanceDelta(
-    val cashMinor: Long = 0,
-    val bankMinor: Long = 0,
-    val creditOwedMinor: Long = 0,
-) {
-    val isZero get() = cashMinor == 0L && bankMinor == 0L && creditOwedMinor == 0L
-
-    fun scaled(direction: Long) =
-        SourceBalanceDelta(
-            Math.multiplyExact(cashMinor, direction),
-            Math.multiplyExact(bankMinor, direction),
-            Math.multiplyExact(creditOwedMinor, direction),
-        )
-}
 
 @Singleton
 class MizanRepository
@@ -167,6 +154,8 @@ class MizanRepository
         val restoreInProgress: kotlinx.coroutines.flow.StateFlow<Boolean> = restoring
 
         fun observeAccounts(): Flow<List<AccountEntity>> = accounts.observeActive()
+
+        private val tracker by lazy { TrackerEffects(database) }
 
         fun observePaymentSourceBalances() = database.paymentSourceBalanceDao().observe()
 
@@ -253,7 +242,7 @@ class MizanRepository
             val entity = draft.toInboxDraft(source, clock.millis())
             val id = entity.id
             return database.withTransaction {
-                val amountMinor = entity.readAmountMinor
+                val amountMinor = entity.amountMinor
                 // A reversal whose amount was not read stays in the Inbox instead of cancelling anything.
                 if (draft.kind != SmsDraftKind.REVERSAL || amountMinor == null) return@withTransaction saveInboxDraft(entity)
                 val original =
@@ -1091,6 +1080,7 @@ class MizanRepository
                         trade.note,
                     ),
                 )
+                tracker.record(posting.transaction.id)
                 manualCurrentPrice?.let { price ->
                     val priceKey =
                         when {
@@ -1287,6 +1277,8 @@ class MizanRepository
                     else -> "GOLD_${asset.symbolOrKarats.uppercase()}"
                 }
             database.withTransaction {
+                val before = tracker.read(existing.txnId)
+                val takenBack = tracker.reverse(existing.txnId)
                 check(
                     assetDao.updateBoughtAssetTransaction(
                         transactionId,
@@ -1306,6 +1298,7 @@ class MizanRepository
                 check(
                     assetDao.updateBoughtTradeAmount(transactionId, -totalPaidMinor, baseMinor) == 1,
                 ) { "Linked cash amount could not be updated" }
+                tracker.edit(before, takenBack, existing.txnId)
                 assetDao.insertPrice(
                     PriceSnapshotEntity(
                         priceKey,
@@ -1368,6 +1361,7 @@ class MizanRepository
             currency: String,
             openingMinor: Long,
             includeInTotals: Boolean = true,
+            includeInSourceReconciliation: Boolean? = null,
             creditLimitMinor: Long? = null,
             statementDay: Int? = null,
             dueDay: Int? = null,
@@ -1376,6 +1370,11 @@ class MizanRepository
         ): String {
             val today = openingDate ?: LocalDate.now(clock.withZone(cairo)).toString()
             database.withTransaction {
+                // A caller that does not choose keeps the saved choice, or the type's default for a new account.
+                val reconciled =
+                    includeInSourceReconciliation
+                        ?: accounts.find(id)?.includeInSourceReconciliation
+                        ?: (includeInTotals && reconciledByDefault(type))
                 accounts.upsert(
                     AccountEntity(
                         id,
@@ -1391,6 +1390,7 @@ class MizanRepository
                         creditLimitMinor,
                         statementDay,
                         dueDay,
+                        reconciled,
                     ),
                 )
                 accounts.upsertBuckets(
@@ -1480,41 +1480,56 @@ class MizanRepository
             active: Boolean,
         ) = planning.setPlannedActive(id, active)
 
+        /**
+         * Writes the debt and, for a new one, its lending or borrowing record. An existing debt that has no such
+         * record (imported, or moved to Trash) never gets one, so saving it again moves no money.
+         */
         suspend fun saveDebt(value: DebtEntity) {
             require(value.accountId.isNotBlank()) { "Debt account is required" }
             val date = LocalDate.parse(value.openedAt)
             val decimals = requireNotNull(currencies.find(value.currency)) { "Unknown currency" }.decimals
-            val rate = requireNotNull(effectiveRate(value.currency, date)) { "No booking rate for ${value.currency}" }
+            val currentRate = effectiveRate(value.currency, date)
             val kind = if (value.direction == "LENT") TxnKind.DEBT_LEND else TxnKind.DEBT_BORROW
-            val existing = planning.debt(value.id)
-            if (existing !=
-                null
-            ) {
-                val repaid = planning.repayments(value.id)
-                require(value.principalMinor >= repaid) { "Principal cannot be below repayments already recorded" }
-                if (repaid > 0L) {
-                    require(value.currency == existing.currency) { "Debt currency cannot change after repayments" }
-                    require(value.direction == existing.direction) { "Debt direction cannot change after repayments" }
-                }
-            }
-            val posting =
-                LedgerService().postDebt(
-                    DebtRequest(
-                        value.accountId,
-                        value.currency,
-                        value.principalMinor,
-                        decimals,
-                        rate,
-                        kind,
-                        Instant.ofEpochMilli(clock.millis()),
-                        date,
-                        "Debt: ${value.person}",
-                    ),
-                )
+            val paymentType = PaymentType.entries.firstOrNull { it.name == value.paymentType } ?: PaymentType.CASH
             val now = clock.millis()
             database.withTransaction {
-                planning.upsertDebt(value)
+                val existing = planning.debt(value.id)
+                if (existing != null) {
+                    val repaid = planning.repayments(value.id)
+                    require(value.principalMinor >= repaid) { "Principal cannot be below repayments already recorded" }
+                    if (repaid > 0L) {
+                        require(value.currency == existing.currency) { "Debt currency cannot change after repayments" }
+                        require(value.direction == existing.direction) { "Debt direction cannot change after repayments" }
+                    }
+                }
+                planning.upsertDebt(value.copy(paymentType = paymentType.name))
                 val origin = if (existing == null) null else ledger.findDebtOrigin(value.id)
+                if (existing != null && origin == null) return@withTransaction
+                val oldEntry = origin?.let { ledger.entriesForTransaction(it.id).single() }
+                // The booked rate and time stay unless the currency or the date changes.
+                val keepBooking = origin != null && oldEntry?.currency == value.currency && origin.bookedDate == value.openedAt
+                val rate =
+                    if (keepBooking) {
+                        BigDecimal(requireNotNull(oldEntry).rateToBase)
+                    } else {
+                        requireNotNull(currentRate) { "No booking rate for ${value.currency}" }
+                    }
+                val posting =
+                    LedgerService().postDebt(
+                        DebtRequest(
+                            value.accountId,
+                            value.currency,
+                            value.principalMinor,
+                            decimals,
+                            rate,
+                            kind,
+                            Instant.ofEpochMilli(if (keepBooking) requireNotNull(origin).bookedAt else now),
+                            date,
+                            "Debt: ${value.person}",
+                            paymentType = paymentType,
+                        ),
+                    )
+                val entry = posting.entries.single()
                 if (origin == null) {
                     ledger.persistBatch(
                         listOf(
@@ -1531,37 +1546,40 @@ class MizanRepository
                                 updatedAt = now,
                             ),
                         ),
-                        posting.entries.map {
+                        listOf(
                             EntryEntity(
-                                it.id,
-                                it.txnId,
-                                it.accountId,
-                                it.currency,
-                                it.amountMinor,
-                                it.rateToBase.toPlainString(),
-                                it.baseMinor,
-                            )
-                        },
+                                entry.id,
+                                entry.txnId,
+                                entry.accountId,
+                                entry.currency,
+                                entry.amountMinor,
+                                entry.rateToBase.toPlainString(),
+                                entry.baseMinor,
+                            ),
+                        ),
                     )
+                    tracker.record(posting.transaction.id)
                 } else {
-                    val oldEntry = ledger.entriesForTransaction(origin.id).single()
-                    val entry = posting.entries.single()
+                    val before = tracker.read(origin.id)
+                    val takenBack = tracker.reverse(origin.id)
                     ledger.updateDebtOrigin(
                         origin.id,
                         posting.transaction.kind.name,
                         posting.transaction.bookedAt.toEpochMilli(),
                         date.toString(),
                         posting.transaction.note,
+                        posting.transaction.paymentType.name,
                         now,
                     )
                     ledger.updateDebtOriginEntry(
-                        oldEntry.id,
+                        requireNotNull(oldEntry).id,
                         entry.accountId,
                         entry.currency,
                         entry.amountMinor,
                         entry.rateToBase.toPlainString(),
                         entry.baseMinor,
                     )
+                    tracker.edit(before, takenBack, origin.id)
                 }
             }
         }
@@ -1571,6 +1589,7 @@ class MizanRepository
             amountMinor: Long,
             accountId: String? = null,
             date: LocalDate = LocalDate.now(clock.withZone(cairo)),
+            paymentType: PaymentType = PaymentType.CASH,
         ) {
             require(amountMinor > 0) { "Repayment amount must be positive" }
             val debt = requireNotNull(planning.debt(debtId)) { "Debt is unavailable" }
@@ -1595,6 +1614,7 @@ class MizanRepository
                         Instant.ofEpochMilli(clock.millis()),
                         date,
                         "Debt repayment: ${debt.person}",
+                        paymentType = paymentType,
                     ),
                 )
             val now = clock.millis()
@@ -1618,6 +1638,7 @@ class MizanRepository
                         EntryEntity(it.id, it.txnId, it.accountId, it.currency, it.amountMinor, it.rateToBase.toPlainString(), it.baseMinor)
                     },
                 )
+                tracker.record(posting.transaction.id)
                 if (planning.repayments(debt.id) >= debt.principalMinor) planning.setDebtStatus(debt.id, "CLOSED")
             }
         }
@@ -1640,7 +1661,6 @@ class MizanRepository
         suspend fun deleteRecord(id: String) {
             database.withTransaction {
                 val transaction = ledger.findTransaction(id) ?: return@withTransaction
-                val entries = ledger.entriesForTransaction(id)
                 val deletedAt = clock.millis()
                 ledger.softDelete(id, deletedAt)
                 transaction.assetTxnId?.let { linkedLotId ->
@@ -1650,7 +1670,7 @@ class MizanRepository
                         assetDao.setAssetTransactionDeletedAt(linkedLotId, deletedAt)
                     }
                 }
-                applyPaymentSourceDelta(transaction.kind, transaction.paymentType, entries, reverse = true)
+                tracker.reverse(id)
             }
         }
 
@@ -1661,7 +1681,7 @@ class MizanRepository
                 transaction.assetTxnId?.let { linkedLotId ->
                     if (assetDao.assetTransaction(linkedLotId)?.deletedAt != null) assetDao.setAssetTransactionDeletedAt(linkedLotId, null)
                 }
-                applyPaymentSourceDelta(transaction.kind, transaction.paymentType, ledger.entriesForTransaction(id), reverse = false)
+                tracker.reapply(id)
             }
         }
 
@@ -1695,6 +1715,7 @@ class MizanRepository
                     ledger.entriesForTransaction(transactionId).map { it.copy(id = UUID.randomUUID().toString(), txnId = duplicateId) },
                 )
                 val labels = ledger.labelsForTransaction(transactionId)
+                tracker.record(duplicateId)
                 if (labels.isNotEmpty()) ledger.insertLabels(labels.map { it.copy(txnId = duplicateId) })
                 val attachments = ledger.attachmentsForTransaction(transactionId)
                 if (attachments.isNotEmpty()) {
@@ -1786,56 +1807,13 @@ class MizanRepository
             receiptUris: List<String> = emptyList(),
             plannedOccurrence: Pair<String, String>? = null,
         ) {
-            val feePosting = posting.feePosting
-            val postings = if (feePosting == null) listOf(posting) else listOf(posting, feePosting)
-            val now = clock.millis()
             database.withTransaction {
                 plannedOccurrence?.let { (plannedId, dueDate) ->
                     check(planning.occurrence(plannedId, dueDate)?.status != "PAID") { "Planned occurrence was already paid" }
                 }
-                ledger.persistBatch(
-                    postings.map { current ->
-                        TxnEntity(
-                            id = current.transaction.id,
-                            kind = current.transaction.kind.name,
-                            bookedAt = current.transaction.bookedAt.toEpochMilli(),
-                            bookedDate = current.transaction.bookedDate.toString(),
-                            categoryId = current.transaction.categoryId,
-                            payeeId = current.transaction.payeeId,
-                            note = current.transaction.note,
-                            status = current.transaction.status.name,
-                            paymentType = current.transaction.paymentType.name,
-                            createdAt = now,
-                            updatedAt = now,
-                        )
-                    },
-                    postings.flatMap { current ->
-                        current.entries.map {
-                            EntryEntity(
-                                it.id,
-                                it.txnId,
-                                it.accountId,
-                                it.currency,
-                                it.amountMinor,
-                                it.rateToBase.toPlainString(),
-                                it.baseMinor,
-                            )
-                        }
-                    },
-                )
-                applyPaymentSourceDelta(posting)
-                ledger.insertLabels(
-                    labelIds.map { labelId ->
-                        app.mizan.data.db
-                            .RecordLabelEntity(posting.transaction.id, labelId)
-                    },
-                )
-                ledger.insertAttachments(
-                    receiptUris.map { uri ->
-                        app.mizan.data.db
-                            .AttachmentEntity(UUID.randomUUID().toString(), posting.transaction.id, uri, "image/*")
-                    },
-                )
+                val written = write(listOfNotNull(posting, posting.feePosting))
+                written.forEach { tracker.record(it) }
+                writeExtras(posting.transaction.id, labelIds, receiptUris)
                 plannedOccurrence?.let { (plannedId, dueDate) ->
                     planning.upsertOccurrence(PlannedOccurrenceEntity(plannedId, dueDate, "PAID", posting.transaction.id))
                 }
@@ -1846,40 +1824,7 @@ class MizanRepository
         suspend fun postAll(postings: List<LedgerPosting>) {
             require(postings.map { it.transaction.id }.distinct().size == postings.size) { "Voice batch contains duplicate ids" }
             if (postings.isEmpty()) return
-            val now = clock.millis()
-            database.withTransaction {
-                ledger.persistBatch(
-                    postings.map { current ->
-                        TxnEntity(
-                            id = current.transaction.id,
-                            kind = current.transaction.kind.name,
-                            bookedAt = current.transaction.bookedAt.toEpochMilli(),
-                            bookedDate = current.transaction.bookedDate.toString(),
-                            categoryId = current.transaction.categoryId,
-                            payeeId = current.transaction.payeeId,
-                            note = current.transaction.note,
-                            status = current.transaction.status.name,
-                            paymentType = current.transaction.paymentType.name,
-                            createdAt = now,
-                            updatedAt = now,
-                        )
-                    },
-                    postings.flatMap { current ->
-                        current.entries.map { entry ->
-                            EntryEntity(
-                                entry.id,
-                                entry.txnId,
-                                entry.accountId,
-                                entry.currency,
-                                entry.amountMinor,
-                                entry.rateToBase.toPlainString(),
-                                entry.baseMinor,
-                            )
-                        }
-                    },
-                )
-                postings.forEach { applyPaymentSourceDelta(it) }
-            }
+            database.withTransaction { write(postings).forEach { tracker.record(it) } }
         }
 
         /** Replaces a record atomically while retaining the original in Trash for the normal undo window. */
@@ -1890,85 +1835,75 @@ class MizanRepository
             receiptUris: List<String> = emptyList(),
         ) {
             database.withTransaction {
-                post(posting, labelIds, receiptUris)
                 val previous = ledger.findTransaction(previousTransactionId)
-                val previousEntries = ledger.entriesForTransaction(previousTransactionId)
-                ledger.softDelete(previousTransactionId, clock.millis())
-                if (previous != null) applyPaymentSourceDelta(previous.kind, previous.paymentType, previousEntries, reverse = true)
-            }
-        }
-
-        private suspend fun applyPaymentSourceDelta(posting: LedgerPosting) {
-            val allPostings = posting.feePosting?.let { listOf(posting, it) } ?: listOf(posting)
-            allPostings.forEach { current ->
-                val delta =
-                    paymentSourceDelta(
-                        current.transaction.kind.name,
-                        current.transaction.paymentType.name,
-                        current.entries.map {
-                            app.mizan.data.db.EntryEntity(
-                                it.id,
-                                it.txnId,
-                                it.accountId,
-                                it.currency,
-                                it.amountMinor,
-                                it.rateToBase.toPlainString(),
-                                it.baseMinor,
-                            )
-                        },
-                    )
-                savePaymentSourceDelta(delta)
-            }
-        }
-
-        private suspend fun applyPaymentSourceDelta(
-            kind: String,
-            paymentType: String,
-            entries: List<EntryEntity>,
-            reverse: Boolean,
-        ) {
-            val direction = if (reverse) -1L else 1L
-            savePaymentSourceDelta(paymentSourceDelta(kind, paymentType, entries).scaled(direction))
-        }
-
-        private suspend fun paymentSourceDelta(
-            kind: String,
-            paymentType: String,
-            entries: List<EntryEntity>,
-        ): SourceBalanceDelta {
-            if (kind == TxnKind.ADJUSTMENT.name) return SourceBalanceDelta()
-            if (kind == TxnKind.TRANSFER.name) {
-                var cash = 0L
-                var bank = 0L
-                var credit = 0L
-                entries.forEach { entry ->
-                    when (accounts.find(entry.accountId)?.type) {
-                        "CASH" -> cash = Math.addExact(cash, entry.baseMinor)
-                        "BANK", "EWALLET", "SAVINGS" -> bank = Math.addExact(bank, entry.baseMinor)
-                        "CREDIT_CARD" -> credit = Math.subtractExact(credit, entry.baseMinor)
-                    }
+                val before = previous?.let { tracker.read(previousTransactionId) }
+                val takenBack = previous?.let { tracker.reverse(previousTransactionId) }
+                write(listOfNotNull(posting, posting.feePosting))
+                if (before == null) {
+                    tracker.record(posting.transaction.id)
+                } else {
+                    // The replacement of an untracked record stays untracked.
+                    tracker.edit(before, takenBack, posting.transaction.id)
                 }
-                return SourceBalanceDelta(cash, bank, credit)
-            }
-            val signedBaseMinor = entries.fold(0L) { total, entry -> Math.addExact(total, entry.baseMinor) }
-            return when (paymentType) {
-                "CASH" -> SourceBalanceDelta(cashMinor = signedBaseMinor)
-                "DEBIT", "BANK_TRANSFER", "INSTAPAY", "MOBILE" -> SourceBalanceDelta(bankMinor = signedBaseMinor)
-                "CREDIT" -> SourceBalanceDelta(creditOwedMinor = Math.negateExact(signedBaseMinor))
-                else -> SourceBalanceDelta()
+                // A fee typed during the edit is new money.
+                posting.feePosting?.let { tracker.record(it.transaction.id) }
+                writeExtras(posting.transaction.id, labelIds, receiptUris)
+                ledger.softDelete(previousTransactionId, clock.millis())
             }
         }
 
-        private suspend fun savePaymentSourceDelta(delta: SourceBalanceDelta) {
-            if (delta.isZero) return
-            val dao = database.paymentSourceBalanceDao()
-            val current = dao.current() ?: PaymentSourceBalanceEntity()
-            dao.save(
-                current.copy(
-                    cashMinor = Math.addExact(current.cashMinor, delta.cashMinor),
-                    bankMinor = Math.addExact(current.bankMinor, delta.bankMinor),
-                    creditOwedMinor = Math.addExact(current.creditOwedMinor, delta.creditOwedMinor).coerceAtLeast(0L),
-                ),
+        /** Inserts the records and their entries; the caller decides what they do to the tracker. */
+        private suspend fun write(postings: List<LedgerPosting>): List<String> {
+            val now = clock.millis()
+            ledger.persistBatch(
+                postings.map { current ->
+                    TxnEntity(
+                        id = current.transaction.id,
+                        kind = current.transaction.kind.name,
+                        bookedAt = current.transaction.bookedAt.toEpochMilli(),
+                        bookedDate = current.transaction.bookedDate.toString(),
+                        categoryId = current.transaction.categoryId,
+                        payeeId = current.transaction.payeeId,
+                        note = current.transaction.note,
+                        status = current.transaction.status.name,
+                        paymentType = current.transaction.paymentType.name,
+                        createdAt = now,
+                        updatedAt = now,
+                        isCardPayment = paysCard(current),
+                    )
+                },
+                postings.flatMap { current ->
+                    current.entries.map {
+                        EntryEntity(it.id, it.txnId, it.accountId, it.currency, it.amountMinor, it.rateToBase.toPlainString(), it.baseMinor)
+                    }
+                },
+            )
+            return postings.map { it.transaction.id }
+        }
+
+        private suspend fun paysCard(posting: LedgerPosting): Boolean {
+            if (posting.transaction.kind != TxnKind.TRANSFER) return false
+            val from = posting.entries.firstOrNull { it.amountMinor < 0L } ?: return false
+            val to = posting.entries.firstOrNull { it.amountMinor > 0L } ?: return false
+            return TrackerRules.isCardPayment(tracker.accountType(from.accountId), tracker.accountType(to.accountId))
+        }
+
+        private suspend fun writeExtras(
+            transactionId: String,
+            labelIds: Set<String>,
+            receiptUris: List<String>,
+        ) {
+            ledger.insertLabels(
+                labelIds.map { labelId ->
+                    app.mizan.data.db
+                        .RecordLabelEntity(transactionId, labelId)
+                },
+            )
+            ledger.insertAttachments(
+                receiptUris.map { uri ->
+                    app.mizan.data.db
+                        .AttachmentEntity(UUID.randomUUID().toString(), transactionId, uri, "image/*")
+                },
             )
         }
 

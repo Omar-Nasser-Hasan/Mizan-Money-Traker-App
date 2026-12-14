@@ -10,9 +10,12 @@ import app.mizan.data.db.AppDatabase
 import app.mizan.data.db.CurrencyEntity
 import app.mizan.data.db.InboxDraftEntity
 import app.mizan.data.repository.MizanRepository
+import app.mizan.domain.entry.SmsDraftKind
+import app.mizan.domain.entry.SmsParser
 import app.mizan.domain.ledger.ExpenseRequest
 import app.mizan.domain.ledger.LedgerService
 import app.mizan.domain.ports.GoldPriceProvider
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
@@ -127,6 +130,35 @@ class P14InboxPostingIntegrationTest {
 
                 assertEquals("ADJUSTMENT", transactionKind(database, 1))
                 assertEquals("CONFIRMED", database.inboxDao().findById("reversal")?.status)
+            } finally {
+                database.close()
+            }
+        }
+
+    @Test fun an_unread_sms_reversal_leaves_an_unread_original_pending_and_unlinked() =
+        runBlocking {
+            val database = db()
+            try {
+                val repository = repository(database)
+                // A real redacted Banque Misr sample with only its amount made unreadable.
+                val original =
+                    requireNotNull(
+                        SmsParser.parse(
+                            "Banque Misr",
+                            "Thank you for using BM credit card *****4417 now debited by EGP 4,7 at FAWRY*PANCAKES   " +
+                                "on 03/10/2026 , available now EGP 22990.85 For more info join https://bnkmsr.com/online",
+                            Instant.parse("2026-10-03T12:00:00Z"),
+                        ),
+                    )
+                val reversal = original.copy(kind = SmsDraftKind.REVERSAL, rawMessage = "reversal")
+
+                repository.captureInboxDraft("SMS", original)
+                repository.captureInboxDraft("SMS", reversal)
+
+                val drafts = database.inboxDao().observePending().first()
+                assertEquals(2, drafts.size)
+                assertEquals(listOf(null, null), drafts.map { it.amountMinor })
+                assertEquals(listOf(null, null), drafts.map { it.linkedDraftId })
             } finally {
                 database.close()
             }

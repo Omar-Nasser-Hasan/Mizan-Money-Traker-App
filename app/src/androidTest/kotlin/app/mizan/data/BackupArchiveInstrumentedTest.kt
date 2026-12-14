@@ -44,6 +44,9 @@ class BackupArchiveInstrumentedTest {
                     .decrypt(archive.readBytes(), PASSPHRASE)
             assertArrayEquals(prefs, payload.preferences)
             verifyExports(database, context)
+            val counts = BackupArchive(context, database, DATABASE_NAME).preview(archive, PASSPHRASE).rowCounts
+            NEW_TABLES.forEach { table -> assertEquals(table, 1, counts[table]) }
+            assertRejectsWrongRowCounts(database, context, payload)
             wipeEveryTable(database)
             assertEquals(0, rowCount(database, "transactions"))
 
@@ -59,6 +62,27 @@ class BackupArchiveInstrumentedTest {
             context.deleteDatabase(DATABASE_NAME)
             privateFiles.deleteRecursively()
         }
+    }
+
+    /** A manifest that disagrees with its database must not replace the current data. */
+    private fun assertRejectsWrongRowCounts(
+        database: AppDatabase,
+        context: android.content.Context,
+        payload: app.mizan.data.backup.BackupPayload,
+    ) {
+        val wrong = payload.manifest.replace("\"tracker_effects\":1", "\"tracker_effects\":2")
+        org.junit.Assert.assertNotEquals(payload.manifest, wrong)
+        val tampered = File(context.filesDir, "tampered.mzbak")
+        tampered.writeBytes(
+            app.mizan.data.backup.BackupCrypto
+                .encrypt(payload.copy(manifest = wrong), PASSPHRASE),
+        )
+        val failure =
+            org.junit.Assert.assertThrows(IllegalStateException::class.java) {
+                BackupArchive(context, database, DATABASE_NAME).restore(tampered, PASSPHRASE)
+            }
+        assertEquals("Backup row counts do not match", failure.message)
+        assertEquals(1, rowCount(database, "transactions"))
     }
 
     private fun verifyExports(
@@ -100,7 +124,7 @@ class BackupArchiveInstrumentedTest {
         val db = database.openHelper.writableDatabase
         db.execSQL("INSERT INTO currencies VALUES ('EGP','Egyptian pound','E',2,1)")
         db.execSQL("INSERT INTO fx_rates VALUES ('2026-10-16','EGP','1','manual',1)")
-        db.execSQL("INSERT INTO accounts VALUES ('account','Cash','CASH','#111111','wallet','EGP','2026-10-16',1,0,0,NULL,NULL,NULL)")
+        db.execSQL("INSERT INTO accounts VALUES ('account','Cash','CASH','#111111','wallet','EGP','2026-10-16',1,0,0,NULL,NULL,NULL,1)")
         db.execSQL("INSERT INTO account_buckets VALUES ('account','EGP',10000)")
         db.execSQL("INSERT INTO categories VALUES ('category',NULL,'Food','tag','#111111','EXPENSE',0,0,0,0)")
         db.execSQL("INSERT INTO labels VALUES ('label','Home','#111111',0)")
@@ -116,14 +140,22 @@ class BackupArchiveInstrumentedTest {
             "INSERT INTO planned_payments VALUES ('planned','EXPENSE','Rent','category','account',NULL,'EGP',1000,'payee','CASH','MONTHLY',1,'2026-10-01',NULL,1,0,1)",
         )
         db.execSQL("INSERT INTO planned_occurrences VALUES ('planned','2026-10-16','PENDING',NULL)")
-        db.execSQL("INSERT INTO debts VALUES ('debt','Alex','LEND','EGP','account',1000,'2026-10-16','2026-11-16','note','ACTIVE')")
+        db.execSQL(
+            "INSERT INTO debts VALUES ('debt','Alex','LEND','EGP','account',1000,'2026-10-16','2026-11-16','note','ACTIVE','BANK_TRANSFER')",
+        )
         db.execSQL("INSERT INTO budget_alerts VALUES ('budget','2026-10-01',80,1)")
         db.execSQL(
-            "INSERT INTO transactions VALUES ('txn','EXPENSE',1,'2026-10-16','category','payee','note','CLEARED','CASH','planned','debt',NULL,1,1,NULL)",
+            "INSERT INTO transactions VALUES ('txn','EXPENSE',1,'2026-10-16','category','payee','note','CLEARED','CASH','planned','debt',NULL,1,1,NULL,1)",
         )
         db.execSQL("INSERT INTO entries VALUES ('entry','txn','account','EGP',-100,'1',-100)")
         db.execSQL("INSERT INTO attachments VALUES ('attachment','txn','${receipt.toURI()}','image/jpeg')")
         db.execSQL("INSERT INTO record_labels VALUES ('txn','label')")
+        db.execSQL("INSERT INTO payment_source_balances VALUES ('manual',700,-800,900)")
+        db.execSQL("INSERT INTO tracker_effects VALUES ('txn',-100,0,0)")
+        db.execSQL(
+            "INSERT INTO inbox_drafts (id, source, sender, amountMinor, currency, kind, occurredAt, receivedAt, rawMessage, status) " +
+                "VALUES ('draft','SMS','bank',NULL,'EGP','EXPENSE',1,1,'raw','PENDING')",
+        )
     }
 
     private fun wipeEveryTable(database: AppDatabase) {
@@ -157,6 +189,7 @@ class BackupArchiveInstrumentedTest {
     private companion object {
         const val DATABASE_NAME = "mizan-backup-test.db"
         val PASSPHRASE = "test backup passphrase".toCharArray()
+        val NEW_TABLES = listOf("payment_source_balances", "tracker_effects", "inbox_drafts")
         val TABLES =
             listOf(
                 "currencies",
@@ -179,6 +212,9 @@ class BackupArchiveInstrumentedTest {
                 "entries",
                 "attachments",
                 "record_labels",
+                "payment_source_balances",
+                "tracker_effects",
+                "inbox_drafts",
             )
     }
 }

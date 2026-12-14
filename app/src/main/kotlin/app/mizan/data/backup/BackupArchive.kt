@@ -30,18 +30,18 @@ class BackupArchive(
     ): File {
         val directory = File(context.filesDir, "backups").apply { mkdirs() }
         val snapshot = File.createTempFile("snapshot-", ".db", context.cacheDir)
-        val databaseBytes =
+        val (databaseBytes, rowCounts) =
             try {
                 val escapedSnapshotPath = snapshot.absolutePath.replace("'", "''")
                 database.openHelper.writableDatabase.execSQL("VACUUM INTO '$escapedSnapshotPath'")
-                snapshot.readBytes()
+                // Counted in the snapshot itself, so a write during the backup cannot make them disagree.
+                snapshot.readBytes() to tableCounts(snapshot, BACKUP_TABLES)
             } finally {
                 snapshot.delete()
             }
         val hash = sha256(databaseBytes)
         val attachments = readAttachments()
         val schemaVersion = database.openHelper.writableDatabase.version
-        val rowCounts = tableCounts()
         val rows = rowCounts.entries.joinToString(",") { "\"${it.key}\":${it.value}" }
         val manifest =
             "{\"schemaVersion\":$schemaVersion,\"createdAt\":\"${Instant.now()}\",\"databaseSha256\":\"$hash\"," +
@@ -84,11 +84,15 @@ class BackupArchive(
         passphrase: CharArray,
     ) {
         val payload = BackupCrypto.decrypt(file.readBytes(), passphrase)
-        preview(file, passphrase)
+        val expected = preview(file, passphrase).rowCounts
         val destination = context.getDatabasePath(databaseName)
         val replacement = File(destination.parentFile, "mizan-restored.db")
         replacement.writeBytes(payload.database)
         require(replacement.length() == payload.database.size.toLong()) { "Restored database is incomplete" }
+        if (tableCounts(replacement, expected.keys) != expected) {
+            replacement.delete()
+            error("Backup row counts do not match")
+        }
         val stagedAttachments = File(context.cacheDir, "restore-attachments-${System.currentTimeMillis()}").also { it.mkdirs() }
         payload.attachments.forEach { (id, bytes) -> File(stagedAttachments, id).writeBytes(bytes) }
         rewriteAttachmentUris(replacement, payload.attachments.keys)
@@ -187,11 +191,16 @@ class BackupArchive(
         backups.filterNot { it in daily || it in weeks }.forEach(File::delete)
     }
 
-    private fun tableCounts(): Map<String, Int> =
-        BACKUP_TABLES.associateWith { table ->
-            database.openHelper.readableDatabase.query("SELECT COUNT(*) FROM $table").use { cursor ->
-                cursor.moveToFirst()
-                cursor.getInt(0)
+    private fun tableCounts(
+        databaseFile: File,
+        tables: Collection<String>,
+    ): Map<String, Int> =
+        SQLiteDatabase.openDatabase(databaseFile.path, null, SQLiteDatabase.OPEN_READONLY).use { snapshot ->
+            tables.associateWith { table ->
+                snapshot.rawQuery("SELECT COUNT(*) FROM $table", null).use { cursor ->
+                    cursor.moveToFirst()
+                    cursor.getInt(0)
+                }
             }
         }
 
@@ -229,6 +238,9 @@ class BackupArchive(
                 "entries",
                 "attachments",
                 "record_labels",
+                "payment_source_balances",
+                "tracker_effects",
+                "inbox_drafts",
             )
     }
 }

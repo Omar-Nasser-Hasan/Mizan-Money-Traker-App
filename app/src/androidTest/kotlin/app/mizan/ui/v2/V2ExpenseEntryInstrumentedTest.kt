@@ -181,6 +181,30 @@ class V2ExpenseEntryInstrumentedTest {
     }
 
     @Test
+    fun debit_expense_reduces_only_the_bank_source_total() {
+        runBlocking { repository.setPaymentSourceBalances(200_000, 300_000, 40_000) }
+        val completed = AtomicInteger()
+        compose.setContent {
+            MizanTheme {
+                V2EntryScreen(repository, "EXPENSE", accountId, hideAmounts = false, onDone = { completed.incrementAndGet() })
+            }
+        }
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithText(accountName).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Debit card").performScrollTo().performClick()
+        compose.onNodeWithText("1", substring = false, useUnmergedTree = true).performScrollTo().performClick()
+        compose.onNodeWithText("Groceries", substring = false, useUnmergedTree = true).performScrollTo().performClick()
+        compose.onNodeWithText("Save", substring = false, useUnmergedTree = true).performScrollTo().performClick()
+        compose.waitUntil(timeoutMillis = 10_000) { completed.get() == 1 }
+
+        val totals = runBlocking { repository.observePaymentSourceBalances().first()!! }
+        assertEquals(200_000L, totals.cashMinor)
+        assertEquals(299_900L, totals.bankMinor)
+        assertEquals(40_000L, totals.creditOwedMinor)
+    }
+
+    @Test
     fun category_picker_is_reachable_below_the_quick_category_chips() {
         compose.setContent {
             MizanTheme {

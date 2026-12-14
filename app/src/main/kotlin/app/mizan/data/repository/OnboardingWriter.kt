@@ -9,6 +9,7 @@ import app.mizan.data.db.IncomeSourceEntity
 import app.mizan.data.db.SplitLineEntity
 import app.mizan.data.db.SplitTemplateEntity
 import app.mizan.domain.accounts.OnboardingSetup
+import app.mizan.domain.ledger.reconciledByDefault
 import java.time.LocalDate
 
 /** One transaction with stable draft ids: retrying a completed write cannot duplicate setup rows. */
@@ -33,6 +34,7 @@ class OnboardingWriter(
                         true,
                         false,
                         index,
+                        includeInSourceReconciliation = reconciledByDefault(account.type),
                     ),
                 )
                 database.accountDao().removeSetupBucketsNotIn(account.id, account.buckets.keys.toList())

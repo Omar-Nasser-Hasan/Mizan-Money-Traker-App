@@ -4,6 +4,7 @@
 package app.mizan.data.db
 
 import androidx.paging.PagingSource
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -51,6 +52,7 @@ data class AccountEntity(
     val creditLimitMinor: Long? = null,
     val statementDay: Int? = null,
     val dueDay: Int? = null,
+    @ColumnInfo(defaultValue = "0") val includeInSourceReconciliation: Boolean = false,
 )
 
 @Entity(
@@ -78,6 +80,21 @@ data class PaymentSourceBalanceEntity(
     val cashMinor: Long = 0,
     val bankMinor: Long = 0,
     val creditOwedMinor: Long = 0,
+)
+
+/**
+ * What a record actually moved in the Cash/Bank/Card tracker. No row means the record was never tracked;
+ * a row of zeros means it is tracked and moved nothing. Reversal uses only these values.
+ */
+@Entity(
+    tableName = "tracker_effects",
+    foreignKeys = [ForeignKey(entity = TxnEntity::class, parentColumns = ["id"], childColumns = ["txnId"], onDelete = ForeignKey.CASCADE)],
+)
+data class TrackerEffectEntity(
+    @PrimaryKey val txnId: String,
+    val cashMinor: Long,
+    val bankMinor: Long,
+    val creditOwedMinor: Long,
 )
 
 @Entity(tableName = "categories", indices = [Index("parentId")])
@@ -114,7 +131,8 @@ data class InboxDraftEntity(
     @PrimaryKey val id: String,
     val source: String,
     val sender: String,
-    val amountMinor: Long,
+    /** Null when the message's amount was not read. */
+    val amountMinor: Long?,
     val currency: String,
     val merchant: String?,
     val cardLastFour: String?,
@@ -238,6 +256,7 @@ data class DebtEntity(
     val dueDate: String? = null,
     val note: String = "",
     val status: String = "ACTIVE",
+    @ColumnInfo(defaultValue = "'CASH'") val paymentType: String = "CASH",
 )
 
 @Entity(tableName = "budget_alerts", primaryKeys = ["budgetId", "periodStart", "thresholdPct"])
@@ -297,6 +316,7 @@ data class TxnEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long? = null,
+    @ColumnInfo(defaultValue = "0") val isCardPayment: Boolean = false,
 )
 
 @Entity(
@@ -626,6 +646,12 @@ interface PaymentSourceBalanceDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun save(value: PaymentSourceBalanceEntity)
+
+    @Query("SELECT * FROM tracker_effects WHERE txnId = :txnId")
+    suspend fun effect(txnId: String): TrackerEffectEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveEffect(value: TrackerEffectEntity)
 }
 
 @Dao
@@ -1028,7 +1054,7 @@ interface LedgerDao {
     @Insert suspend fun insertEntries(values: List<EntryEntity>)
 
     @Query(
-        "UPDATE transactions SET kind = :kind, bookedAt = :bookedAt, bookedDate = :bookedDate, note = :note, updatedAt = :updatedAt WHERE id = :id",
+        "UPDATE transactions SET kind = :kind, bookedAt = :bookedAt, bookedDate = :bookedDate, note = :note, paymentType = :paymentType, updatedAt = :updatedAt WHERE id = :id",
     )
     suspend fun updateDebtOrigin(
         id: String,
@@ -1036,6 +1062,7 @@ interface LedgerDao {
         bookedAt: Long,
         bookedDate: String,
         note: String,
+        paymentType: String,
         updatedAt: Long,
     )
 
@@ -1439,8 +1466,8 @@ interface AssetDao {
 }
 
 @Database(
-    entities = [CurrencyEntity::class, FxRateEntity::class, AccountEntity::class, AccountBucketEntity::class, PaymentSourceBalanceEntity::class, CategoryEntity::class, LabelEntity::class, PayeeEntity::class, InboxDraftEntity::class, IncomeSourceEntity::class, SplitTemplateEntity::class, SplitLineEntity::class, RecordTemplateEntity::class, BudgetEntity::class, PlannedPaymentEntity::class, PlannedOccurrenceEntity::class, DebtEntity::class, BudgetAlertEntity::class, GoalEntity::class, GoalLinkEntity::class, GoalContributionEntity::class, TxnEntity::class, EntryEntity::class, AttachmentEntity::class, RecordLabelEntity::class, AssetEntity::class, AssetTransactionEntity::class, PriceSnapshotEntity::class],
-    version = 13,
+    entities = [CurrencyEntity::class, FxRateEntity::class, AccountEntity::class, AccountBucketEntity::class, PaymentSourceBalanceEntity::class, TrackerEffectEntity::class, CategoryEntity::class, LabelEntity::class, PayeeEntity::class, InboxDraftEntity::class, IncomeSourceEntity::class, SplitTemplateEntity::class, SplitLineEntity::class, RecordTemplateEntity::class, BudgetEntity::class, PlannedPaymentEntity::class, PlannedOccurrenceEntity::class, DebtEntity::class, BudgetAlertEntity::class, GoalEntity::class, GoalLinkEntity::class, GoalContributionEntity::class, TxnEntity::class, EntryEntity::class, AttachmentEntity::class, RecordLabelEntity::class, AssetEntity::class, AssetTransactionEntity::class, PriceSnapshotEntity::class],
+    version = 17,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -1660,6 +1687,64 @@ abstract class AppDatabase : RoomDatabase() {
                     db.execSQL(
                         "CREATE TABLE IF NOT EXISTS payment_source_balances (id TEXT NOT NULL PRIMARY KEY, cashMinor INTEGER NOT NULL, bankMinor INTEGER NOT NULL, creditOwedMinor INTEGER NOT NULL)",
                     )
+                }
+            }
+
+        val MIGRATION_13_14 =
+            object : Migration(13, 14) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE accounts ADD COLUMN includeInSourceReconciliation INTEGER NOT NULL DEFAULT 0")
+                    db.execSQL(
+                        "UPDATE accounts SET includeInSourceReconciliation = 1 WHERE includeInTotals = 1 AND type IN ('CASH', 'BANK', 'EWALLET', 'SAVINGS', 'CREDIT_CARD')",
+                    )
+                }
+            }
+
+        val MIGRATION_14_15 =
+            object : Migration(14, 15) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE transactions ADD COLUMN isCardPayment INTEGER NOT NULL DEFAULT 0")
+                }
+            }
+
+        val MIGRATION_15_16 =
+            object : Migration(15, 16) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE debts ADD COLUMN paymentType TEXT NOT NULL DEFAULT 'CASH'")
+                    db.execSQL("ALTER TABLE debts ADD COLUMN paymentSourceTracked INTEGER NOT NULL DEFAULT 0")
+                }
+            }
+
+        val MIGRATION_16_17 =
+            object : Migration(16, 17) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    // Records that exist now get no row: their past effect is unknown, so they never reverse one.
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS tracker_effects (txnId TEXT NOT NULL, cashMinor INTEGER NOT NULL, bankMinor INTEGER NOT NULL, creditOwedMinor INTEGER NOT NULL, PRIMARY KEY(txnId), FOREIGN KEY(txnId) REFERENCES transactions(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+                    )
+                    // Rebuilt so that upgraded and fresh installs have the same defaults.
+                    db.execSQL(
+                        "CREATE TABLE debts_new (id TEXT NOT NULL, person TEXT NOT NULL, direction TEXT NOT NULL, currency TEXT NOT NULL, accountId TEXT NOT NULL, principalMinor INTEGER NOT NULL, openedAt TEXT NOT NULL, dueDate TEXT, note TEXT NOT NULL, status TEXT NOT NULL, paymentType TEXT NOT NULL DEFAULT 'CASH', PRIMARY KEY(id))",
+                    )
+                    db.execSQL(
+                        "INSERT INTO debts_new (id, person, direction, currency, accountId, principalMinor, openedAt, dueDate, note, status, paymentType) SELECT id, person, direction, currency, accountId, principalMinor, openedAt, dueDate, note, status, paymentType FROM debts",
+                    )
+                    db.execSQL("DROP TABLE debts")
+                    db.execSQL("ALTER TABLE debts_new RENAME TO debts")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS index_debts_status ON debts(status)")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS index_debts_dueDate ON debts(dueDate)")
+                    // An unread bank amount was stored as 0; it is now null.
+                    db.execSQL(
+                        "CREATE TABLE inbox_drafts_new (id TEXT NOT NULL, source TEXT NOT NULL, sender TEXT NOT NULL, amountMinor INTEGER, currency TEXT NOT NULL, merchant TEXT, cardLastFour TEXT, kind TEXT NOT NULL, reference TEXT, balanceMinor INTEGER, linkedDraftId TEXT, occurredAt INTEGER NOT NULL, receivedAt INTEGER NOT NULL, rawMessage TEXT NOT NULL, status TEXT NOT NULL, PRIMARY KEY(id))",
+                    )
+                    db.execSQL(
+                        "INSERT INTO inbox_drafts_new (id, source, sender, amountMinor, currency, merchant, cardLastFour, kind, reference, balanceMinor, linkedDraftId, occurredAt, receivedAt, rawMessage, status) SELECT id, source, sender, NULLIF(amountMinor, 0), currency, merchant, cardLastFour, kind, reference, balanceMinor, linkedDraftId, occurredAt, receivedAt, rawMessage, status FROM inbox_drafts",
+                    )
+                    db.execSQL("DROP TABLE inbox_drafts")
+                    db.execSQL("ALTER TABLE inbox_drafts_new RENAME TO inbox_drafts")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS index_inbox_drafts_status ON inbox_drafts(status)")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS index_inbox_drafts_receivedAt ON inbox_drafts(receivedAt)")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS index_inbox_drafts_reference ON inbox_drafts(reference)")
                 }
             }
     }

@@ -26,9 +26,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.mizan.R
 import app.mizan.data.db.AssetTransactionEntity
 import app.mizan.data.repository.MizanRepository
 import app.mizan.domain.assets.AssetTransaction
@@ -67,6 +69,8 @@ fun V2AssetTradeScreen(
     var bookedDate by rememberSaveable { mutableStateOf(LocalDate.now(ZoneId.of("Africa/Cairo")).toString()) }
     var assetMenu by remember { mutableStateOf(false) }
     var accountMenu by remember { mutableStateOf(false) }
+    // Null until the user chooses, so the payment method follows the account.
+    var paidWithChoice by rememberSaveable { mutableStateOf<PaymentType?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     val asset = assets.firstOrNull { it.id == selectedAssetId } ?: assets.firstOrNull()
@@ -104,6 +108,13 @@ fun V2AssetTradeScreen(
         fee = "0"
     }
     val selectedAccount = eligibleAccounts.firstOrNull { it.id == selectedAccountId }
+    val paidWith =
+        paidWithChoice?.takeUnless { selling && it == PaymentType.CREDIT }
+            ?: when (selectedAccount?.type) {
+                "CASH" -> PaymentType.CASH
+                "CREDIT_CARD" -> PaymentType.CREDIT
+                else -> PaymentType.BANK_TRANSFER
+            }
     if (asset == null) {
         MzEmptyState("No holdings", "Add a holding before recording a buy or sale.", "Back", {})
         return
@@ -262,7 +273,31 @@ fun V2AssetTradeScreen(
                     eligibleAccounts.forEach { account ->
                         DropdownMenuItem(text = { Text("${account.name} · ${account.defaultCurrency}") }, onClick = {
                             selectedAccountId = account.id
+                            paidWithChoice = null
                             accountMenu = false
+                        })
+                    }
+                }
+            }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    stringResource(if (selling) R.string.trade_received_into else R.string.trade_paid_with),
+                    style = MzTypography.labelCaps,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MzChip(stringResource(R.string.trade_method_cash), paidWith == PaymentType.CASH, {
+                        paidWithChoice = PaymentType.CASH
+                    })
+                    MzChip(
+                        stringResource(R.string.trade_method_bank),
+                        paidWith != PaymentType.CASH && paidWith != PaymentType.CREDIT,
+                        { paidWithChoice = PaymentType.BANK_TRANSFER },
+                    )
+                    if (!selling) {
+                        MzChip(stringResource(R.string.trade_method_card), paidWith == PaymentType.CREDIT, {
+                            paidWithChoice = PaymentType.CREDIT
                         })
                     }
                 }
@@ -364,13 +399,7 @@ fun V2AssetTradeScreen(
                                     selectedAccount.id,
                                     decimals,
                                     rate,
-                                    paymentType =
-                                        when (selectedAccount.type) {
-                                            "CREDIT_CARD" -> PaymentType.CREDIT
-                                            "CASH" -> PaymentType.CASH
-                                            "BANK" -> PaymentType.DEBIT
-                                            else -> PaymentType.BANK_TRANSFER
-                                        },
+                                    paymentType = paidWith,
                                 )
                             }.onSuccess {
                                 onSaved(asset.id)

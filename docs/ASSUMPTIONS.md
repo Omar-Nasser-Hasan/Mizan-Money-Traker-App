@@ -110,7 +110,7 @@
 - P13: Sharing records the last share request, not confirmed off-device delivery. The warning explicitly distinguishes those states.
 
 - Voice recognition tries an available on-device recognizer first and automatically falls back to Android’s speech service when there is no offline recognizer or language pack. The Quick entry setting can force the online service; this choice is stored locally and recognition still only creates drafts for review.
-- Stats cash and bank are user-assigned EGP portions of included non-card account balances; the remaining balance is shown as Unallocated. Card owed is tracked separately as a liability. Confirmed postings update the selected source and the ledger atomically, while editing source portions never changes account balances. Transfers use the involved account types; savings and e-wallet count as bank, and investment-account cash remains available to classify. Historical balances are unallocated until the user assigns a source.
+- Stats cash and bank are user-assigned EGP figures for the Cash/Bank/Card tracker; the difference from the balances of reconciled accounts is shown as Unallocated. Card owed is tracked separately as a liability. Confirmed records update the tracker and the ledger atomically, while editing the figures never changes account balances. Historical balances are unallocated until the user assigns a source.
 
 - P13: Split template fixed values retain the existing domain minor-unit semantics and are displayed using the destination default currency; review allocations in Entry when applying a preset to income in a different currency. Percentage presets are currency-independent.
 
@@ -144,7 +144,19 @@
 - While Hide amounts is on, the Entry amount, Transfer fee and amount received fields show dots and the preview is masked; the saved value is unchanged. Error messages name only the fault, currency and decimal count, never what was typed.
 - Entry reads nothing and cannot save until the decimals of its currency (and of a transfer's target currency) are loaded. Applying a template switches to the template's currency; typed text is re-checked against it, never rounded.
 - Voice splits records on "،", on a comma followed by whitespace, and on the existing word separators. A number that cannot be read is kept as a draft without an amount; only a clause with no number at all is dropped or merged. A "k" suffix moves the decimal point three places.
-- A bank message with an unreadable amount is stored in the Inbox with an amount of 0, which no parsed amount can be; the schema is unchanged. It cannot be confirmed, is not checked for duplicates and, if it is a reversal, cancels nothing. The test for it is a real redacted sample with only its amount changed.
+- A bank message with an unreadable amount is stored in the Inbox with no amount (null = not read). It cannot be confirmed, is not checked for duplicates and, if it is a reversal, cancels nothing. The test for it is a real redacted sample with only its amount changed.
 - Imports stay all-or-nothing: any rejected row blocks the commit, so the dry run still reconciles per account. Rows are reported by number and fault without the file's value.
 - Fields that take one number (record filters, payment-source balances, opening balances) accept no calculation. Cash, bank and opening balances may be negative; card owed and filter bounds may be zero but not negative. Goals, budgets, planned payments, debts and voice review accept the same calculations as Entry.
 - A blank record filter clears that bound; a rejected one shows its fault and is not applied.
+
+## Cash/Bank/Card tracker effects
+
+- Each record stores what it actually changed in the tracker (Cash, Bank, Card owed). Delete, Undo, Trash restore and edit use only that stored effect; an old record's effect is never recalculated from later rules or account types.
+- A record with no stored effect is untracked: everything recorded before Room v17, imports, balance adjustments and already-owned asset lots. Deleting, restoring or editing it moves nothing.
+- An edit that leaves kind, payment method, accounts, currencies and amounts unchanged keeps the stored effect. Any other edit takes the old effect back and applies the new one.
+- Card owed never goes below zero. The stored effect is the part that actually happened, so deleting an overpayment restores the earlier figure exactly.
+- A transfer moves the tracker by the two accounts' types: Cash counts as Cash; Bank, eWallet and Savings as Bank; Credit Card as Card owed; Investment and Other as nothing. Money moved from Cash or Bank into a card account is marked as a card payment. A transfer is never income or expense.
+- Every other record moves the tracker by its payment method. Split income follows its receipt method for the full amount.
+- Investment records and asset purchases take money out of Cash or Bank (a card purchase raises Card owed) and sales put it back. They are never expenses. Changing an expense to Investment does not return money to the tracker.
+- Buy and Sell have a Cash/Bank/Card selector (no Card on a sale), preselected from the account type: Cash accounts as Cash, card accounts as Card, everything else as Bank.
+- Accounts created after the upgrade join Cash/Bank/Card reconciliation automatically when included in totals and of a type the 13→14 migration opted in (Cash, Bank, eWallet, Savings, Credit Card). Saving an account again keeps the stored flag.
