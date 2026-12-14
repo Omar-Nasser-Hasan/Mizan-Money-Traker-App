@@ -40,6 +40,7 @@ Overlapping entries may share one check and the same evidence. Do not repeat per
 - Capture Plan Budgets, Planned, New budget, and New planned payment screens under docs/ui/shots/p9/; expect real account data and the planned-payment no-auto-post note.
 - Open Plan Goals and Debts, exercise goal allocations/contributions and a partial repayment, and capture populated and form screens in docs/ui/shots/p10/; expect linked values and remaining debt to match their source balances.
 - Open Wealth with gold, a stock, and EGP/USD cash, then go offline and capture Wealth in docs/ui/shots/p11/; expect unchanged last-known values with source ages and stale tags.
+- Enter and spend money in non-investment cash/bank accounts, add a priced holding and a lent/borrowed balance, then open Wealth → After inflation; expect the real-return total and trend to cover Investment-account cash plus priced holdings only, unchanged by the cash/bank spending and the lent/borrowed balance, and to update with stored CPI and historical FX rates.
 - Open and capture gold, stock, fund, and other holding details in docs/ui/shots/p11/; expect price history, source/age, average cost, P/L, weight, XIRR, and lots to match saved data.
 - Buy and sell a small holding from an eligible cash account and capture Buy/Sell in docs/ui/shots/p11/; expect ASSET_BUY/ASSET_SELL entries, changed cash, and no income/expense record.
 - Add a gold coin/bar and an EGX holding and capture Add holding in docs/ui/shots/p11/; expect enabled quote currency, karat/form, and price mode to persist after reopening.

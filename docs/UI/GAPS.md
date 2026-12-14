@@ -41,7 +41,7 @@
 
 - Chart day alignment: `MzMultiLine` draws the previous and last-year series over their own length (`MzCharts.kt:521`), so day indexes do not line up with the current series. SPEC 7.3 requires alignment by day index.
 - Wealth compares the full ledger lists against the inflation cache key during composition (`V2WealthScreen.kt:156`).
-- X-axis label count: `chartDateLabels` now returns one label per date while the axis draws only the first, middle and last; label and point counts need to be reconciled.
+- 'All' range builds about 9,800 date labels per chart; reduce to the visible ticks.
 - Other-currency rows show no FX rate age (`V2WealthScreen.kt:343`). SPEC 8 requires the age on every price.
 - Investment-link lot chips in asset detail (not yet committed) show amounts while hide-amounts is on.
 - Chart options without a caller yet, to be wired in Step 4: `includeZeroBaseline`, `chartSlotCount`, and the bar chart's `hideAmounts`, `xAxisLabels` and `pointLabels`.

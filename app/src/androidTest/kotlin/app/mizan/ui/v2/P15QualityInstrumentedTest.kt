@@ -539,7 +539,7 @@ class P15QualityInstrumentedTest {
             }
 
             "holding" -> {
-                V2AssetDetailScreen(repository, "gold", false, { _, _ -> })
+                V2AssetDetailScreen(repository, "gold", false, { _, _ -> }, {})
             }
 
             "buy", "sell" -> {
