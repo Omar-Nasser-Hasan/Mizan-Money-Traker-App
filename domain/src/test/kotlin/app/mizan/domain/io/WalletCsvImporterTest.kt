@@ -71,6 +71,36 @@ class WalletCsvImporterTest {
         org.junit.Assert.assertTrue(WalletCsvImporter.preview(header + "2026-10-01,Cash,-10,,TRUE").errors.isNotEmpty())
     }
 
+    @Test fun `a leading sign sets the direction and never the size`() {
+        val csv =
+            "date,account,currency,amount\n" +
+                "2026-10-01,Cash,EGP,-5\n" +
+                "2026-10-01,Cash,EGP,\u22126\n" +
+                "2026-10-01,Cash,EGP,+7\n" +
+                "2026-10-01,Cash,EGP,8"
+
+        val preview = WalletCsvImporter.preview(csv)
+
+        assertEquals(emptyList<String>(), preview.errors)
+        assertEquals(listOf(-500L, -600L, 700L, 800L), preview.records.map { it.amountMinor })
+        assertEquals(
+            listOf(WalletImportKind.EXPENSE, WalletImportKind.EXPENSE, WalletImportKind.INCOME, WalletImportKind.INCOME),
+            preview.records.map { it.kind },
+        )
+    }
+
+    @Test fun `the rejected row count leaves out transfer pairing errors`() {
+        val csv =
+            "date,account,currency,amount,type\n" +
+                "2026-10-01,Cash,EGP,\"1,5\",expense\n" +
+                "2026-10-01,Cash,EGP,-5,transfer"
+
+        val preview = WalletCsvImporter.preview(csv)
+
+        assertEquals(2, preview.errors.size)
+        assertEquals(1, preview.rowsWithErrors)
+    }
+
     @Test fun `an amount with bad grouping fails its row without echoing it`() {
         val csv =
             "date,account,category,amount,currency,type\n" +

@@ -220,8 +220,6 @@ class MizanRepository
 
         suspend fun rejectInboxDraft(id: String) = inbox.setStatus(id, "REJECTED")
 
-        suspend fun confirmInboxDraft(id: String) = inbox.setStatus(id, "CONFIRMED")
-
         suspend fun postInboxDraft(
             id: String,
             posting: LedgerPosting,
@@ -242,7 +240,7 @@ class MizanRepository
             deltaMinor: Long,
         ) {
             database.withTransaction {
-                check(inbox.findById(id)?.status == "PENDING") { "Inbox draft was already handled" }
+                requireConfirmable(inbox.findById(id))
                 postBalanceAdjustment(accountId, currency, deltaMinor)
                 inbox.setStatus(id, "CONFIRMED")
             }
@@ -252,31 +250,10 @@ class MizanRepository
             source: String,
             draft: SmsDraft,
         ): Boolean {
-            val id =
-                UUID
-                    .nameUUIDFromBytes(
-                        "$source|${draft.sender}|${draft.occurredAt.toEpochMilli()}|${draft.amountMinor}|${draft.balanceMinor}|${draft.rawMessage}"
-                            .toByteArray(),
-                    ).toString()
-            val entity =
-                InboxDraftEntity(
-                    id = id,
-                    source = source,
-                    sender = draft.sender,
-                    // Zero is never a parsed amount, so it marks one that was not read.
-                    amountMinor = draft.amountMinor ?: 0L,
-                    currency = draft.currency,
-                    merchant = draft.merchant,
-                    cardLastFour = draft.cardLastFour,
-                    kind = draft.kind.name,
-                    reference = draft.reference,
-                    balanceMinor = draft.balanceMinor,
-                    occurredAt = draft.occurredAt.toEpochMilli(),
-                    receivedAt = clock.millis(),
-                    rawMessage = draft.rawMessage,
-                )
+            val entity = draft.toInboxDraft(source, clock.millis())
+            val id = entity.id
             return database.withTransaction {
-                val amountMinor = draft.amountMinor
+                val amountMinor = entity.readAmountMinor
                 // A reversal whose amount was not read stays in the Inbox instead of cancelling anything.
                 if (draft.kind != SmsDraftKind.REVERSAL || amountMinor == null) return@withTransaction saveInboxDraft(entity)
                 val original =

@@ -27,6 +27,7 @@ import app.mizan.R
 import app.mizan.data.db.AccountEntity
 import app.mizan.data.db.InboxDraftEntity
 import app.mizan.data.repository.MizanRepository
+import app.mizan.data.repository.readAmountMinor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -57,11 +58,12 @@ fun V2InboxScreen(
                 drafts
                     .filter { draft ->
                         val payeeId = payees.firstOrNull { it.name.equals(draft.merchant, true) }?.id
+                        val amount = draft.readAmountMinor
                         suggestedAccount != null &&
-                            draft.amountMinor > 0L &&
+                            amount != null &&
                             repository.isPossibleDuplicate(
                                 suggestedAccount.id,
-                                draft.amountMinor,
+                                amount,
                                 payeeId,
                                 Instant.ofEpochMilli(draft.occurredAt),
                                 draft.currency,
@@ -127,11 +129,11 @@ internal fun InboxDraftCard(
                 Text(draft.merchant ?: draft.kind.lowercase().replaceFirstChar(Char::uppercase), style = MzTypography.title)
                 if (possibleDuplicate) Text("Possible duplicate", color = LocalMzTokens.current.expense, style = MzTypography.bodySmall)
             }
-            // Zero marks a message whose amount was not read; it can only be completed in Entry.
-            val amountRead = draft.amountMinor > 0L
-            if (amountRead) {
+            // A message whose amount was not read can only be completed in Entry.
+            val amount = draft.readAmountMinor
+            if (amount != null) {
                 AmountText(
-                    draft.amountMinor,
+                    amount,
                     draft.currency,
                     when (draft.kind) {
                         "INCOME" -> AmountStyle.INCOME
@@ -164,7 +166,7 @@ internal fun InboxDraftCard(
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (amountRead) {
+                if (amount != null) {
                     MzButton(if (draft.kind == "REVERSAL") "Confirm adjustment" else "Confirm", onConfirm, Modifier.weight(1f))
                 }
                 MzButton("Edit", onEdit, Modifier.weight(1f), MzButtonStyle.SECONDARY)

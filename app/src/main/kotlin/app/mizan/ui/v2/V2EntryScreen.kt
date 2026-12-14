@@ -48,6 +48,7 @@ import app.mizan.data.db.LabelEntity
 import app.mizan.data.db.PlannedPaymentEntity
 import app.mizan.data.db.RecordTemplateEntity
 import app.mizan.data.repository.MizanRepository
+import app.mizan.data.repository.readAmountMinor
 import app.mizan.domain.ledger.EntryAmount
 import app.mizan.domain.ledger.EntryCalculator
 import app.mizan.domain.ledger.EntryPreset
@@ -321,8 +322,7 @@ fun V2EntryScreen(
             if (categories.any { it.id == suggested }) categoryId = suggested
         }
         // Zero marks a message whose amount was not read, so the field starts blank.
-        expression =
-            if (draft.amountMinor > 0L) BigDecimal.valueOf(draft.amountMinor).movePointLeft(draftDecimals).toPlainString() else ""
+        expression = draft.readAmountMinor?.let { BigDecimal.valueOf(it).movePointLeft(draftDecimals).toPlainString() }.orEmpty()
         payeeQuery = draft.merchant.orEmpty()
         bookedDate = Instant.ofEpochMilli(draft.occurredAt).atZone(ZoneId.of("Africa/Cairo")).toLocalDate()
         timeText =

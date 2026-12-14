@@ -167,9 +167,11 @@ class VoiceDraftCommitterTest {
                 .copy(categoryId = "food", paymentType = PaymentType.CASH)
         var writes = 0
         val committer = VoiceDraftCommitter { writes += it.size }
-        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
-            kotlinx.coroutines.runBlocking { committer.saveAll(listOf(draft), setOf("cash"), mapOf("EGP" to BigDecimal.ONE)) }
-        }
+        val refused =
+            org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+                kotlinx.coroutines.runBlocking { committer.saveAll(listOf(draft), setOf("cash"), mapOf("EGP" to BigDecimal.ONE)) }
+            }
+        assertEquals("Enter an amount for each voice draft before saving.", refused.message)
         assertEquals(0, writes)
     }
 }

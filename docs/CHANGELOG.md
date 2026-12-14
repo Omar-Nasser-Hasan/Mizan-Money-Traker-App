@@ -8,6 +8,7 @@
 - An import row with an unreadable amount is reported by row number and fault, with a count of rejected rows; nothing is imported until the file is fixed.
 - Screens with a rejected amount show an inline message and disable Save. A rejected record filter is shown and not applied.
 - Entry waits for the currency's decimals before reading or saving, switches to a template's currency, and asks for an amount received on a transfer that has none.
+- Amount fields in voice review, goals, budgets, planned payments, debts, payment-source balances and record filters are masked while Hide amounts is on.
 
 ## Amount entry: strict parsing
 

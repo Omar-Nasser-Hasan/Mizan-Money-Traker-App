@@ -48,10 +48,14 @@
 
 ## Open: Entry and amount input follow-ups
 
-Line numbers are as of the commit that routed all amount parsing through the domain parser.
+Line numbers are as of the commit "Prove Step 2b rules and note follow-ups".
 
-- Later: the planned-payment (`V2EntryScreen.kt:248`) and edit (`V2EntryScreen.kt:264`) load effects set the account and the currency together, so choosing a different account resets the currency to that account's default.
-- Later: the debt screens (`V2DebtScreens.kt:181`, `:265`, `:275`) and the planned-payment edit prefill (`V2PlanScreens.kt:603`) still assume 2 decimals before currencies load.
-- Later: SMS (`SmsParser.kt:241`), voice (`VoiceParser.kt:52`, `VoiceDraftPoster.kt:27`), imports (`MizanImport.kt:271`, `WalletCsvImporter.kt:124`) and the Stats source balances take currency decimals from a fixed list, not the currencies table.
+- Step 2c: the planned-payment (`V2EntryScreen.kt:249`) and edit (`V2EntryScreen.kt:265`) load effects set the account and the currency together, so choosing a different account resets the currency to that account's default.
+- Step 2c: 2 decimals are assumed before currencies load at `V2DebtScreens.kt:181`, `:265`, `:275` (also `:138` and `:162` for display) and `V2PlanScreens.kt:603`.
+- Step 2c: currency decimals come from fixed lists, not the currencies table: `SmsParser.kt:241`, `VoiceParser.kt:52`, `VoiceDraftPoster.kt:26`, `MizanImport.kt:271`, `WalletCsvImporter.kt:124` and the Stats source balances (`V2StatsScreen.kt:485`).
+- Step 2c: loose parsing remains for import quantity and unit price (`MizanImport.kt:124-125`) and onboarding percentages (`OnboardingSetup.kt:62`).
+- Step 2c, owner decision pending: a Wallet float artifact such as `1047.6099999999999`, or extra trailing zeros, is rejected and blocks the whole all-or-nothing import.
+- Step 3: the Pay card/Move amount has no inline error (`V2StatsScreen.kt:535` in the uncommitted working tree).
+- Step 5: Entry messages (`V2EntryScreen.kt` save path) and import row errors (`MizanImport.kt`, `WalletCsvImporter.kt`, `ImportAmounts.kt`) are hard-coded English, not string resources.
 - Step 4: `V2EntryScreen.kt:721` (split lines), `:750` (Transfer market suggestion), `:972` and `:978` (split sheet) and `:1192` (budget line) show raw minor units, also while Hide amounts is on.
 - Later: "1," and "1,00" show a grouping error while the number is still being typed.

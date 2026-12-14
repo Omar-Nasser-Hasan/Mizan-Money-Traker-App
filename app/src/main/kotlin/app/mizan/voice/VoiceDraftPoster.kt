@@ -28,7 +28,7 @@ object VoiceDraftPoster {
                 "JPY" -> 0
                 else -> 2
             }
-        val amountMinor = requireNotNull(draft.amountMinor) { "Enter an amount for each voice draft before saving." }
+        val amountMinor = requireNotNull(draft.amountMinor) { "A voice draft reached posting without an amount." }
         return if (draft.kind.name == "INCOME") {
             if (draft.incomeSplitLines.isNotEmpty() && draft.incomeAllocations.isNotEmpty()) {
                 LedgerService().postSplitIncome(
