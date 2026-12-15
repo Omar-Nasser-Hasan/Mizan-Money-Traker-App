@@ -1,5 +1,15 @@
 # Changelog
 
+## Stats period, records list and Wealth cleanup
+
+- Stats refreshes its Cairo calendar date every minute, so the current month moves on at midnight on the last day. The Month period is the whole calendar month; summaries stay elapsed to today and the charts keep the days still to come empty.
+- **This month** in the period selector stores a rolling Month period instead of a fixed custom range.
+- Records: the day header scrolls with its records (the separate pinned header is gone). Paging loads 80 rows first and then 40 at a time, keeps 400 rows, and the list marks day headers and records as separate content types so rows are reused.
+- Savings and investment rate tiles show percentages on the axis and for the selected point, with dates.
+- Home's last-30-days chart plots cash balances only, rebuilt from per-account ledger deltas, excluding accounts left out of totals.
+- Removed the always-empty net-worth trend fields from the Wealth snapshot; the trend comes from the view model.
+- Tests: the period sheet keeps `This month` as a rolling Month, a day header leaves the screen with its records, the Month period rolls over at midnight and in leap February, and a long form ends above the fixed bar at 1.3x font.
+
 ## Wealth calculations moved into a view model
 
 - Wealth's snapshot, holdings performance, 30-day trend and after-inflation view are calculated by `V2WealthViewModel` on `Dispatchers.Default`, in stages: the snapshot and holdings first, then the trend, then the inflation view. A newer ledger change cancels a calculation still running. The screen only draws the result.

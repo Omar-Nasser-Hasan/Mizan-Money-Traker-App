@@ -80,6 +80,7 @@ import app.mizan.domain.stats.StatRecord
 import app.mizan.domain.stats.StatsEngine
 import app.mizan.domain.stats.compare
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.math.BigDecimal
@@ -114,7 +115,13 @@ fun V2StatsScreen(
     onGoDeeper: (String) -> Unit,
 ) {
     val page = StatsPage.entries.firstOrNull { it.title == selectedPage } ?: StatsPage.BALANCE
-    val period = remember(periodState) { periodState.toStatsPeriod() }
+    val today by produceState(LocalDate.now(ZoneId.of("Africa/Cairo"))) {
+        while (true) {
+            value = LocalDate.now(ZoneId.of("Africa/Cairo"))
+            delay(60_000L)
+        }
+    }
+    val period = remember(periodState, today) { periodState.toStatsPeriod(today) }
     val rows by remember(repository) { repository.observeStatsRows() }.collectAsStateWithLifecycle(emptyList())
     val entries by remember(repository) { repository.observeStatsEntries() }.collectAsStateWithLifecycle(emptyList())
     val balances by remember(repository) { repository.observeAllAccountBalances() }.collectAsStateWithLifecycle(emptyList())
@@ -136,7 +143,6 @@ fun V2StatsScreen(
     val plannedPayments by remember(repository) { repository.observePlannedPayments() }.collectAsStateWithLifecycle(emptyList())
     val plannedOccurrences by remember(repository) { repository.observePlannedOccurrences() }.collectAsStateWithLifecycle(emptyList())
     val incomeCategories by remember(repository) { repository.observeCategories("INCOME") }.collectAsStateWithLifecycle(emptyList())
-    val today = LocalDate.now(ZoneId.of("Africa/Cairo"))
     val selectedPeriod = period.through(today)
     val outlookEnd = periodState.outlookEnd(today)
     val previous = StatPeriods.previous(selectedPeriod).through(today)
@@ -311,7 +317,7 @@ fun V2StatsScreen(
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            MzChip(label = "${selectedPeriod.start} – ${selectedPeriod.end}", selected = false, onClick = onOpenPeriod)
+            MzChip(label = "${period.start} – ${period.end}", selected = false, onClick = onOpenPeriod)
             AccountFilter(accounts, accountFilterId, onAccountSelected, Modifier.weight(1f))
         }
         when (page) {
@@ -1479,8 +1485,8 @@ internal data class StatsSnapshot(
     }
 }
 
-private fun PeriodState.toStatsPeriod(): Period {
-    val today = LocalDate.now(ZoneId.of("Africa/Cairo"))
+/** The period Stats shows on [today]. A Month period is the whole calendar month, so the charts reserve the days still to come. */
+internal fun PeriodState.toStatsPeriod(today: LocalDate): Period {
     val pair =
         when (kind) {
             PeriodKind.DAY -> {
@@ -1508,7 +1514,7 @@ private fun PeriodState.toStatsPeriod(): Period {
             }
 
             PeriodKind.MONTH -> {
-                today.withDayOfMonth(1) to today
+                today.withDayOfMonth(1) to today.withDayOfMonth(today.lengthOfMonth())
             }
         }
     return Period(pair.first, pair.second)

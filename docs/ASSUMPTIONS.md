@@ -1,5 +1,10 @@
 # Assumptions
 
+## Records list
+
+- The pinned day header on Records is removed rather than fixed. It repeated the first visible day and, with paging, showed the wrong day while a page loaded. Each day header now scrolls with its records.
+- Records first load 80 rows, then 40 per page, and keep 400 rows; this is a measured-by-feel setting for fast flings, not a tested budget.
+
 ## Wealth view model
 
 - `V2WealthViewModel` is a plain `ViewModel` created with a factory, scoped to the activity, and its state flow stops collecting 5 seconds after the Wealth screen leaves. SPEC 3.1 asks for one ViewModel per screen; this is the first, and other screens keep their current structure until they need the same change.
@@ -136,6 +141,7 @@
 
 - Manual `INVESTMENT` transactions are a user-selected classification for a single negative entry in an Investment account. They represent moving cash into an investment that may be tracked separately; they do not create an AssetTxn/holding, affect expense totals, or count as an external portfolio contribution/distribution. Existing records are never auto-converted.
 - When the user links a manual Investment record, link it to an existing BUY lot (not merely the aggregate asset) and retain its amount and the lot's quantity/cost basis unchanged. Multiple Investment transactions may reference the same lot. Treat a linked record as linked for the unvalued-record guard; its account cash outflow is internal to portfolio value and is not an external contribution/distribution.
+- Unlinking an Investment record sets only its lot link to empty. It never touches the lot, the record amount or the cash tracker, so Undo is a plain re-link to the same lot. A linked record cannot be edited in Entry; Unlink is the way to change one.
 - CAPMAS CPI history is checked at most once per 30 days after a successful request. A successful request with identical month/value observations updates only the refresh-check timestamp, leaving the observed CPI history unchanged so dependent calculations do not rerun. A new or revised observation updates the cached series and recalculates dependent results.
 
 - Use CAPMAS's all-items Urban Egypt headline CPI because it is Egypt's official urban household price measure and is the series targeted by the CBE. Do not substitute core CPI or Total Egypt CPI.
@@ -143,12 +149,6 @@
 - CPI is monthly. Assign each cash flow to its calendar month, use the latest available CPI month for valuation, and report that month as the calculation's through-period. Cash flows later than the latest published CPI month use the latest CPI relative until CAPMAS publishes a newer month; no forecast is invented.
 - Inflation-adjusted gain includes the portfolio value restated from its valuation month to the latest CPI month, plus external distributions, less inflation-restated contributions. Internal buys, sells, and distributions retained in the portfolio are excluded from cash flows to prevent double counting. Amounts supplied to the calculator must already be EGP minor units.
 - The cumulative real-return percentage divides real gain by gross inflation-adjusted contributions. Annualized real XIRR is separate and may be unavailable when cash flows do not have a valid root or cover less than the existing XIRR minimum horizon.
-
-- Voice recognition tries an available on-device recognizer first and automatically falls back to Android’s speech service when there is no offline recognizer or language pack. The Quick entry setting can force the online service; this choice is stored locally and recognition still only creates drafts for review.
-- Stats cash and bank are user-assigned EGP figures for the Cash/Bank/Card tracker; the balances of reconciled accounts minus Cash + Bank − Card owed are shown as Unallocated. Card owed is a liability. Confirmed records update the tracker and the ledger atomically, while editing the figures never changes account balances. Historical balances are unallocated until the user assigns a source.
-
-- P13: Split template fixed values retain the existing domain minor-unit semantics and are displayed using the destination default currency; review allocations in Entry when applying a preset to income in a different currency. Percentage presets are currency-independent.
-- Unlinking an Investment record sets only its lot link to empty. It never touches the lot, the record amount or the cash tracker, so Undo is a plain re-link to the same lot. A linked record cannot be edited in Entry; Unlink is the way to change one.
 
 - Voice recognition tries an available on-device recognizer first and automatically falls back to Android’s speech service when there is no offline recognizer or language pack. The Quick entry setting can force the online service; this choice is stored locally and recognition still only creates drafts for review.
 - Stats cash and bank are user-assigned EGP figures for the Cash/Bank/Card tracker; the balances of reconciled accounts minus Cash + Bank − Card owed are shown as Unallocated. Card owed is a liability. Confirmed records update the tracker and the ledger atomically, while editing the figures never changes account balances. Historical balances are unallocated until the user assigns a source.

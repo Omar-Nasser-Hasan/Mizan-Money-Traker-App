@@ -81,6 +81,34 @@ class V2FormBottomBarInstrumentedTest {
     }
 
     @Test
+    fun the_last_line_of_a_long_form_ends_above_the_bar_at_large_font() {
+        val from = account("Bar from ${UUID.randomUUID()}")
+        val to =
+            runBlocking {
+                repository.saveAccount(
+                    name = "Bar to ${UUID.randomUUID()}",
+                    type = "CASH",
+                    color = "#F2B84B",
+                    icon = "wallet",
+                    currency = "USD",
+                    openingMinor = 0,
+                    buckets = mapOf("USD" to 0L),
+                )
+            }
+        show(1.3f) { V2EntryScreen(repository, "TRANSFER", from, hideAmounts = false, presetTransferTargetId = to, onDone = {}) }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Not income or expense").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Not income or expense").performScrollTo()
+        val lastLine = compose.onNodeWithText("Not income or expense").fetchSemanticsNode().boundsInRoot
+        val saveTop =
+            compose
+                .onNodeWithText("Save", useUnmergedTree = true)
+                .fetchSemanticsNode()
+                .boundsInRoot.top
+        assertTrue("last line bottom ${lastLine.bottom} must be above the Save bar top $saveTop", lastLine.bottom <= saveTop)
+        compose.onNodeWithText("Not income or expense").assertIsDisplayed()
+    }
+
+    @Test
     fun goal_form_save_is_visible_at_large_font() {
         runBlocking { repository.seedReferenceData() }
         show(1.3f) { V2GoalForm(repository, null, false, {}, {}) }

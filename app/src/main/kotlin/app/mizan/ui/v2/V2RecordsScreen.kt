@@ -35,7 +35,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +56,7 @@ import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.cachedIn
 import androidx.paging.compose.collectAsLazyPagingItems
+import androidx.paging.compose.itemContentType
 import androidx.paging.compose.itemKey
 import androidx.paging.insertSeparators
 import androidx.paging.map
@@ -124,10 +124,11 @@ fun V2RecordsScreen(
             Pager(
                 PagingConfig(
                     pageSize = 40,
-                    prefetchDistance = 20,
+                    initialLoadSize = 80,
+                    prefetchDistance = 40,
                     enablePlaceholders = false,
-                    maxSize = 160,
-                    jumpThreshold = 200,
+                    maxSize = 400,
+                    jumpThreshold = 400,
                 ),
             ) { repository.records(query) }
                 .flow
@@ -222,24 +223,7 @@ fun V2RecordsScreen(
         val accountColors = remember(accounts) { accounts.associate { it.id to it.color } }
         val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
         val listState = rememberLazyListState()
-        val stickyDate by remember(records, listState) {
-            derivedStateOf {
-                val firstVisibleIndex =
-                    listState.layoutInfo.visibleItemsInfo
-                        .firstOrNull()
-                        ?.index ?: return@derivedStateOf null
-                if (firstVisibleIndex !in 0 until records.itemCount) return@derivedStateOf null
-                when (val item = records.peek(firstVisibleIndex)) {
-                    is RecordPagingItem.Day -> item.date
-                    is RecordPagingItem.Entry -> item.row.bookedDate
-                    null -> null
-                }
-            }
-        }
         Column(Modifier.weight(1f)) {
-            stickyDate?.let { date ->
-                RecordDayHeader(date, netByDate[date] ?: 0L, hideAmounts)
-            }
             LazyColumn(
                 state = listState,
                 modifier = Modifier.weight(1f),
@@ -257,6 +241,13 @@ fun V2RecordsScreen(
                                 is RecordPagingItem.Entry -> it.row.id
                             }
                         },
+                    contentType =
+                        records.itemContentType {
+                            when (it) {
+                                is RecordPagingItem.Day -> "date"
+                                is RecordPagingItem.Entry -> "record"
+                            }
+                        },
                 ) { index ->
                     val row = records[index]
                     when (row) {
@@ -265,9 +256,7 @@ fun V2RecordsScreen(
                         }
 
                         is RecordPagingItem.Day -> {
-                            if (row.date != stickyDate) {
-                                RecordDayHeader(row.date, netByDate[row.date] ?: 0L, hideAmounts)
-                            }
+                            RecordDayHeader(row.date, netByDate[row.date] ?: 0L, hideAmounts)
                         }
 
                         is RecordPagingItem.Entry -> {
@@ -354,7 +343,7 @@ private fun RecordDayHeader(
     netMinor: Long,
     hideAmounts: Boolean,
 ) {
-    val parsed = runCatching { LocalDate.parse(date) }.getOrNull()
+    val parsed = remember(date) { runCatching { LocalDate.parse(date) }.getOrNull() }
     Row(
         Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,

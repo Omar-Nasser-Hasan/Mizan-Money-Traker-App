@@ -62,11 +62,9 @@ fun V2PeriodSelectorSheet(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 MzChip("This month", false, {
-                    kind = PeriodKind.CUSTOM
-                    selectedMonth = YearMonth.from(today)
-                    startText =
-                        today.withDayOfMonth(1).toString()
-                    endText = today.withDayOfMonth(today.lengthOfMonth()).toString()
+                    kind = PeriodKind.MONTH
+                    startText = ""
+                    endText = ""
                 })
                 MzChip("Last month", false, {
                     val last = YearMonth.from(today).minusMonths(1)
