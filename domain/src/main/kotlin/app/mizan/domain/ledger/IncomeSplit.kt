@@ -54,21 +54,22 @@ object IncomeSplitCalculator {
         lines.forEachIndexed { index, line ->
             if (line.mode == SplitMode.PERCENT) amounts[index] = remaining * line.value / BASIS_POINTS
         }
-        val roundingLeftover = percentagePortion - amounts.sum()
+        // Only the percentage lines round, so only their share of a minor unit is left over; fixed lines never change.
+        val roundingLeftover = percentagePortion - lines.indices.filter { lines[it].mode == SplitMode.PERCENT }.sumOf { amounts[it] }
         if (roundingLeftover > 0) {
             val largest = lines.indices.filter { lines[it].mode == SplitMode.PERCENT }.maxBy { amounts[it] }
             amounts[largest] += roundingLeftover
         }
 
+        require(remainderAccountId == null || remainderAccountId.isNotBlank()) { "Remainder account must be valid" }
         val destination = remainderAccountId ?: lines.first().accountId
         val unassigned = incomeMinor - amounts.sum()
-        if (unassigned > 0) {
-            val destinationIndex = lines.indexOfFirst { it.accountId == destination }
-            if (destinationIndex >= 0) amounts[destinationIndex] += unassigned
-        }
+        val destinationIndex = lines.indexOfFirst { it.accountId == destination }
+        if (unassigned > 0 && destinationIndex >= 0) amounts[destinationIndex] += unassigned
+        // A remainder account that has no line of its own receives what the lines leave.
+        val outside = if (unassigned > 0 && destinationIndex < 0) listOf(IncomeAllocation(destination, unassigned)) else emptyList()
         val allocations =
-            lines.indices
-                .map { IncomeAllocation(lines[it].accountId, amounts[it]) }
+            (lines.indices.map { IncomeAllocation(lines[it].accountId, amounts[it]) } + outside)
                 .filter { it.amountMinor > 0 }
                 .groupBy { it.accountId }
                 .map { (accountId, values) -> IncomeAllocation(accountId, values.sumOf { it.amountMinor }) }

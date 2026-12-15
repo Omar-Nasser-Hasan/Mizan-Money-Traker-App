@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.mizan.R
 import app.mizan.data.db.AssetTransactionEntity
+import app.mizan.data.prices.priceKey
 import app.mizan.data.repository.MizanRepository
 import app.mizan.domain.assets.Asset
 import app.mizan.domain.assets.AssetTransaction
@@ -131,7 +132,7 @@ fun V2AssetDetailScreen(
     }.collectAsStateWithLifecycle(emptyList())
     val decimals = currencies.firstOrNull { it.code == position.priceCurrency }?.decimals ?: 2
     val assetTrades = transactions.filter { it.assetId == assetId && it.deletedAt == null }.sortedByDescending { it.date }
-    val latestSnapshot = prices.filter { it.key == assetPriceKey(asset) }.maxByOrNull { it.asOf }
+    val latestSnapshot = prices.filter { it.key == asset.priceKey() }.maxByOrNull { it.asOf }
     val currentValueMinor =
         position.pricePerUnit?.let { price ->
             AssetValuation.valueMinor(position.quantity, price, decimals, BigDecimal(asset.resaleDeductionPct))
@@ -158,7 +159,7 @@ fun V2AssetDetailScreen(
                 else -> LocalDate.MIN
             }
         }
-    val chartPriceKey = assetPriceKey(asset)
+    val chartPriceKey = asset.priceKey()
     val history =
         remember(prices, assetTrades, chartPriceKey, range, cutoff, decimals) {
             V2AssetDetailModels.chartHistory(
@@ -908,13 +909,6 @@ private fun AssetLotRow(
         }
     }
 }
-
-private fun assetPriceKey(asset: app.mizan.data.db.AssetEntity): String =
-    when {
-        asset.type != "GOLD" -> "MANUAL:${asset.id}"
-        asset.goldForm == "COIN" -> "GOLD_POUND"
-        else -> "GOLD_${asset.symbolOrKarats.uppercase()}"
-    }
 
 private fun toDomainTrade(trade: AssetTransactionEntity) =
     AssetTransaction(

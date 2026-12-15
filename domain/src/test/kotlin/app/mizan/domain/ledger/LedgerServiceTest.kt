@@ -119,4 +119,21 @@ class LedgerServiceTest {
         assertEquals(TxnKind.ASSET_SELL, sell.transaction.kind)
         assertEquals(13_000L, sell.entries.single().amountMinor)
     }
+
+    @Test fun split_income_entries_add_up_to_the_whole_income_converted_once() {
+        val posting =
+            service.postSplitIncome(
+                SplitIncomeRequest(
+                    listOf(IncomeAllocation("a", 3), IncomeAllocation("b", 3), IncomeAllocation("c", 4)),
+                    "USD",
+                    2,
+                    BigDecimal("48.755"),
+                    instant,
+                    date,
+                ),
+            )
+
+        assertEquals(MoneyMath.baseMinor(10, 2, BigDecimal("48.755")), posting.entries.sumOf { it.baseMinor })
+        assertEquals(listOf(146L, 146L, 196L), posting.entries.map { it.baseMinor })
+    }
 }

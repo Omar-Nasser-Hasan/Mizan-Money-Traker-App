@@ -171,17 +171,21 @@ internal data class OutlookStats(
 
             val upcoming = applied.filter { it.second <= end && baseAmount(it.first) != null }
             val debtDue =
-                debts.filter { debt -> debt.status == "ACTIVE" && debt.dueDate != null }.mapNotNull { debt ->
-                    val due = runCatching { LocalDate.parse(debt.dueDate) }.getOrNull() ?: return@mapNotNull null
-                    if (due !in timelineStart..end) return@mapNotNull null
-                    val remaining =
-                        (debt.principalMinor - (debtRepayments.firstOrNull { it.debtId == debt.id }?.repaidMinor ?: 0L))
-                            .coerceAtLeast(
-                                0L,
-                            )
-                    val amount = baseAmount(debt.currency, remaining) ?: return@mapNotNull null
-                    Triple(debt, due, amount).takeIf { amount > 0L }
-                }
+                // Money owed to you is only an expectation, so it counts as incoming only when typical income is assumed (SPEC 7).
+                debts
+                    .filter { debt ->
+                        debt.status == "ACTIVE" && debt.dueDate != null && (includeTypicalIncome || debt.direction != "LENT")
+                    }.mapNotNull { debt ->
+                        val due = runCatching { LocalDate.parse(debt.dueDate) }.getOrNull() ?: return@mapNotNull null
+                        if (due !in timelineStart..end) return@mapNotNull null
+                        val remaining =
+                            (debt.principalMinor - (debtRepayments.firstOrNull { it.debtId == debt.id }?.repaidMinor ?: 0L))
+                                .coerceAtLeast(
+                                    0L,
+                                )
+                        val amount = baseAmount(debt.currency, remaining) ?: return@mapNotNull null
+                        Triple(debt, due, amount).takeIf { amount > 0L }
+                    }
             val debtIn = debtDue.filter { (debt, _, _) -> debt.accountId in scopedIds && debt.direction == "LENT" }.sumOf { it.third }
             val debtOut = debtDue.filter { (debt, _, _) -> debt.accountId in scopedIds && debt.direction == "BORROWED" }.sumOf { it.third }
             val plannedIn = upcoming.sumOf { (payment, _) -> inAmount(payment) } + debtIn

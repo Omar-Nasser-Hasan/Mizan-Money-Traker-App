@@ -333,11 +333,17 @@ class LedgerService(
                 request.status,
                 request.paymentType,
             )
-        return LedgerPosting(
-            transaction,
+        val entries =
             request.allocations.map {
                 entry(transaction.id, it.accountId, request.currency, it.amountMinor, request.currencyDecimals, request.rateToBase)
-            },
+            }
+        // The whole income is converted once; the base units rounding leaves over go to the largest line, so the entries add up to it.
+        val wholeBase = MoneyMath.baseMinor(request.allocations.sumOf { it.amountMinor }, request.currencyDecimals, request.rateToBase)
+        val leftover = wholeBase - entries.sumOf { it.baseMinor }
+        val largest = entries.indices.maxBy { entries[it].amountMinor }
+        return LedgerPosting(
+            transaction,
+            entries.mapIndexed { index, entry -> if (index == largest) entry.copy(baseMinor = entry.baseMinor + leftover) else entry },
         )
     }
 

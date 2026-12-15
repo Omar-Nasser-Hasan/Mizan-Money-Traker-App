@@ -417,6 +417,7 @@ fun V2GoalForm(
     val rates by remember(repository) { repository.observeLatestFxRates() }.collectAsStateWithLifecycle(emptyList())
     val cashFlows by remember(repository) { repository.observeStatsEntries() }.collectAsStateWithLifecycle(emptyList())
     val allLinks by remember(repository) { repository.observeAllGoalLinks() }.collectAsStateWithLifecycle(emptyList())
+    val allGoals by remember(repository) { repository.observeGoals() }.collectAsStateWithLifecycle(emptyList())
     val existingLinks by goalId?.let(repository::observeGoalLinks)?.collectAsStateWithLifecycle(emptyList())
         ?: remember { mutableStateOf(emptyList()) }
     val scope = rememberCoroutineScope()
@@ -489,14 +490,7 @@ fun V2GoalForm(
             amount,
             targetDate.takeIf(String::isNotBlank)?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
         )
-    val otherAllocations =
-        allLinks
-            .filter {
-                it.goalId != goalId
-            }.groupBy { if (it.assetId.isNotBlank()) "asset:${it.assetId}" else "account:${it.accountId}" }
-            .mapValues { (_, values) ->
-                values.sumOf { it.allocationPct }
-            }
+    val otherAllocations = GoalDebtCalculations.allocatedByOtherGoals(allLinks, allGoals, goalId)
 
     fun validAllocations() =
         selectedSources.all { (key, value) ->

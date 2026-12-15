@@ -15,6 +15,7 @@ import app.mizan.data.db.FxRateEntity
 import app.mizan.data.db.PriceSnapshotEntity
 import app.mizan.data.db.StatsEntryRow
 import app.mizan.data.db.WealthEntryRow
+import app.mizan.data.prices.priceKey
 import app.mizan.domain.assets.AssetTransaction
 import app.mizan.domain.assets.AssetTransactionKind
 import app.mizan.domain.assets.AssetType
@@ -587,7 +588,7 @@ object V2WealthModels {
         now: Instant,
         beforeOrOn: LocalDate? = null,
     ): ResolvedAssetPrice? {
-        val key = priceKey(asset)
+        val key = asset.priceKey()
         val limit =
             beforeOrOn
                 ?.atTime(23, 59, 59)
@@ -639,13 +640,6 @@ object V2WealthModels {
                     note = it.note,
                 )
             }.toList()
-
-    private fun priceKey(asset: AssetEntity): String =
-        when {
-            asset.type != "GOLD" -> "MANUAL:${asset.id}"
-            asset.goldForm == "COIN" -> "GOLD_POUND"
-            else -> "GOLD_${asset.symbolOrKarats.uppercase()}"
-        }
 
     private fun assetType(value: String): AssetType = runCatching { AssetType.valueOf(value) }.getOrDefault(AssetType.OTHER)
 

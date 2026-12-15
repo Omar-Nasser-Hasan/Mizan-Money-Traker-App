@@ -12,6 +12,7 @@ import app.mizan.data.db.GoalEntity
 import app.mizan.data.db.GoalLinkEntity
 import app.mizan.data.db.PriceSnapshotEntity
 import app.mizan.data.db.StatsEntryRow
+import app.mizan.data.prices.priceKey
 import app.mizan.domain.assets.AssetTransaction
 import app.mizan.domain.assets.AssetTransactionKind
 import app.mizan.domain.assets.AssetValuation
@@ -47,6 +48,19 @@ internal data class DebtCardData(
 )
 
 internal object GoalDebtCalculations {
+    /** The share of each account or asset already given to other goals; a deleted or reached goal no longer holds one. */
+    fun allocatedByOtherGoals(
+        links: List<GoalLinkEntity>,
+        goals: List<GoalEntity>,
+        goalId: String?,
+    ): Map<String, Long> {
+        val released = goals.filter { it.status == "DELETED" || it.status == "REACHED" }.mapTo(hashSetOf()) { it.id }
+        return links
+            .filter { it.goalId != goalId && it.goalId !in released }
+            .groupBy { if (it.assetId.isNotBlank()) "asset:${it.assetId}" else "account:${it.accountId}" }
+            .mapValues { (_, values) -> values.sumOf { it.allocationPct.toLong() } }
+    }
+
     fun convertEgp(
         amountMinor: Long,
         currency: String,
@@ -99,7 +113,7 @@ internal object GoalDebtCalculations {
                             )
                         },
                     )
-                val key = if (asset.type == "GOLD") "GOLD_${asset.symbolOrKarats.uppercase()}" else "MANUAL:${asset.id}"
+                val key = asset.priceKey()
                 val price = prices.firstOrNull { it.key == key }
                 val priceRate =
                     price?.let {

@@ -92,3 +92,5 @@ Overlapping entries may share one check and the same evidence. Do not repeat per
 - Accounts: add an account in a currency with no rate; expect "No rate" on its card, its balance in its own currency, and the balance left out of the EGP totals on Home, Wealth and Stats.
 - Edit history: edit an expense and save; expect "Record updated" with Undo, nothing new in Trash, and Undo to bring the old record back. Edit another and leave the snackbar; expect Trash to stay empty and Records to show the edited one only.
 - Planned payments: tap Mark paid on a planned expense's notification; expect the record in Records and the Cash or Bank tracker to move; delete that record and expect the payment to be due again in Plan.
+- Split income: save an income of 100.00 split 33.33% / 33.33% / 33.34% and 1.00 fixed; expect the fixed line to stay at 1.00 and the lines to add up to 100.00. Set percentages over 100%; expect a message and a disabled Save.
+- Goals: link a gold-coin holding to a goal; expect its value per coin (not per gram). Delete a goal; expect the account share it held to be free for another goal.

@@ -62,6 +62,7 @@ import app.mizan.data.db.UnlinkedInvestmentRecord
 import app.mizan.data.io.CsvExport
 import app.mizan.data.io.PdfExport
 import app.mizan.data.io.XlsxExport
+import app.mizan.data.prices.priceKey
 import app.mizan.domain.assets.Asset
 import app.mizan.domain.assets.AssetTransaction
 import app.mizan.domain.assets.AssetTransactionKind
@@ -1084,11 +1085,7 @@ class MizanRepository
                 tracker.record(posting.transaction.id)
                 manualCurrentPrice?.let { price ->
                     val priceKey =
-                        when {
-                            asset.type != "GOLD" -> "MANUAL:${asset.id}"
-                            asset.goldForm == "COIN" -> "GOLD_POUND"
-                            else -> "GOLD_${asset.symbolOrKarats.uppercase()}"
-                        }
+                        asset.priceKey()
                     assetDao.insertPrice(
                         PriceSnapshotEntity(
                             priceKey,
@@ -1133,11 +1130,7 @@ class MizanRepository
             val feeMinor = (totalMinor - calculatedTotalMinor).coerceAtLeast(0L)
             val now = clock.millis()
             val priceKey =
-                when {
-                    asset.type != "GOLD" -> "MANUAL:${asset.id}"
-                    asset.goldForm == "COIN" -> "GOLD_POUND"
-                    else -> "GOLD_${asset.symbolOrKarats.uppercase()}"
-                }
+                asset.priceKey()
             database.withTransaction {
                 assetDao.insertAssetTransaction(
                     AssetTransactionEntity(
@@ -1199,11 +1192,7 @@ class MizanRepository
             val feeMinor = (totalPaidMinor - calculatedCostMinor).coerceAtLeast(0L)
             val now = clock.millis()
             val priceKey =
-                when {
-                    asset.type != "GOLD" -> "MANUAL:${asset.id}"
-                    asset.goldForm == "COIN" -> "GOLD_POUND"
-                    else -> "GOLD_${asset.symbolOrKarats.uppercase()}"
-                }
+                asset.priceKey()
             database.withTransaction {
                 check(
                     assetDao.updateOwnedAssetTransaction(
@@ -1272,11 +1261,7 @@ class MizanRepository
                     .toEpochMilli()
             val now = clock.millis()
             val priceKey =
-                when {
-                    asset.type != "GOLD" -> "MANUAL:${asset.id}"
-                    asset.goldForm == "COIN" -> "GOLD_POUND"
-                    else -> "GOLD_${asset.symbolOrKarats.uppercase()}"
-                }
+                asset.priceKey()
             database.withTransaction {
                 val before = tracker.read(existing.txnId)
                 val takenBack = tracker.reverse(existing.txnId)

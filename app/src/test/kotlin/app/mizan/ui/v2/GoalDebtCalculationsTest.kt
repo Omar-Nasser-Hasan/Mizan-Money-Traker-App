@@ -161,4 +161,74 @@ class GoalDebtCalculationsTest {
 
         assertFalse(result.incomplete)
     }
+
+    @Test
+    fun a_goal_linked_to_gold_coins_is_valued_per_coin_not_per_gram() {
+        val goal = GoalEntity("coins", "Coins", 10_000_000, icon = "savings", color = "#D8AF5A", createdAt = 0)
+        val result =
+            GoalDebtCalculations
+                .goals(
+                    goals = listOf(goal),
+                    links = listOf(GoalLinkEntity("coins", assetId = "coin", allocationPct = 100)),
+                    contributions = emptyList(),
+                    balances = emptyList(),
+                    accounts = emptyList(),
+                    assets =
+                        listOf(
+                            AssetEntity(
+                                "coin",
+                                "Gold coins",
+                                "GOLD",
+                                "21K",
+                                "EGP",
+                                "coin",
+                                "0",
+                                goldForm = "COIN",
+                                createdAt = 0,
+                                updatedAt = 0,
+                            ),
+                        ),
+                    trades = listOf(AssetTransactionEntity("buy", "coin", "BUY", "2026-09-01", "2", "40000", 0, 8_000_000)),
+                    prices =
+                        listOf(
+                            PriceSnapshotEntity("GOLD_POUND", "coin", "40000", "EGP", 0, "manual", true),
+                            PriceSnapshotEntity("GOLD_21K", "gram", "5000", "EGP", 0, "manual", true),
+                        ),
+                    currencies = egpAndUsd,
+                    rates = emptyList(),
+                    today = LocalDate.parse("2026-10-01"),
+                ).single()
+
+        assertEquals(8_000_000L, result.progress.linkedMinor)
+    }
+
+    @Test
+    fun a_deleted_or_reached_goal_no_longer_holds_an_allocation() {
+        fun goal(
+            id: String,
+            status: String,
+        ) = GoalEntity(id, id, 1_000, icon = "flag", color = "#000000", status = status, createdAt = 0)
+        val goals = listOf(goal("live", "ACTIVE"), goal("gone", "DELETED"), goal("done", "REACHED"), goal("paused", "PAUSED"))
+        val links =
+            listOf("live", "gone", "done", "paused").map { GoalLinkEntity(it, accountId = "bank", allocationPct = 30) } +
+                GoalLinkEntity("gone", assetId = "gold", allocationPct = 50)
+
+        val others = GoalDebtCalculations.allocatedByOtherGoals(links, goals, goalId = "mine")
+
+        assertEquals(mapOf("account:bank" to 60L), others)
+    }
+
+    @Test
+    fun a_goal_does_not_count_its_own_allocation_against_itself() {
+        val goals = listOf(GoalEntity("mine", "mine", 1_000, icon = "flag", color = "#000000", createdAt = 0))
+
+        assertEquals(
+            emptyMap<String, Long>(),
+            GoalDebtCalculations.allocatedByOtherGoals(
+                listOf(GoalLinkEntity("mine", accountId = "bank", allocationPct = 90)),
+                goals,
+                "mine",
+            ),
+        )
+    }
 }

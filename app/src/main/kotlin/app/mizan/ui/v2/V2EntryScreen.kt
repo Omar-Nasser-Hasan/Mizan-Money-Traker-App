@@ -273,7 +273,9 @@ fun V2EntryScreen(
     val activeSplitLines =
         customSplitLines
             ?: persistedLines.map { SplitLine(it.id, it.templateId, it.accountId, SplitMode.valueOf(it.mode), it.value) }
-    val allocations = splitAllocations(amount, activeSplitLines, templates.firstOrNull { it.id == templateId }?.remainderAccountId)
+    val split = splitAllocations(amount, activeSplitLines, templates.firstOrNull { it.id == templateId }?.remainderAccountId)
+    val allocations = split.allocations
+    val splitInvalid = kind == "INCOME" && split.invalid
     val selectedBucketBalance =
         (buckets.firstOrNull { it.currency == currency }?.openingMinor ?: 0L) +
             (bucketDeltas.firstOrNull { it.currency == currency }?.amountMinor ?: 0L)
@@ -508,6 +510,10 @@ fun V2EntryScreen(
                 }
 
                 "INCOME" -> {
+                    if (splitInvalid) {
+                        message = uiResources.getString(R.string.entry_split_invalid)
+                        return
+                    }
                     if (allocations.isEmpty()) {
                         LedgerService().postIncome(
                             IncomeRequest(
@@ -987,19 +993,26 @@ fun V2EntryScreen(
             }
         }
         MzActionBar {
+            if (splitInvalid) {
+                Text(
+                    stringResource(R.string.entry_split_invalid),
+                    color = LocalMzTokens.current.expense,
+                    style = MzTypography.bodySmall,
+                )
+            }
             if (message.isNotBlank()) Text(message, color = LocalMzTokens.current.warning, style = MzTypography.bodySmall)
             MzButton(
                 stringResource(R.string.p13_save),
                 { scope.launch { saveEntry(keepOpen = false) } },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = save.allowed,
+                enabled = save.allowed && !splitInvalid,
             )
             MzButton(
                 stringResource(R.string.entry_save_and_add_another),
                 { scope.launch { saveEntry(keepOpen = true) } },
                 modifier = Modifier.fillMaxWidth(),
                 style = MzButtonStyle.SECONDARY,
-                enabled = save.allowed,
+                enabled = save.allowed && !splitInvalid,
             )
             if (editTransactionId != null) {
                 MzButton(
@@ -1175,7 +1188,11 @@ fun V2EntryScreen(
                     )
                 }
             }
-            val live = splitAllocations(amount, activeSplitLines, templates.firstOrNull { it.id == templateId }?.remainderAccountId)
+            val splitNow = splitAllocations(amount, activeSplitLines, templates.firstOrNull { it.id == templateId }?.remainderAccountId)
+            val live = splitNow.allocations
+            if (splitNow.invalid) {
+                Text(stringResource(R.string.entry_split_invalid), color = LocalMzTokens.current.expense, style = MzTypography.bodySmall)
+            }
             Text(
                 stringResource(
                     R.string.entry_split_remainder,
@@ -1312,22 +1329,22 @@ private fun CurrencyChips(
     }
 }
 
+/** [invalid] means a split is set but cannot be applied; the income is then not saved at all, never posted to one account. */
+private data class SplitAllocations(
+    val allocations: List<IncomeAllocation>,
+    val invalid: Boolean = false,
+)
+
 private fun splitAllocations(
     amount: Long,
     lines: List<SplitLine>,
     remainderAccountId: String?,
-): List<IncomeAllocation> =
+): SplitAllocations =
     if (amount <= 0L || lines.isEmpty()) {
-        emptyList()
+        SplitAllocations(emptyList())
     } else {
-        runCatching {
-            IncomeSplitCalculator
-                .allocate(
-                    amount,
-                    lines,
-                    remainderAccountId,
-                ).allocations
-        }.getOrDefault(emptyList())
+        runCatching { IncomeSplitCalculator.allocate(amount, lines, remainderAccountId).allocations }
+            .fold({ SplitAllocations(it) }, { SplitAllocations(emptyList(), invalid = true) })
     }
 
 @Composable

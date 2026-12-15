@@ -66,6 +66,7 @@ import app.mizan.data.db.PriceSnapshotEntity
 import app.mizan.data.db.RecordRow
 import app.mizan.data.db.StatsEntryRow
 import app.mizan.data.db.StatsRecordRow
+import app.mizan.data.prices.priceKey
 import app.mizan.data.repository.MizanRepository
 import app.mizan.domain.assets.AssetTransaction
 import app.mizan.domain.assets.AssetTransactionKind
@@ -817,12 +818,7 @@ private data class HomeUiData(
                                 )
                             },
                     )
-                val key =
-                    if (asset.type == "GOLD") {
-                        if (asset.goldForm == "COIN") "GOLD_POUND" else "GOLD_${asset.symbolOrKarats.uppercase()}"
-                    } else {
-                        "MANUAL:${asset.id}"
-                    }
+                val key = asset.priceKey()
                 val price = prices.firstOrNull { it.key == key }
                 val lastTrade = trades.filter { it.assetId == asset.id && it.deletedAt == null }.maxByOrNull { it.date }
                 val unitPrice = price?.price?.let(::BigDecimal) ?: lastTrade?.unitPrice?.let(::BigDecimal) ?: return@sumOf 0L

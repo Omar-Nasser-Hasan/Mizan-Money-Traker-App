@@ -249,3 +249,5 @@
 - **A planned transfer is in one currency**: its destination account's default currency must equal the payment's currency. Planned transfers saved before this rule are left unchanged; they are refused when they come due (the notification action does nothing) until they are edited.
 - **Paying a planned occurrence twice** (a record restored from Trash after the occurrence was paid again) leaves the occurrence linked to the newer payment; both records stay in the ledger.
 - **Editing a paid planned record** keeps its occurrence paid; deleting it reopens the occurrence as due.
+- **Outlook and receivables.** A due date on money owed to you is not income you can count on, so Outlook and its forecast add it only when "Include typical income (assumption)" is on (it is labelled as an assumption on screen). Money you owe on its due date is always an outflow.
+- **Split remainder.** The remainder of a split goes to the template's remainder account, or the first line's account when none is set; a remainder account that has no line receives its own allocation. Rounding leftovers of the percentage lines go to the largest percentage line.

@@ -64,6 +64,7 @@ import app.mizan.data.db.PriceSnapshotEntity
 import app.mizan.data.db.StatsEntryRow
 import app.mizan.data.db.StatsRecordRow
 import app.mizan.data.io.StatsImageExport
+import app.mizan.data.prices.priceKey
 import app.mizan.data.repository.MizanRepository
 import app.mizan.domain.assets.AssetTransaction
 import app.mizan.domain.assets.AssetTransactionKind
@@ -1459,7 +1460,7 @@ internal data class StatsSnapshot(
                 val holdings =
                     assets.filterNot { it.archived }.sumOf { asset ->
                         val history = tradesByAsset[asset.id].orEmpty().filter { LocalDate.parse(it.date) <= date }
-                        val key = if (asset.type == "GOLD") "GOLD_${asset.symbolOrKarats.uppercase()}" else "MANUAL:${asset.id}"
+                        val key = asset.priceKey()
                         val price =
                             prices
                                 .filter {

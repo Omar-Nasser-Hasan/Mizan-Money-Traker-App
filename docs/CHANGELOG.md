@@ -1,5 +1,15 @@
 # Changelog
 
+## Area 1 fixes (c): split income, gold coins and goals
+
+- **A split can no longer silently post to one account** (finding 3). A remainder account that has no line of its own now receives what the lines leave. A split that cannot be applied (percentages over 100%, an invalid line) shows a message in Entry and disables Save; before, Entry swallowed the error and posted the whole income to one account.
+- **Rounding leftovers go to a percentage line** (finding 8): the leftover is the percentage portion minus the percentage lines' rounded amounts, given to the largest percentage line. Fixed lines never change.
+- **A split income converts once** (finding 15): the whole income is converted to EGP once and the base remainder goes to the largest line, so the entries add up to the converted total (3 + 3 + 4 at 48.755 is 488, not 487).
+- **Gold coins are priced per coin everywhere** (finding 4): one shared `AssetEntity.priceKey()` replaces ten copies, so Goals and the Stats net-worth trend no longer value a coin at the per-gram price.
+- **Goal allocations ignore deleted and reached goals** (finding 17), so their share of an account or asset is free again.
+- **Outlook no longer counts money owed to you as expected income** (finding 12) unless "Include typical income (assumption)" is on; money you owe still counts as an outflow.
+- Tests: split rounding (fixed line kept, leftover to the largest percentage line, remainder account outside the lines, over 100% refused), converted-once split entries, coin goal value, allocations of deleted/reached goals, and Outlook with and without the assumption.
+
 ## Area 1 fixes (b): planned payments and edit history
 
 - **Editing no longer leaves a second copy** (finding 1). The original of an edit is edit history: it is not listed in Trash and cannot be restored on its own (`RestoreRefusedException`). After saving an edit, Entry shows "Record updated" with Undo, which removes the replacement and brings the original back with its tracker effect, debt principal and planned-payment link as they were. Originals that earlier edits left in Trash are hidden by the v18 migration, not deleted.

@@ -2,6 +2,7 @@
 package app.mizan.domain.ledger
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.math.BigDecimal
@@ -55,6 +56,31 @@ class IncomeSplitCalculatorTest {
                 )
             val result = IncomeSplitCalculator.allocate(amount, lines, "fixed")
             assertEquals(amount, result.allocations.sumOf { allocation -> allocation.amountMinor })
+        }
+    }
+
+    @Test fun rounding_leftover_goes_to_the_largest_percentage_line_and_never_to_a_fixed_line() {
+        val result =
+            IncomeSplitCalculator.allocate(
+                100,
+                listOf(fixed("fixed", 1), percent("a", 3_333), percent("b", 3_333), percent("c", 3_334)),
+            )
+
+        assertEquals(
+            mapOf("fixed" to 1L, "a" to 32L, "b" to 32L, "c" to 35L),
+            result.allocations.associate { it.accountId to it.amountMinor },
+        )
+    }
+
+    @Test fun a_remainder_account_without_a_line_receives_what_the_lines_leave() {
+        val result = IncomeSplitCalculator.allocate(10_000, listOf(percent("a", 5_000)), "other")
+
+        assertEquals(mapOf("a" to 5_000L, "other" to 5_000L), result.allocations.associate { it.accountId to it.amountMinor })
+    }
+
+    @Test fun a_split_over_one_hundred_percent_is_refused() {
+        assertThrows(IllegalArgumentException::class.java) {
+            IncomeSplitCalculator.allocate(10_000, listOf(percent("a", 6_000), percent("b", 5_000)))
         }
     }
 

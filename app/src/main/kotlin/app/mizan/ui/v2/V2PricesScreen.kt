@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.mizan.R
 import app.mizan.data.db.AssetEntity
 import app.mizan.data.db.PriceSnapshotEntity
+import app.mizan.data.prices.priceKey
 import app.mizan.data.repository.MizanRepository
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
@@ -177,7 +178,7 @@ fun V2PricesScreen(
             }
         } else {
             items(assets, key = AssetEntity::id) { asset ->
-                val key = assetPriceKey(asset)
+                val key = asset.priceKey()
                 val quote = prices.firstOrNull { it.key == key }
                 if (asset.type == "GOLD") {
                     val mode = goldPriceMode(asset, quote)
@@ -282,13 +283,6 @@ private fun priceAgeText(asOf: Long): String {
 }
 
 private fun isStale(asOf: Long): Boolean = Duration.between(Instant.ofEpochMilli(asOf), Instant.now()).toHours() >= 2
-
-private fun assetPriceKey(asset: AssetEntity): String =
-    when {
-        asset.type != "GOLD" -> "MANUAL:${asset.id}"
-        asset.goldForm == "COIN" -> "GOLD_POUND"
-        else -> "GOLD_${asset.symbolOrKarats.uppercase()}"
-    }
 
 @Composable
 private fun goldPriceMode(

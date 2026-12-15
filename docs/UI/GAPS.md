@@ -33,6 +33,14 @@ Each open row names a reason and a target: **Phase 2** (the next build phase) or
 - Record detail edit/duplicate, templates, More hub, period selector, account detail, New/Edit account, budget breakdown, goal detail, Stats Outlook and Reports, Zakat aggregation: implemented, with only the phone checks above.
 - Hidden on purpose (the designs were mock-only or forbidden by RULES): credit auto-debit, AI insight copy, avatar, status bars, pound glyph, chart Breakdown/Analytics tabs, the next-payday allocation card.
 
+## Closed in Phase 2, Area 1
+
+| Design element | Resolution |
+| --- | --- |
+| Record edits left a restorable copy in Trash | The original of an edit is hidden edit history; Undo right after the edit brings it back |
+| A currency with no rate counted 1:1 | Excluded from EGP totals and shown with "No rate" |
+| Planned transfers across currencies | Refused in the form and the repository; existing ones are left unchanged and listed in the Area 1 report |
+
 ## Release decisions (P15)
 
 - The old UI, interface preference and route browser are gone; a stale saved path offers Return Home. Domain and ledger semantics are unchanged.
