@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -58,10 +59,9 @@ class V2DebtInstrumentedTest {
     @Test fun new_debt_form_shows_lending_semantics() {
         runBlocking { repository.seedReferenceData() }
         compose.setContent { MizanTheme { V2DebtForm(repository, null, {}, {}, onDeleted = {}) } }
-        compose
-            .onNodeWithText(
-                "Lending moves cash out of the account and creates something owed to you. It isn't an expense.",
-            ).assertIsDisplayed()
+        val note = "Lending moves cash out of the account and creates something owed to you. It isn't an expense."
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(note))
+        compose.onNodeWithText(note).assertIsDisplayed()
         compose.onNodeWithText("Save debt").assertIsDisplayed()
         saveCapture("new-debt.png")
     }
