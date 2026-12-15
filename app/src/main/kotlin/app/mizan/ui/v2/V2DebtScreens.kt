@@ -27,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -39,6 +40,7 @@ import app.mizan.domain.ledger.EntryAmount
 import app.mizan.domain.ledger.EntryCalculator
 import app.mizan.domain.ledger.PaymentType
 import app.mizan.domain.plan.DebtBalance
+import app.mizan.worker.PlanningReminderScheduler
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -51,6 +53,7 @@ fun V2DebtsScreen(
     hideAmounts: Boolean,
     onNavigate: (V2Route) -> Unit,
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val debts by remember(repository) { repository.observeAllDebts() }.collectAsStateWithLifecycle(emptyList())
     val repayments by remember(repository) { repository.observeDebtRepaymentTotals() }.collectAsStateWithLifecycle(emptyList())
@@ -149,6 +152,7 @@ fun V2DebtsScreen(
                         repaymentDebtId =
                             row.debt.id
                     },
+                    onRemind = { PlanningReminderScheduler.remindDebt(context, row.debt.id) },
                 )
             }
             item { Text("You owe · ${owingRows.size} records", style = MzTypography.title) }
@@ -169,6 +173,7 @@ fun V2DebtsScreen(
                         repaymentDebtId =
                             row.debt.id
                     },
+                    onRemind = { PlanningReminderScheduler.remindDebt(context, row.debt.id) },
                 )
             }
         }
@@ -475,6 +480,7 @@ private fun V2DebtCard(
     hideAmounts: Boolean,
     onEdit: () -> Unit,
     onRepay: () -> Unit,
+    onRemind: () -> Unit,
 ) {
     MzCard(Modifier.fillMaxWidth().clickable(onClick = onEdit)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -510,7 +516,8 @@ private fun V2DebtCard(
             )
             if (row.debt.status == "ACTIVE") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MzButton("Add repayment", onRepay, Modifier.fillMaxWidth())
+                    MzButton("Add repayment", onRepay, Modifier.weight(1f))
+                    MzButton("Remind", onRemind, Modifier.weight(1f), MzButtonStyle.GHOST)
                 }
             }
         }

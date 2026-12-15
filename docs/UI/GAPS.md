@@ -66,3 +66,4 @@ These controls are below the fold of a lazy list at the emulator's default densi
 - `V2StatsP8InstrumentedTest.each_reports_card_exposes_the_bitmap_share_action` (share action).
 - `V2PlanInstrumentedTest.new_planned_payment_form_explains_posting_behavior` (explanation text).
 - `P15JourneysInstrumentedTest.clean_install_skips_to_home_then_adds_an_expense_through_entry` (Entry controls).
+- `V2EntryScreen.kt` category picker: the sheet opens half expanded and its list viewport (520 dp) extends below the screen edge, so "All categories" and the rows under it sit off screen until the sheet is dragged up by its handle. A swipe that starts inside the list did not expand it in the emulator test. A user may not find the lower categories; confirm on a phone and fix in Step 4 (sheet opens fully expanded, or the list height follows the visible area).

@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.work.WorkManager
 import app.mizan.data.db.DebtEntity
 import app.mizan.data.db.FxRateEntity
 import app.mizan.data.repository.DeletedDebtUndo
@@ -47,7 +48,7 @@ class V2DebtInstrumentedTest {
     private val nadia = "P10 Nadia ${UUID.randomUUID()}"
 
     @Test fun populated_debts_screen_shows_both_summary_and_person() {
-        seedDebt()
+        keepOnly(seedDebt())
         compose.setContent { MizanTheme { V2DebtsScreen(repository, false, {}) } }
         compose.onNodeWithText("You are owed").assertIsDisplayed()
         compose.onNodeWithText(nadia).assertIsDisplayed()
@@ -63,6 +64,37 @@ class V2DebtInstrumentedTest {
             ).assertIsDisplayed()
         compose.onNodeWithText("Save debt").assertIsDisplayed()
         saveCapture("new-debt.png")
+    }
+
+    @Test fun an_active_debt_card_has_a_remind_button_that_schedules_the_reminder() {
+        val id = seedDebt()
+        keepOnly(id)
+        compose.setContent { MizanTheme { V2DebtsScreen(repository, false, {}) } }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(nadia).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Add repayment", useUnmergedTree = true).assertIsDisplayed()
+
+        compose.onNodeWithText("Remind", useUnmergedTree = true).performClick()
+
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        compose.waitUntil(10_000) {
+            WorkManager
+                .getInstance(context)
+                .getWorkInfosForUniqueWork("debt-reminder-$id")
+                .get()
+                .isNotEmpty()
+        }
+    }
+
+    @Test fun a_repaid_debt_card_has_no_remind_button() {
+        val id = seedDebt()
+        keepOnly(id)
+        runBlocking { repository.repayDebt(id, 20_000) }
+        compose.setContent { MizanTheme { V2DebtsScreen(repository, false, {}) } }
+        compose.onNodeWithText("Closed").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(nadia).fetchSemanticsNodes().isNotEmpty() }
+
+        assertEquals(0, compose.onAllNodesWithText("Remind", useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithText("Add repayment", useUnmergedTree = true).fetchSemanticsNodes().size)
     }
 
     @Test fun edit_debt_form_loads_saved_person_and_principal() {
@@ -141,6 +173,17 @@ class V2DebtInstrumentedTest {
     }
 
     private suspend fun balances() = repository.observePaymentSourceBalances().first()?.let { it.cashMinor to it.bankMinor }
+
+    /** Debts left by earlier tests in the shared database would add their own buttons to the list. */
+    private fun keepOnly(id: String) =
+        runBlocking {
+            repository
+                .observeAllDebts()
+                .first()
+                .filter {
+                    it.id != id && it.status != "DELETED"
+                }.forEach { repository.deleteDebt(it.id, keepRecords = true) }
+        }
 
     private fun seedDebt(
         person: String = nadia,

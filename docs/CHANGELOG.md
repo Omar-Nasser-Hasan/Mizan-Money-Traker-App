@@ -1,5 +1,9 @@
 # Changelog
 
+## Restore debt Remind button
+
+- The "Remind" button on active debt cards (next to "Add repayment", both lists) was removed by mistake in "Fix debt save, delete and restore". It is back exactly as before: it schedules the same debt reminder through the existing reminder worker, and closed debts show neither button. Due-date debt reminders were never affected.
+
 ## Fix stale instrumented tests
 
 - Test-only: eleven instrumented tests asserted old behaviour and now check the current one: Mizan import across two accounts; Wallet import classifying by amount sign, not category name; the online-recognition and Browse all categories labels; the category picker sheet (dragged up, "› Others"); a recurring payment listed once per due date; the Wealth net worth hero beside the trend value; Cash Flow opening on its cumulative view; and debts, goals and planned payments isolated per test.

@@ -77,5 +77,7 @@ Overlapping entries may share one check and the same evidence. Do not repeat per
 - Debts: open a repayment from Records, tap Edit, change its amount and save; expect the type and debt to stay locked, the debt's outstanding amount to change and the Cash or Bank tracker to move by the difference.
 - Holdings: open the cash record of a gold or stock buy and tap Edit record; expect a message that it is edited from the holding, and no Entry screen with fields.
 - Records: tap Duplicate record on a debt repayment and on a gold buy; expect a message and no new record. Duplicate a plain expense; expect a copy opened for editing.
+- Debts: on an active debt tap Remind; expect a "Debt: <person>" notification once (with notifications and debt reminders enabled), and no Remind button on a closed debt.
+- Holdings: edit a holding that has several lots (rename it or change its resale deduction); expect every lot still listed afterwards.
 - Amounts: say "coffee 1,000" in voice entry; expect one draft of 1,000.00, not 1.00 and not two drafts.
 - Amounts: import a CSV with one row whose amount is "1,5"; expect "1 row can't be imported", that row's number and fault, and a disabled Import button.
