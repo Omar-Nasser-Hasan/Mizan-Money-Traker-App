@@ -1,5 +1,9 @@
 # Changelog
 
+## Version 0.0.2
+
+- Bumped `versionCode` to 2 and `versionName` to 0.0.2 so the signed release can install as an upgrade; the previous release artifact was versionCode 1. No app code changed.
+
 ## Phase 1 review fixes
 
 Reviewed the 36 commits from 9d62811 to c1ce4bf (migrations 13→17, backup and restore, the tracker rules, imports, thread use, dates, privacy and permissions). The review was targeted at the money, data-safety and privacy paths, not a line-by-line read of every screen.
