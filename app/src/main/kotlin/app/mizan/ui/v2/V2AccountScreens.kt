@@ -408,7 +408,13 @@ fun V2AccountForm(
     var openingDate by remember(existing) {
         mutableStateOf(existing?.openingDate ?: LocalDate.now(java.time.ZoneId.of("Africa/Cairo")).toString())
     }
-    var creditLimit by remember(existing) { mutableStateOf(existing?.creditLimitMinor?.let { formatAccountMinor(it, 2) } ?: "") }
+    var creditLimit by remember(existing) {
+        mutableStateOf(
+            existing?.creditLimitMinor?.let {
+                formatAccountMinor(it, enabledCurrencyDecimals(currencies, existing.defaultCurrency))
+            } ?: "",
+        )
+    }
     var statement by remember(existing) { mutableStateOf(existing?.statementDay?.toString() ?: "") }
     var due by remember(existing) { mutableStateOf(existing?.dueDay?.toString() ?: "") }
     var bucketAmounts by remember(existingBuckets) {
@@ -425,6 +431,7 @@ fun V2AccountForm(
     var showCurrencySheet by remember { mutableStateOf(false) }
     val enabled = currencies.filter { it.enabled }
     val firstCurrency = bucketAmounts.keys.firstOrNull() ?: "EGP"
+    val creditDecimals = enabledCurrencyDecimals(currencies, firstCurrency)
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             LazyColumn(
@@ -633,7 +640,7 @@ fun V2AccountForm(
                                     includeInSourceReconciliation = reconciliationChoice,
                                     creditLimitMinor =
                                         if (type == "CREDIT_CARD") {
-                                            accountMinorFromInput(creditLimit, 2)
+                                            accountMinorFromInput(creditLimit, creditDecimals)
                                         } else {
                                             null
                                         },
@@ -655,7 +662,12 @@ fun V2AccountForm(
                             (
                                 type != "CREDIT_CARD" ||
                                     (
-                                        (accountMinorFromInput(creditLimit, 2) ?: 0L) > 0L && statement.toIntOrNull() in 1..31 &&
+                                        (
+                                            accountMinorFromInput(
+                                                creditLimit,
+                                                creditDecimals,
+                                            ) ?: 0L
+                                        ) > 0L && statement.toIntOrNull() in 1..31 &&
                                             due.toIntOrNull() in 1..31
                                     )
                             ),

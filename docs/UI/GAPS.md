@@ -42,8 +42,6 @@
 - Chart day alignment: `MzMultiLine` draws the previous and last-year series over their own length (`MzCharts.kt:521`), so day indexes do not line up with the current series. SPEC 7.3 requires alignment by day index.
 - Wealth compares the full ledger lists against the inflation cache key during composition (`V2WealthScreen.kt:156`).
 - 'All' range builds about 9,800 date labels per chart; reduce to the visible ticks.
-- Other-currency rows show no FX rate age (`V2WealthScreen.kt:343`). SPEC 8 requires the age on every price.
-- Investment-link lot chips in asset detail (not yet committed) show amounts while hide-amounts is on.
 - Chart options without a caller yet, to be wired in Step 4: `includeZeroBaseline`, `chartSlotCount`, and the bar chart's `hideAmounts`, `xAxisLabels` and `pointLabels`.
 
 ## Open: Entry and amount input follow-ups
@@ -54,5 +52,4 @@ Line numbers are as of the commit "Prove Step 2b rules and note follow-ups".
 - Step 2c: loose parsing remains for import quantity and unit price (`MizanImport.kt:124-125`) and onboarding percentages (`OnboardingSetup.kt:62`).
 - Step 2c, owner decision pending: a Wallet float artifact such as `1047.6099999999999`, or extra trailing zeros, is rejected and blocks the whole all-or-nothing import.
 - Step 5: Entry messages (`V2EntryScreen.kt` save path) and import row errors (`MizanImport.kt`, `WalletCsvImporter.kt`, `ImportAmounts.kt`) are hard-coded English, not string resources.
-- Step 4: `V2EntryScreen.kt:721` (split lines), `:750` (Transfer market suggestion), `:972` and `:978` (split sheet) and `:1192` (budget line) show raw minor units, also while Hide amounts is on.
 - Later: "1," and "1,00" show a grouping error while the number is still being typed.

@@ -821,6 +821,7 @@ fun V2EntryScreen(
                                 accountId = accountId,
                                 categoryId = categoryId,
                                 bookedDate = bookedDate,
+                                hideAmounts = hideAmounts,
                             )
                         }
                     }
@@ -863,7 +864,11 @@ fun V2EntryScreen(
                             Column {
                                 allocations.forEach { allocation ->
                                     Text(
-                                        "${accounts.firstOrNull { it.id == allocation.accountId }?.name}: ${allocation.amountMinor} minor",
+                                        stringResource(
+                                            R.string.entry_split_allocation,
+                                            accounts.firstOrNull { it.id == allocation.accountId }?.name.orEmpty(),
+                                            amountLabel(allocation.amountMinor, currency, AmountStyle.NEUTRAL, hideAmounts),
+                                        ),
                                         style = MzTypography.bodySmall,
                                     )
                                 }
@@ -899,7 +904,13 @@ fun V2EntryScreen(
                             MzInput(
                                 value = receivedExpression,
                                 onValueChange = { received = Triple(currency, targetCurrency, it) },
-                                label = "Amount received in $targetCurrency (market suggestion: ${suggestedReceived ?: "unavailable"})",
+                                label =
+                                    stringResource(
+                                        R.string.entry_received_label,
+                                        targetCurrency,
+                                        suggestedReceived?.let { amountLabel(it, targetCurrency, AmountStyle.NEUTRAL, hideAmounts) }
+                                            ?: stringResource(R.string.entry_market_unavailable),
+                                    ),
                                 errorText = receivedError,
                                 masked = hideAmounts,
                             )
@@ -1085,25 +1096,18 @@ fun V2EntryScreen(
                 }
                 customLines.forEach { line ->
                     val accountName = accounts.firstOrNull { it.id == line.accountId }?.name ?: line.accountId
+                    // Percent lines hold hundredths of a percent and fixed lines hold the currency's minor units; both are typed in whole units.
+                    val shift = if (customSplitMode == SplitMode.PERCENT) 2 else decimalsOrNull ?: 2
                     val value =
-                        if (customSplitMode == SplitMode.PERCENT) {
-                            BigDecimal
-                                .valueOf(line.value)
-                                .movePointLeft(2)
-                                .stripTrailingZeros()
-                                .toPlainString()
-                        } else {
-                            line.value.toString()
-                        }
+                        BigDecimal
+                            .valueOf(line.value)
+                            .movePointLeft(shift)
+                            .stripTrailingZeros()
+                            .toPlainString()
                     MzInput(
                         value = value,
                         onValueChange = { entered ->
-                            val nextValue =
-                                if (customSplitMode == SplitMode.PERCENT) {
-                                    runCatching { BigDecimal(entered).movePointRight(2).longValueExact() }.getOrDefault(0)
-                                } else {
-                                    entered.toLongOrNull() ?: 0
-                                }
+                            val nextValue = runCatching { BigDecimal(entered).movePointRight(shift).longValueExact() }.getOrDefault(0)
                             customSplitLines =
                                 customLines.map {
                                     if (it.accountId ==
@@ -1115,18 +1119,37 @@ fun V2EntryScreen(
                                     }
                                 }
                         },
-                        label = "$accountName ${if (customSplitMode == SplitMode.PERCENT) "%" else "minor units"}",
+                        label =
+                            stringResource(
+                                if (customSplitMode ==
+                                    SplitMode.PERCENT
+                                ) {
+                                    R.string.entry_split_percent_label
+                                } else {
+                                    R.string.entry_split_fixed_label
+                                },
+                                accountName,
+                                currency,
+                            ),
+                        masked = hideAmounts && customSplitMode == SplitMode.FIXED,
                     )
                 }
             }
             val live = splitAllocations(amount, activeSplitLines, templates.firstOrNull { it.id == templateId }?.remainderAccountId)
-            Text("Live remainder: ${amount - live.sumOf { it.amountMinor }} minor", style = MzTypography.bodySmall)
+            Text(
+                stringResource(
+                    R.string.entry_split_remainder,
+                    amountLabel(amount - live.sumOf { it.amountMinor }, currency, AmountStyle.NEUTRAL, hideAmounts),
+                ),
+                style = MzTypography.bodySmall,
+            )
             live.forEach { allocation ->
                 Text(
-                    "${accounts
-                        .firstOrNull {
-                            it.id == allocation.accountId
-                        }?.name ?: allocation.accountId}: ${allocation.amountMinor} minor",
+                    stringResource(
+                        R.string.entry_split_allocation,
+                        accounts.firstOrNull { it.id == allocation.accountId }?.name ?: allocation.accountId,
+                        amountLabel(allocation.amountMinor, currency, AmountStyle.NEUTRAL, hideAmounts),
+                    ),
                 )
             }
             MzButton("Apply split", { showSplitSheet = false }, modifier = Modifier.fillMaxWidth())
@@ -1319,6 +1342,7 @@ private fun V2EntryBudgetLine(
     accountId: String,
     categoryId: String,
     bookedDate: LocalDate,
+    hideAmounts: Boolean,
 ) {
     val applicable =
         budgets.filter { budget ->
@@ -1329,7 +1353,7 @@ private fun V2EntryBudgetLine(
                 else -> false
             }
         }
-    var summary by remember(applicable, bookedDate) { mutableStateOf<String?>(null) }
+    var summary by remember(applicable, bookedDate) { mutableStateOf<Pair<String, Long>?>(null) }
     androidx.compose.runtime.LaunchedEffect(applicable, bookedDate) {
         summary =
             applicable.firstOrNull()?.let { budget ->
@@ -1350,10 +1374,21 @@ private fun V2EntryBudgetLine(
                         budget.scopeIds,
                     )
                 val remaining = budget.limitMinor - spent
-                "${budget.name}: ${if (remaining >= 0L) "$remaining EGP minor left" else "${-remaining} EGP minor over"}"
+                budget.name to remaining
             }
     }
-    summary?.let { Text(it, color = LocalMzTokens.current.textDim, style = MzTypography.bodySmall) }
+    summary?.let { (name, remaining) ->
+        // Budgets are kept in the base currency, EGP.
+        Text(
+            stringResource(
+                if (remaining >= 0L) R.string.entry_budget_left else R.string.entry_budget_over,
+                name,
+                amountLabel(kotlin.math.abs(remaining), "EGP", AmountStyle.NEUTRAL, hideAmounts),
+            ),
+            color = LocalMzTokens.current.textDim,
+            style = MzTypography.bodySmall,
+        )
+    }
 }
 
 /** Without the currency's decimals nothing can be read yet, so the field counts as empty. */

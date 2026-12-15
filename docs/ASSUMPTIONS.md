@@ -1,5 +1,10 @@
 # Assumptions
 
+## Currency decimals and rate age
+
+- `LocalCurrencyDecimals` is provided once above the app from the currencies table. Screens hosted without it (isolated tests) fall back to KWD 3, JPY 0, everything else 2.
+- An exchange rate is stale 48 hours after it was fetched (SPEC 8.1); the date shown is the rate's own date, the age comes from its fetch time.
+
 ## Form actions, chip rows and the category sheet
 
 - Save, Save and add another, Delete and Discard sit in a fixed bottom bar (`MzActionBar`) outside the scrolling form. A form whose actions scrolled away could not be saved with one hand at 1.3x font; the bar costs about 120 dp of the screen. Messages that explain Save (Entry warnings, the planned-payment note) sit in the bar too.

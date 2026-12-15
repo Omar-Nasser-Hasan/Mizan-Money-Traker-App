@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -19,6 +22,8 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.mizan.data.repository.MizanRepository
 import app.mizan.domain.money.Money
 import java.math.BigDecimal
 import java.text.DecimalFormat
@@ -38,7 +43,8 @@ fun AmountText(
     color: Color? = null,
 ) {
     val tokens = LocalMzTokens.current
-    val formatted = formatMizanAmount(minor, currency, style, hideAmounts, showCurrency)
+    val currencyDecimals = LocalCurrencyDecimals.current[currency]
+    val formatted = formatMizanAmount(minor, currency, style, hideAmounts, showCurrency, currencyDecimals)
     val resolvedColor =
         color ?: when (style) {
             AmountStyle.EXPENSE -> tokens.expense
@@ -54,7 +60,7 @@ fun AmountText(
         val availableWidth = constraints.maxWidth.toFloat()
         val fit = if (availableWidth > 0f && measuredWidth > availableWidth) availableWidth / measuredWidth else 1f
         if (textStyle == MzTypography.hero && !hideAmounts) {
-            val parts = heroAmountParts(minor, currency)
+            val parts = heroAmountParts(minor, currency, currencyDecimals)
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 if (showCurrency) {
                     Text(currency, color = tokens.textDim, style = MzTypography.labelCaps)
@@ -100,20 +106,48 @@ internal fun formatMizanAmount(
     hideAmounts: Boolean = false,
 ): String = formatMizanAmount(money.minor, money.currency, style, hideAmounts)
 
+/** Decimals of every currency in the currencies table; a currency missing from it falls back to [defaultCurrencyDecimals]. */
+internal val LocalCurrencyDecimals = compositionLocalOf<Map<String, Int>> { emptyMap() }
+
+/** Keeps [LocalCurrencyDecimals] in step with the currencies table so every amount uses its currency's real decimals. */
+@Composable
+@Suppress("ktlint:standard:function-naming")
+fun ProvideCurrencyDecimals(
+    repository: MizanRepository,
+    content: @Composable () -> Unit,
+) {
+    val currencies by remember(repository) { repository.observeCurrencies() }.collectAsStateWithLifecycle(emptyList())
+    val decimals = remember(currencies) { currencies.associate { it.code to it.decimals } }
+    CompositionLocalProvider(LocalCurrencyDecimals provides decimals, content = content)
+}
+
+internal fun defaultCurrencyDecimals(currency: String): Int =
+    when (currency) {
+        "KWD" -> 3
+        "JPY" -> 0
+        else -> 2
+    }
+
+/** [formatMizanAmount] with the decimals of [currency] from the currencies table. */
+@Composable
+internal fun amountLabel(
+    minor: Long,
+    currency: String,
+    style: AmountStyle = AmountStyle.NEUTRAL,
+    hideAmounts: Boolean,
+    showCurrency: Boolean = true,
+): String = formatMizanAmount(minor, currency, style, hideAmounts, showCurrency, LocalCurrencyDecimals.current[currency])
+
 internal fun formatMizanAmount(
     minor: Long,
     currency: String,
     style: AmountStyle,
     hideAmounts: Boolean,
     showCurrency: Boolean = true,
+    currencyDecimals: Int? = null,
 ): String {
     if (hideAmounts) return if (showCurrency) "$currency ••••••" else "••••••"
-    val decimals =
-        when (currency) {
-            "KWD" -> 3
-            "JPY" -> 0
-            else -> 2
-        }
+    val decimals = currencyDecimals ?: defaultCurrencyDecimals(currency)
     val absolute = BigDecimal.valueOf(minor).abs().movePointLeft(decimals)
     val pattern = if (decimals == 0) "#,##0" else "#,##0.${"0".repeat(decimals)}"
     val number = DecimalFormat(pattern, DecimalFormatSymbols(Locale.US)).format(absolute)
@@ -131,15 +165,9 @@ internal fun formatMizanAmount(
 internal fun heroAmountParts(
     minor: Long,
     currency: String,
+    currencyDecimals: Int? = null,
 ): Pair<String, String> {
-    val decimals =
-        if (currency == "KWD") {
-            3
-        } else if (currency == "JPY") {
-            0
-        } else {
-            2
-        }
+    val decimals = currencyDecimals ?: defaultCurrencyDecimals(currency)
     val absolute = BigDecimal.valueOf(minor).abs().movePointLeft(decimals)
     val pattern = if (decimals == 0) "#,##0" else "#,##0.${"0".repeat(decimals)}"
     val value = DecimalFormat(pattern, DecimalFormatSymbols(Locale.US)).format(absolute)

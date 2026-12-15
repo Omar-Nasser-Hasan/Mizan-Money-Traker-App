@@ -363,6 +363,12 @@ fun V2WealthScreen(
                                             style = MzTypography.body.copy(fontWeight = FontWeight.SemiBold),
                                         )
                                         Text(position.currencyName, style = MzTypography.bodySmall, color = tokens.textDim)
+
+                                        Text(
+                                            rateAgeLine(position),
+                                            style = MzTypography.bodySmall,
+                                            color = if (position.stale) tokens.warning else tokens.textDim,
+                                        )
                                     }
                                     Column(horizontalAlignment = Alignment.End) {
                                         AmountText(
@@ -878,6 +884,14 @@ private fun CurrencyRateMetric(
         Text(label, style = MzTypography.labelCaps, color = LocalMzTokens.current.textDim)
         Text(rate.rateText(), style = MzTypography.bodySmall.copy(fontFeatureSettings = "tnum"))
     }
+}
+
+@Composable
+private fun rateAgeLine(position: V2OtherCurrencyPosition): String {
+    val date = position.rateDate ?: return stringResource(R.string.wealth_rate_unknown)
+    val age = position.rateAgeHours ?: return stringResource(R.string.wealth_rate_unknown)
+    val line = stringResource(R.string.wealth_rate_line, date.toString(), position.rateSource.orEmpty(), age)
+    return if (position.stale) stringResource(R.string.wealth_rate_stale, line) else line
 }
 
 private fun BigDecimal.rateText(): String = setScale(4, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()

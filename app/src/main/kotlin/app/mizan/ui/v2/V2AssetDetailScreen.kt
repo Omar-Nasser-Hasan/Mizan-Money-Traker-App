@@ -379,7 +379,7 @@ fun V2AssetDetailScreen(
                                         lot.quantity,
                                         asset.unit,
                                         lot.date,
-                                        formatMizanAmount(lot.totalMinor, asset.quoteCurrency, AmountStyle.NEUTRAL, hideAmounts),
+                                        amountLabel(lot.totalMinor, asset.quoteCurrency, AmountStyle.NEUTRAL, hideAmounts),
                                     ),
                                     selectedInvestmentLotId == lot.id,
                                     { selectedInvestmentLotId = lot.id },

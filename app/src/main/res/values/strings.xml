@@ -154,4 +154,15 @@
     <string name="investment_unlink_cancel">Keep link</string>
     <string name="investment_unlinked">Record unlinked from its lot</string>
     <string name="investment_unlink_undo">Undo</string>
+    <string name="entry_split_allocation">%1$s: %2$s</string>
+    <string name="entry_split_remainder">Live remainder: %1$s</string>
+    <string name="entry_split_percent_label">%1$s %%</string>
+    <string name="entry_split_fixed_label">%1$s · %2$s</string>
+    <string name="entry_received_label">Amount received in %1$s (market suggestion: %2$s)</string>
+    <string name="entry_market_unavailable">unavailable</string>
+    <string name="entry_budget_left">%1$s: %2$s left</string>
+    <string name="entry_budget_over">%1$s: %2$s over</string>
+    <string name="wealth_rate_line">Rate of %1$s · %2$s · %3$d h old</string>
+    <string name="wealth_rate_stale">%1$s · stale</string>
+    <string name="wealth_rate_unknown">Rate date unknown</string>
 </resources>

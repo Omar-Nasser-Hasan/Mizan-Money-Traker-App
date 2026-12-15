@@ -1,5 +1,12 @@
 # Changelog
 
+## Hide amounts everywhere, real currency decimals, exchange-rate age
+
+- Entry split lines, the split sheet (fixed amounts are shown in major units and masked), the Transfer market suggestion and the budget line no longer print raw minor units; they follow Hide amounts. Debt settlement and account chips and the repaid / remaining line do the same, and lot chips in record and asset detail use the same formatter.
+- Amounts use the decimals of their currency from the currencies table (new `LocalCurrencyDecimals`); the old KWD / JPY list is only a fallback. Account credit limits and goals use the currency's decimals instead of 2.
+- Wealth, Other currencies: each row shows the date, source and age of its exchange rate, with a stale mark after 48 hours (SPEC 8.1). The last known value is still used offline.
+- Tests: Hide amounts on Transfer suggestion, budget line, debt settlement chips and Wealth rate rows; decimals formatting and the 48 hour threshold.
+
 ## Save stays in view, chips scroll, the category list opens fully
 
 - Entry, planned payment, budget, goal, debt, account, holding trade and add-holding forms keep their Save action (and Save and add another, Delete, Discard where they exist) in a fixed bar at the bottom. It stays above the keyboard and system bars at the default size and at 1.3x font, so an expense is saved in three taps: amount, category, Save.

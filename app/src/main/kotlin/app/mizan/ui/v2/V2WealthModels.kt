@@ -73,7 +73,16 @@ data class V2OtherCurrencyPosition(
     val lowRate: BigDecimal,
     val changePercent: BigDecimal?,
     val history: List<Pair<LocalDate, BigDecimal>>,
-)
+    val rateDate: LocalDate?,
+    val rateSource: String?,
+    val rateAgeHours: Long?,
+) {
+    /** SPEC 8.1: cached rates carry a stale badge after 48 hours. */
+    val stale: Boolean get() = rateAgeHours != null && rateAgeHours >= FX_RATE_STALE_HOURS
+}
+
+/** Hours after which a cached exchange rate is marked stale (SPEC 8.1). */
+const val FX_RATE_STALE_HOURS = 48L
 
 data class V2WealthInflationSnapshot(
     val realInvestmentReturn: RealInvestmentReturn?,
@@ -215,6 +224,7 @@ object V2WealthModels {
                     fxHistory.filter { it.currency == row.currency }.sortedBy { it.date }.map {
                         LocalDate.parse(it.date) to BigDecimal(it.egpPerUnit)
                     }
+                val latestRate = fxHistory.filter { it.currency == row.currency }.maxByOrNull { it.date }
                 val currentRate = history.lastOrNull()?.second ?: BigDecimal(row.egpPerUnit)
                 val rates = history.map { it.second }.ifEmpty { listOf(currentRate) }
                 val average =
@@ -242,6 +252,9 @@ object V2WealthModels {
                     rates.minOrNull() ?: currentRate,
                     change,
                     history,
+                    latestRate?.let { LocalDate.parse(it.date) },
+                    latestRate?.source,
+                    latestRate?.let { ageHours(now, Instant.ofEpochMilli(it.fetchedAt)) },
                 )
             }
         val egpCashMinor =

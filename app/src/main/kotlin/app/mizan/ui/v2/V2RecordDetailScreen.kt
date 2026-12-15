@@ -391,7 +391,7 @@ private fun lotLabel(
         lot.quantity,
         asset.unit,
         lot.date,
-        formatMizanAmount(lot.totalMinor, asset.quoteCurrency, AmountStyle.NEUTRAL, hideAmounts),
+        amountLabel(lot.totalMinor, asset.quoteCurrency, AmountStyle.NEUTRAL, hideAmounts),
     )
 
 @Composable

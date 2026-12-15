@@ -205,15 +205,9 @@ fun V2DebtsScreen(
                 accountOptions.forEach { account ->
                     val bucket = balances.first { it.accountId == account.id && it.currency == debt.currency }
                     MzChip(
-                        "${account.name} · ${if (hideAmounts) {
-                            "••••••"
-                        } else {
-                            accountBalance(
-                                bucket.openingMinor,
-                                bucket.entryMinor,
-                                decimals,
-                            )
-                        }} ${debt.currency}",
+                        "${account.name} · ${
+                            amountLabel(bucket.openingMinor + bucket.entryMinor, debt.currency, AmountStyle.NEUTRAL, hideAmounts)
+                        }",
                         accountId == account.id,
                         { accountId = account.id },
                     )
@@ -371,8 +365,13 @@ fun V2DebtForm(
                 }
                 settlementAccounts.forEach { account ->
                     val balance = balances.first { it.accountId == account.id && it.currency == currency }
-                    val shown = decimals?.let { accountBalance(balance.openingMinor, balance.entryMinor, it) }.orEmpty()
-                    val label = "${account.name} · $shown $currency"
+                    val shown =
+                        if (decimals == null) {
+                            ""
+                        } else {
+                            amountLabel(balance.openingMinor + balance.entryMinor, currency, AmountStyle.NEUTRAL, hideAmounts)
+                        }
+                    val label = "${account.name} · $shown"
                     MzChip(label, accountId == account.id, { accountId = account.id })
                 }
             }
@@ -505,15 +504,8 @@ private fun V2DebtCard(
             }
             MzBudgetBar(if (row.debt.principalMinor > 0L) row.balance.repaymentsMinor.toFloat() / row.debt.principalMinor else 1f)
             Text(
-                if (hideAmounts) {
-                    "•••••• ${row.debt.currency} repaid · •••••• remaining"
-                } else {
-                    "${row.balance.repaymentsMinor.toBigDecimal().movePointLeft(
-                        decimals,
-                    ).toPlainString()} ${row.debt.currency} repaid · ${row.balance.outstandingMinor.toBigDecimal().movePointLeft(
-                        decimals,
-                    ).toPlainString()} remaining"
-                },
+                "${amountLabel(row.balance.repaymentsMinor, row.debt.currency, AmountStyle.NEUTRAL, hideAmounts)} repaid · " +
+                    "${amountLabel(row.balance.outstandingMinor, row.debt.currency, AmountStyle.NEUTRAL, hideAmounts)} remaining",
                 style = MzTypography.bodySmall,
             )
             if (row.debt.status == "ACTIVE") {
@@ -534,9 +526,3 @@ private fun debtAmount(
 ): EntryAmount =
     currencies.firstOrNull { it.code == currency }?.let { EntryCalculator.parse(text, it.decimals) }
         ?: EntryAmount.Invalid(EntryAmount.Error.EMPTY)
-
-private fun accountBalance(
-    openingMinor: Long,
-    entryMinor: Long,
-    decimals: Int,
-): String = BigDecimal.valueOf(openingMinor + entryMinor, decimals).toPlainString()

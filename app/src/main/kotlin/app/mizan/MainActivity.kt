@@ -90,11 +90,13 @@ class MainActivity : FragmentActivity() {
                                     }
 
                                     else -> {
-                                        v2MizanApp(
-                                            repository = repository,
-                                            quickAction = intent.getStringExtra(EXTRA_QUICK_ACTION),
-                                            inflationRepository = inflationRepository,
-                                        )
+                                        app.mizan.ui.v2.ProvideCurrencyDecimals(repository) {
+                                            v2MizanApp(
+                                                repository = repository,
+                                                quickAction = intent.getStringExtra(EXTRA_QUICK_ACTION),
+                                                inflationRepository = inflationRepository,
+                                            )
+                                        }
                                     }
                                 }
                             }

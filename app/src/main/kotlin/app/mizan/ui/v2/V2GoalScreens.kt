@@ -95,6 +95,7 @@ fun V2GoalsScreen(
     val trades by remember(repository) { repository.observeAllAssetTransactions() }.collectAsStateWithLifecycle(emptyList())
     val prices by remember(repository) { repository.observeLatestPrices() }.collectAsStateWithLifecycle(emptyList())
     val currencies by remember(repository) { repository.observeCurrencies() }.collectAsStateWithLifecycle(emptyList())
+    val egpDecimals = currencies.firstOrNull { it.code == "EGP" }?.decimals ?: 2
     val rates by remember(repository) { repository.observeLatestFxRates() }.collectAsStateWithLifecycle(emptyList())
     val cashFlows by remember(repository) { repository.observeStatsEntries() }.collectAsStateWithLifecycle(emptyList())
     val allContributions by remember(repository) { repository.observeAllGoalContributions() }.collectAsStateWithLifecycle(emptyList())
@@ -283,12 +284,12 @@ fun V2GoalsScreen(
                 }
                 var amount by rememberSaveable(id) { mutableStateOf("") }
                 var note by rememberSaveable(id) { mutableStateOf("") }
-                val contribution = EntryCalculator.parse(amount, 2)
+                val contribution = EntryCalculator.parse(amount, egpDecimals)
                 MzInput(
                     amount,
                     { amount = it },
                     "Add contribution (EGP)",
-                    errorText = amountInputError(contribution, "EGP", 2),
+                    errorText = amountInputError(contribution, "EGP", egpDecimals),
                     masked = hideAmounts,
                 )
                 MzInput(note, { note = it }, "Note")
@@ -374,6 +375,7 @@ fun V2GoalForm(
     val trades by remember(repository) { repository.observeAllAssetTransactions() }.collectAsStateWithLifecycle(emptyList())
     val prices by remember(repository) { repository.observeLatestPrices() }.collectAsStateWithLifecycle(emptyList())
     val currencies by remember(repository) { repository.observeCurrencies() }.collectAsStateWithLifecycle(emptyList())
+    val egpDecimals = currencies.firstOrNull { it.code == "EGP" }?.decimals ?: 2
     val rates by remember(repository) { repository.observeLatestFxRates() }.collectAsStateWithLifecycle(emptyList())
     val cashFlows by remember(repository) { repository.observeStatsEntries() }.collectAsStateWithLifecycle(emptyList())
     val allLinks by remember(repository) { repository.observeAllGoalLinks() }.collectAsStateWithLifecycle(emptyList())
@@ -394,7 +396,7 @@ fun V2GoalForm(
             name = goal.name
             icon = goal.icon
             color = goal.color
-            target = BigDecimal.valueOf(goal.targetMinor, 2).toPlainString()
+            target = BigDecimal.valueOf(goal.targetMinor, egpDecimals).toPlainString()
             targetDate = goal.targetDate.orEmpty()
             status = goal.status
             selectedSources =
@@ -404,10 +406,10 @@ fun V2GoalForm(
                 }
         }
     }
-    val targetResult = EntryCalculator.parse(target, 2)
+    val targetResult = EntryCalculator.parse(target, egpDecimals)
     val targets = (targetResult as? EntryAmount.Valid)?.minor ?: 0L
     val validTargetDate = targetDate.isBlank() || runCatching { LocalDate.parse(targetDate) }.isSuccess
-    val depositResult = EntryCalculator.parse(deposit, 2)
+    val depositResult = EntryCalculator.parse(deposit, egpDecimals)
     val amount = (depositResult as? EntryAmount.Valid)?.minor ?: 0L
     val validDeposit = deposit.isBlank() || depositResult is EntryAmount.Valid
     val today = LocalDate.now(ZoneId.of("Africa/Cairo"))
@@ -541,7 +543,7 @@ fun V2GoalForm(
                     target,
                     { target = it },
                     "Target amount (EGP)",
-                    errorText = amountInputError(targetResult, "EGP", 2),
+                    errorText = amountInputError(targetResult, "EGP", egpDecimals),
                     masked = hideAmounts,
                 )
                 MzInput(targetDate, { targetDate = it }, "Target date (YYYY-MM-DD)")
@@ -577,7 +579,7 @@ fun V2GoalForm(
                     deposit,
                     { deposit = it },
                     "One-time initial deposit (EGP)",
-                    errorText = amountInputError(depositResult, "EGP", 2),
+                    errorText = amountInputError(depositResult, "EGP", egpDecimals),
                     masked = hideAmounts,
                 )
             }
