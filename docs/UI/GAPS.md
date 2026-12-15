@@ -43,6 +43,7 @@
 - Wealth on a cold first open still has about 40 main-thread stalls over 100 ms on the emulator (20,000 records); the warm path improved. The cause was not investigated.
 - Only Wealth has a view model; SPEC 3.1 asks for one per screen. Other screens still collect and calculate in composables.
 - Entry's save messages and several labels are still hard-coded English (Step 5).
+- Step 5 UX: on the debt form `Delete debt` is a ghost button in the bottom bar between `Save changes` and `Cancel`, styled like `Cancel` with 4 dp between the buttons. It is not visibly destructive and sits right under Save. The confirmation dialog and Undo are unchanged. Give it a destructive style and more separation, or move it out of the bar.
 
 ## Open: Entry and amount input follow-ups
 

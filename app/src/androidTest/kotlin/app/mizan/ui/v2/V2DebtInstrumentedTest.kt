@@ -111,7 +111,7 @@ class V2DebtInstrumentedTest {
         val deleted = mutableListOf<DeletedDebtUndo>()
         compose.setContent { MizanTheme { V2DebtForm(repository, id, {}, {}, onDeleted = { deleted += it }) } }
         compose.waitUntil(10_000) { compose.onAllNodesWithText(nadia).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Delete debt").performScrollTo().performClick()
+        compose.onNodeWithText("Delete debt").assertIsDisplayed().performClick()
         compose.onNodeWithText("Delete debt, keep records").assertIsDisplayed()
         compose.onNodeWithText("Delete debt and records").performClick()
 
@@ -126,7 +126,7 @@ class V2DebtInstrumentedTest {
         var saved = 0
         compose.setContent { MizanTheme { V2DebtForm(repository, id, { saved++ }, {}, onDeleted = {}) } }
         compose.waitUntil(10_000) { compose.onAllNodesWithText(nadia).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Save changes").performScrollTo().performClick()
+        compose.onNodeWithText("Save changes").performClick()
 
         compose.waitUntil(10_000) { saved == 1 }
         assertEquals(before, runBlocking { balances() })
@@ -154,7 +154,7 @@ class V2DebtInstrumentedTest {
         compose.setContent { MizanTheme { V2DebtForm(repository, id, { saved++ }, {}, onDeleted = {}) } }
 
         compose.waitUntil(10_000) { compose.onAllNodesWithText("1.234").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Save changes").performScrollTo().performClick()
+        compose.onNodeWithText("Save changes").performClick()
         compose.waitUntil(10_000) { saved == 1 }
         assertEquals(1_234L, runBlocking { requireNotNull(repository.debt(id)).principalMinor })
     }

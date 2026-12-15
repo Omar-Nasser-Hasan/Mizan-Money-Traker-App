@@ -12,8 +12,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -64,7 +66,9 @@ class P13ScreensInstrumentedTest {
         capture("01-settings.png")
         compose.onNodeWithText("Currencies and rates").performScrollTo().performClick()
         assertEquals(V2Route.Currencies, route)
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("More"))
+        val lists = compose.onAllNodes(hasScrollToNodeAction())
+        lists.assertCountEquals(1)
+        lists[0].performScrollToNode(hasText("More"))
         compose.onNodeWithText("More").performClick()
         assertEquals(V2Route.More, route)
     }

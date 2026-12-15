@@ -114,7 +114,7 @@ class TrackerScreensInstrumentedTest {
         val label = "Include in Cash/Bank/Card reconciliation"
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasContentDescription(label))
         compose.onNodeWithContentDescription(label).performClick()
-        tap("Save account")
+        compose.onNodeWithText("Save account", useUnmergedTree = true).performClick()
         compose.waitUntil(10_000) { savedId != null }
         val account = runBlocking { repository.observeAccounts().first().first { it.id == savedId } }
         assertEquals(false, account.includeInSourceReconciliation)
