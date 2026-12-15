@@ -829,7 +829,7 @@ interface PlanningDao {
     fun observeAllDebts(): Flow<List<DebtEntity>>
 
     @Query(
-        "SELECT t.debtId AS debtId, COALESCE(SUM(ABS(e.amountMinor)), 0) AS repaidMinor FROM transactions t JOIN entries e ON e.txnId = t.id WHERE t.deletedAt IS NULL AND t.kind IN ('DEBT_REPAY_IN', 'DEBT_REPAY_OUT') GROUP BY t.debtId",
+        "SELECT t.debtId AS debtId, COALESCE(SUM(ABS(e.amountMinor)), 0) AS repaidMinor FROM transactions t JOIN entries e ON e.txnId = t.id WHERE t.deletedAt IS NULL AND t.debtId IS NOT NULL AND t.kind IN ('DEBT_REPAY_IN', 'DEBT_REPAY_OUT') GROUP BY t.debtId",
     )
     fun observeDebtRepaymentTotals(): Flow<List<DebtRepaymentTotal>>
 

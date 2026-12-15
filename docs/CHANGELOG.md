@@ -1,5 +1,10 @@
 # Changelog
 
+## Repayments without a debt
+
+- The repayment totals no longer crash the Debts, Plan, Stats and Zakat screens when a repayment has no debt. **Delete debt, keep records** leaves exactly such a repayment as a plain record; the totals now skip it, the record stays in the ledger once and the account balance is unchanged.
+- Tests: totals ignore a kept repayment, the record and balance stay as they were, and Debts, Wealth and Home open with one.
+
 ## Stats period, records list and Wealth cleanup
 
 - Stats refreshes its Cairo calendar date every minute, so the current month moves on at midnight on the last day. The Month period is the whole calendar month; summaries stay elapsed to today and the charts keep the days still to come empty.
