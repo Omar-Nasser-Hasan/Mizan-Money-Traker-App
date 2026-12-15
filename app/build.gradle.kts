@@ -88,6 +88,7 @@ dependencies {
     implementation(libs.androidx.paging.runtime)
     implementation(libs.androidx.paging.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.profileinstaller)
     debugImplementation(libs.okhttp.logging)

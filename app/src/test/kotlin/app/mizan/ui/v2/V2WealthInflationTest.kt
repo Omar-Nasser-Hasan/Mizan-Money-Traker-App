@@ -13,7 +13,6 @@ import app.mizan.data.db.WealthEntryRow
 import app.mizan.domain.inflation.MonthlyInflationChange
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.math.BigDecimal
@@ -76,45 +75,6 @@ class V2WealthInflationTest {
         assertTrue(inflation.realReturnTrend.size > 1)
         assertEquals(throughDate, inflation.realReturnTrendDates.last())
         assertEquals(200_000L, inflation.realReturnTrend.last())
-        assertSame(
-            inflation,
-            V2WealthModels.cachedInflationSnapshot(
-                accounts = listOf(account),
-                balances = listOf(balance(account.id, opening = 1_000_000, entries = 700_000)),
-                currencies = listOf(egp),
-                assets = emptyList(),
-                transactions = emptyList(),
-                prices = emptyList(),
-                fxHistory = emptyList(),
-                statsEntries =
-                    listOf(
-                        StatsEntryRow("2026-01-15", account.id, 500_000, "income", "INCOME"),
-                        StatsEntryRow("2026-03-15", account.id, 200_000, "dividend", "ASSET_INCOME"),
-                    ),
-                holdings = snapshot.summary.holdings,
-                valuationDate = throughDate,
-                monthlyChanges = monthlyChanges,
-            ),
-        )
-        assertNull(
-            V2WealthModels.cachedInflationSnapshot(
-                accounts = listOf(account),
-                balances = listOf(balance(account.id, opening = 1_000_000, entries = 700_000)),
-                currencies = listOf(egp),
-                assets = emptyList(),
-                transactions = emptyList(),
-                prices = emptyList(),
-                fxHistory = emptyList(),
-                statsEntries =
-                    listOf(
-                        StatsEntryRow("2026-01-15", account.id, 500_000, "income", "INCOME"),
-                        StatsEntryRow("2026-03-15", account.id, 200_000, "dividend", "ASSET_INCOME"),
-                    ),
-                holdings = snapshot.summary.holdings,
-                valuationDate = throughDate,
-                monthlyChanges = monthlyChanges.dropLast(1) + MonthlyInflationChange(YearMonth.of(2026, 9), BigDecimal("0.1")),
-            ),
-        )
     }
 
     @Test

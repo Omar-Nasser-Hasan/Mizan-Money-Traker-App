@@ -23,7 +23,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,14 +45,8 @@ import app.mizan.data.db.FxRateEntity
 import app.mizan.data.db.PriceSnapshotEntity
 import app.mizan.data.db.StatsEntryRow
 import app.mizan.data.db.WealthEntryRow
-import app.mizan.data.inflation.InflationRepository
-import app.mizan.data.repository.MizanRepository
 import app.mizan.domain.assets.AssetType
-import app.mizan.domain.assets.HoldingsPerformanceCalculator
 import app.mizan.domain.money.MoneyMath
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.withContext
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.format.TextStyle
@@ -62,179 +55,24 @@ import java.util.Locale
 @Composable
 @Suppress("ktlint:standard:function-naming")
 fun V2WealthScreen(
-    repository: MizanRepository,
+    viewModel: V2WealthViewModel,
     hideAmounts: Boolean,
     onOpenAccount: (String) -> Unit,
     onOpenHolding: (String) -> Unit,
     onUpdatePrices: () -> Unit,
-    inflationRepository: InflationRepository? = null,
 ) {
-    val accountsState: List<AccountEntity>? by remember(repository) { repository.observeAccounts() }.collectAsStateWithLifecycle(null)
-    val balancesState: List<AccountBalanceRow>? by remember(repository) {
-        repository.observeAllAccountBalances()
-    }.collectAsStateWithLifecycle(null)
-    val currenciesState: List<CurrencyEntity>? by remember(repository) { repository.observeCurrencies() }.collectAsStateWithLifecycle(null)
-    val assetsState: List<AssetEntity>? by remember(repository) { repository.observeAssets() }.collectAsStateWithLifecycle(null)
-    val tradesState: List<AssetTransactionEntity>? by remember(repository) {
-        repository.observeAllAssetTransactions()
-    }.collectAsStateWithLifecycle(null)
-    val pricesState: List<PriceSnapshotEntity>? by remember(
-        repository,
-    ) { repository.observePriceHistory() }.collectAsStateWithLifecycle(null)
-    val fxHistoryState: List<FxRateEntity>? by remember(repository) { repository.observeFxHistory() }.collectAsStateWithLifecycle(null)
-    val statsEntriesState: List<StatsEntryRow>? by remember(
-        repository,
-    ) { repository.observeStatsEntries() }.collectAsStateWithLifecycle(null)
-    val wealthEntriesState: List<WealthEntryRow>? by remember(repository) {
-        repository.observeWealthEntries()
-    }.collectAsStateWithLifecycle(null)
-    val debtsState: List<DebtEntity>? by remember(repository) { repository.observeAllDebts() }.collectAsStateWithLifecycle(null)
-    val debtRepaymentsState: List<DebtRepaymentRow>? by remember(repository) {
-        repository.observeDebtRepaymentRows()
-    }.collectAsStateWithLifecycle(null)
-    val inflationHistory by remember(inflationRepository) {
-        inflationRepository?.observeHistory() ?: flowOf(null)
-    }.collectAsStateWithLifecycle(null)
-    androidx.compose.runtime.LaunchedEffect(inflationRepository) { inflationRepository?.refreshIfStale() }
-    if (accountsState == null || balancesState == null || currenciesState == null || assetsState == null || tradesState == null ||
-        pricesState == null || fxHistoryState == null || statsEntriesState == null || wealthEntriesState == null || debtsState == null ||
-        debtRepaymentsState == null
-    ) {
-        MzSkeleton(Modifier.fillMaxWidth().height(220.dp))
-        return
-    }
-    val accounts = requireNotNull(accountsState)
-    val balances = requireNotNull(balancesState)
-    val currencies = requireNotNull(currenciesState)
-    val assets = requireNotNull(assetsState)
-    val trades = requireNotNull(tradesState)
-    val prices = requireNotNull(pricesState)
-    val fxHistory = requireNotNull(fxHistoryState)
-    val statsEntries = requireNotNull(statsEntriesState)
-    val wealthEntries = requireNotNull(wealthEntriesState)
-    val debts = requireNotNull(debtsState)
-    val debtRepayments = requireNotNull(debtRepaymentsState)
-    val snapshotState by produceState<V2WealthSnapshot?>(
-        null,
-        accounts,
-        balances,
-        currencies,
-        assets,
-        trades,
-        prices,
-        fxHistory,
-        statsEntries,
-        wealthEntries,
-        debts,
-        debtRepayments,
-    ) {
-        value =
-            withContext(Dispatchers.Default) {
-                V2WealthModels.build(
-                    accounts,
-                    balances,
-                    currencies,
-                    assets,
-                    trades,
-                    prices,
-                    fxHistory,
-                    statsEntries,
-                    Instant.now(),
-                    debts,
-                    debtRepayments,
-                )
-            }
-    }
-    val snapshot =
-        snapshotState ?: run {
+    val uiState by viewModel.state.collectAsStateWithLifecycle()
+    val ui =
+        uiState ?: run {
             MzSkeleton(Modifier.fillMaxWidth().height(220.dp))
             return
         }
-    val monthlyInflationChanges = inflationHistory?.monthlyChanges.orEmpty()
-    val inflationToday = Instant.now().atZone(java.time.ZoneId.of("Africa/Cairo")).toLocalDate()
-    val inflationSnapshot by produceState<V2WealthInflationSnapshot?>(
-        V2WealthModels.cachedInflationSnapshot(
-            accounts,
-            balances,
-            currencies,
-            assets,
-            trades,
-            prices,
-            fxHistory,
-            statsEntries,
-            snapshot.summary.holdings,
-            inflationToday,
-            monthlyInflationChanges,
-            debts,
-            debtRepayments,
-            wealthEntries,
-        ),
-        accounts,
-        balances,
-        currencies,
-        assets,
-        trades,
-        prices,
-        fxHistory,
-        statsEntries,
-        snapshot.summary.holdings,
-        debts,
-        debtRepayments,
-        wealthEntries,
-        inflationHistory,
-    ) {
-        value =
-            withContext(Dispatchers.Default) {
-                V2WealthModels.buildInflationSnapshot(
-                    accounts,
-                    balances,
-                    currencies,
-                    assets,
-                    trades,
-                    prices,
-                    fxHistory,
-                    statsEntries,
-                    snapshot.summary.holdings,
-                    Instant.now(),
-                    monthlyInflationChanges,
-                    debts,
-                    debtRepayments,
-                    wealthEntries,
-                )
-            }
-    }
-    val netWorthTrend by produceState<Pair<List<java.time.LocalDate>, List<Long>>?>(
-        null,
-        accounts,
-        balances,
-        currencies,
-        assets,
-        trades,
-        prices,
-        fxHistory,
-        statsEntries,
-        debts,
-        debtRepayments,
-        wealthEntries,
-    ) {
-        value =
-            withContext(Dispatchers.Default) {
-                V2WealthModels.buildNetWorthTrend(
-                    accounts,
-                    balances,
-                    currencies,
-                    assets,
-                    trades,
-                    prices,
-                    fxHistory,
-                    statsEntries,
-                    debts,
-                    debtRepayments,
-                    Instant.now(),
-                    wealthEntries,
-                )
-            }
-    }
+    val snapshot = ui.snapshot
+    val accounts = ui.accounts
+    val valuesByAccount = ui.valuesByAccount
+    val netWorthTrend = ui.netWorthTrend
+    val inflationSnapshot = ui.inflationSnapshot
+    val inflationHistory = ui.inflationHistory
     val chips = listOf("All", "Gold", "Stocks", "Funds", "Other")
     val selected =
         androidx.compose.runtime.saveable
@@ -258,13 +96,6 @@ fun V2WealthScreen(
             ).forEach { (type, label) ->
                 val amount = snapshot.summary.typeValuesEgpMinor[type] ?: 0L
                 if (amount > 0) add(MzDonutSlice(label, amount, if (type == AssetType.GOLD) tokens.champagne else tokens.investment))
-            }
-        }
-    val accountMap = accounts.associateBy { it.id }
-    val valuesByAccount =
-        balances.groupBy { it.accountId }.mapValues { (_, rows) ->
-            rows.filter { accountMap[it.accountId]?.includeInTotals == true }.fold(0L) { sum, row ->
-                Math.addExact(sum, MoneyMath.baseMinor(row.openingMinor + row.entryMinor, row.decimals, BigDecimal(row.egpPerUnit)))
             }
         }
     val basisPoints = snapshot.summary.monthChange?.percentBasisPoints
@@ -449,7 +280,7 @@ fun V2WealthScreen(
                             pointLabels = chartPointDateLabels(netWorthTrend!!.first),
                         )
                     }
-                    val holdingsPerformance = HoldingsPerformanceCalculator.calculate(snapshot.summary.holdings)
+                    val holdingsPerformance = ui.holdingsPerformance
                     val holdingReturnPercent = holdingsPerformance.percent
                     HorizontalDivider(color = tokens.outline.copy(alpha = 0.3f))
                     Row(

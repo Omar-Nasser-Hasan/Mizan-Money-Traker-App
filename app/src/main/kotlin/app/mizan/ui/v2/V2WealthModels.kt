@@ -91,28 +91,8 @@ data class V2WealthInflationSnapshot(
     val unvaluedInvestmentEntriesMinor: Long = 0L,
 )
 
-private data class WealthInflationCacheKey(
-    val accounts: List<AccountEntity>,
-    val balances: List<AccountBalanceRow>,
-    val currencies: List<CurrencyEntity>,
-    val assets: List<AssetEntity>,
-    val transactions: List<AssetTransactionEntity>,
-    val prices: List<PriceSnapshotEntity>,
-    val fxHistory: List<FxRateEntity>,
-    val statsEntries: List<StatsEntryRow>,
-    val holdings: List<WealthHoldingValue>,
-    val valuationDate: LocalDate,
-    val monthlyChanges: List<MonthlyInflationChange>,
-    val debts: List<DebtEntity>,
-    val debtRepayments: List<DebtRepaymentRow>,
-    val wealthEntries: List<WealthEntryRow>,
-)
-
 object V2WealthModels {
     private val cairo = ZoneId.of("Africa/Cairo")
-
-    @Volatile
-    private var cachedInflationSnapshot: Pair<WealthInflationCacheKey, V2WealthInflationSnapshot>? = null
 
     fun build(
         accounts: List<AccountEntity>,
@@ -332,27 +312,6 @@ object V2WealthModels {
         wealthEntries: List<WealthEntryRow> = emptyList(),
     ): V2WealthInflationSnapshot {
         val today = now.atZone(cairo).toLocalDate()
-        val key =
-            WealthInflationCacheKey(
-                accounts,
-                balances,
-                currencies,
-                assets,
-                transactions,
-                prices,
-                fxHistory,
-                statsEntries,
-                holdings,
-                today,
-                monthlyChanges,
-                debts,
-                debtRepayments,
-                wealthEntries,
-            )
-        cachedInflationSnapshot?.takeIf { it.first == key }?.let { return it.second }
-
-        // The cache lookup can run on the UI thread. Never hold a monitor while doing the
-        // expensive CPI and historical wealth calculations: a UI cache read must not wait for it.
         val investmentIds = accounts.filter { it.type == "INVESTMENT" && it.includeInTotals && !it.archived }.map { it.id }.toSet()
         val unvaluedInvestmentEntries =
             statsEntries
@@ -397,44 +356,7 @@ object V2WealthModels {
                     )
                 V2WealthInflationSnapshot(realReturn, trend.second, trend.first)
             }
-        cachedInflationSnapshot = key to result
         return result
-    }
-
-    fun cachedInflationSnapshot(
-        accounts: List<AccountEntity>,
-        balances: List<AccountBalanceRow>,
-        currencies: List<CurrencyEntity>,
-        assets: List<AssetEntity>,
-        transactions: List<AssetTransactionEntity>,
-        prices: List<PriceSnapshotEntity>,
-        fxHistory: List<FxRateEntity>,
-        statsEntries: List<StatsEntryRow>,
-        holdings: List<WealthHoldingValue>,
-        valuationDate: LocalDate,
-        monthlyChanges: List<MonthlyInflationChange>,
-        debts: List<DebtEntity> = emptyList(),
-        debtRepayments: List<DebtRepaymentRow> = emptyList(),
-        wealthEntries: List<WealthEntryRow> = emptyList(),
-    ): V2WealthInflationSnapshot? {
-        val key =
-            WealthInflationCacheKey(
-                accounts,
-                balances,
-                currencies,
-                assets,
-                transactions,
-                prices,
-                fxHistory,
-                statsEntries,
-                holdings,
-                valuationDate,
-                monthlyChanges,
-                debts,
-                debtRepayments,
-                wealthEntries,
-            )
-        return cachedInflationSnapshot?.takeIf { it.first == key }?.second
     }
 
     private fun realInvestmentReturn(

@@ -39,7 +39,6 @@
 
 ## Open: Wealth inflation view and chart options (Step 4)
 
-- Wealth compares the full ledger lists against the inflation cache key during composition (`V2WealthScreen.kt:156`).
 
 ## Open: Entry and amount input follow-ups
 

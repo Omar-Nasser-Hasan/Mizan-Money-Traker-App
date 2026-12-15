@@ -1,5 +1,12 @@
 # Changelog
 
+## Wealth calculations moved into a view model
+
+- Wealth's snapshot, holdings performance, 30-day trend and after-inflation view are calculated by `V2WealthViewModel` on `Dispatchers.Default`, in stages: the snapshot and holdings first, then the trend, then the inflation view. A newer ledger change cancels a calculation still running. The screen only draws the result.
+- The comparison of the whole ledger against a global inflation cache key, and the holdings calculation, no longer run during composition. The global `cachedInflationSnapshot` is gone.
+- The CPI refresh (`refreshIfStale`, still at most once per 30 days) and the inflation repository are owned by the view model and started when Wealth is first opened, not from the composable.
+- Tests: the calculations run on the injected dispatcher thread, the screen contains no ledger calculation, and an opt-in emulator timing test (`-e wealthPerf true`). On the emulator with 20,000 records the time to content is unchanged (about 0.5 to 1.0 s) and warm opens have shorter main-thread stalls (about 100 to 130 ms against 150 to 220 ms); a cold first open is not faster.
+
 ## Charts: day-aligned comparison, scroll-friendly inspection, cheaper labels
 
 - Cash flow, previous period and same period last year are aligned by day (SPEC 7.3): day k of the earlier period sits at day k of the current one. A shorter earlier month holds its last cumulative value for the days it lacks and a longer one is cut, instead of being stretched across the chart. The current line stops at today.

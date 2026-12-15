@@ -1,5 +1,10 @@
 # Assumptions
 
+## Wealth view model
+
+- `V2WealthViewModel` is a plain `ViewModel` created with a factory, scoped to the activity, and its state flow stops collecting 5 seconds after the Wealth screen leaves. SPEC 3.1 asks for one ViewModel per screen; this is the first, and other screens keep their current structure until they need the same change.
+- The view model keeps the last trend and inflation result while a new one is calculated, so the card does not flash a skeleton on every ledger change.
+
 ## Chart comparison and inspection
 
 - A shorter previous period keeps its last cumulative value for the remaining days. Holding the value is the only choice that keeps day k aligned without inventing data; the legend still names the period.

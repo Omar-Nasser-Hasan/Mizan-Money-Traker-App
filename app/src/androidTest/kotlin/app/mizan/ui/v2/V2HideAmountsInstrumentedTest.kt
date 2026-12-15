@@ -161,7 +161,7 @@ class V2HideAmountsInstrumentedTest {
             )
         }
         account(name, 0, mapOf("SAR" to 123_456L))
-        compose.setContent { MizanTheme { V2WealthScreen(repository, hidden.value, {}, {}, {}) } }
+        compose.setContent { MizanTheme { V2WealthScreen(rememberWealthViewModel(repository), hidden.value, {}, {}, {}) } }
         showOtherCurrencies()
         val line = texts("Stale feed").first { it.contains(rateDate.toString()) }
         assertTrue(line.contains("72 h old") && line.contains("stale"))

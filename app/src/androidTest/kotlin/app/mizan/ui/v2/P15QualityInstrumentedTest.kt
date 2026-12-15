@@ -535,7 +535,7 @@ class P15QualityInstrumentedTest {
             }
 
             "wealth" -> {
-                V2WealthScreen(repository, false, {}, {}, {})
+                V2WealthScreen(rememberWealthViewModel(repository), false, {}, {}, {})
             }
 
             "holding" -> {

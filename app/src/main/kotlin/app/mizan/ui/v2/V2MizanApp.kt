@@ -367,8 +367,10 @@ fun v2MizanApp(
         } else if (activeRoute == null && selectedTab == V2Route.Wealth) {
             Box(Modifier.padding(padding)) {
                 V2WealthScreen(
-                    repository = repository,
-                    inflationRepository = inflationRepository,
+                    viewModel =
+                        androidx.lifecycle.viewmodel.compose.viewModel(
+                            factory = V2WealthViewModel.factory(repository, inflationRepository),
+                        ),
                     hideAmounts = hideAmounts,
                     onOpenAccount = { id -> navigation = navigation.navigate(V2Route.AccountDetail(id)) },
                     onOpenHolding = { id -> navigation = navigation.navigate(V2Route.AssetDetail(id)) },
