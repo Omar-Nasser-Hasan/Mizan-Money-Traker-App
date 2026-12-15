@@ -144,7 +144,7 @@ internal object GoalDebtCalculations {
                         link.allocationPct,
                     )
                 }
-            val linked = sources.sumOf { it.valueMinor * it.allocationPct / 100L }
+            val linked = sources.sumOf { MoneyMath.percentOf(it.valueMinor, it.allocationPct) }
             val goalContributions = contributions.filter { it.goalId == goal.id }
             val manual = goalContributions.sumOf { it.amountMinor }
             val progress =
@@ -165,7 +165,7 @@ internal object GoalDebtCalculations {
                         .filter {
                             it.accountId == accountId &&
                                 runCatching { LocalDate.parse(it.bookedDate) in from..today }.getOrDefault(false)
-                        }.sumOf { it.baseMinor * source.allocationPct / 100L }
+                        }.sumOf { MoneyMath.percentOf(it.baseMinor, source.allocationPct) }
                 }
             val assetGain =
                 sources.filter { it.key.startsWith("asset:") }.sumOf { source ->
@@ -222,7 +222,7 @@ internal object GoalDebtCalculations {
                                 .divide(currentQuantity, 0, java.math.RoundingMode.HALF_UP)
                                 .longValueExact()
                         }
-                    gain * source.allocationPct / 100L
+                    MoneyMath.percentOf(gain, source.allocationPct)
                 }
             val recentGain =
                 (

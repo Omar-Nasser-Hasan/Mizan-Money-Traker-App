@@ -97,6 +97,16 @@ class AssetsTest {
         assertEquals(9_000L, AssetValuation.valueMinor(BigDecimal("10"), BigDecimal("10"), 2, BigDecimal("10")))
     }
 
+    @Test fun `valuation rounds once at the end, not the gross and the deduction separately`() {
+        // 0.5 g at EGP 0.05 = 2.5 piastres gross; less 10% = 2.25, which is 2 piastres.
+        // Rounding the gross first gives 3, then a deduction of 0.3 rounds to 0, so the old result was 3.
+        assertEquals(2L, AssetValuation.valueMinor(BigDecimal("0.5"), BigDecimal("0.05"), 2, BigDecimal("10")))
+        // 0.5 g at EGP 0.05 = 2.5 piastres; with no deduction it rounds HALF_UP to 3.
+        assertEquals(3L, AssetValuation.valueMinor(BigDecimal("0.5"), BigDecimal("0.05"), 2, BigDecimal.ZERO))
+        // 1 g at EGP 0.15 less 50% = 7.5 piastres, which rounds HALF_UP to 8 (the old path gave 15 - 8 = 7).
+        assertEquals(8L, AssetValuation.valueMinor(BigDecimal.ONE, BigDecimal("0.15"), 2, BigDecimal("50")))
+    }
+
     @Test fun `wealth net worth is cash plus market-valued holdings with EGP conversion`() {
         val summary =
             WealthCalculator.calculate(

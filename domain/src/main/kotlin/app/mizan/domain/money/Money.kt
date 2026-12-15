@@ -13,6 +13,17 @@ data class Money(
 object MoneyMath {
     private val egpMinorScale = BigDecimal.valueOf(100L)
 
+    /** [percent] percent of [minor], rounded HALF_UP once (never truncated). */
+    fun percentOf(
+        minor: Long,
+        percent: Long,
+    ): Long =
+        BigDecimal
+            .valueOf(minor)
+            .multiply(BigDecimal.valueOf(percent))
+            .divide(egpMinorScale, 0, RoundingMode.HALF_UP)
+            .longValueExact()
+
     fun baseMinor(
         amountMinor: Long,
         currencyDecimals: Int,

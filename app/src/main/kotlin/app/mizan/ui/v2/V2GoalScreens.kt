@@ -43,6 +43,7 @@ import app.mizan.data.db.GoalLinkEntity
 import app.mizan.data.repository.MizanRepository
 import app.mizan.domain.ledger.EntryAmount
 import app.mizan.domain.ledger.EntryCalculator
+import app.mizan.domain.money.MoneyMath
 import app.mizan.domain.plan.GoalMath
 import app.mizan.domain.plan.GoalProgress
 import app.mizan.domain.plan.GoalStatus
@@ -307,7 +308,7 @@ fun V2GoalsScreen(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("${source.name} · ${if (hideAmounts) "•••" else "${source.allocationPct}%"}", style = MzTypography.bodySmall)
                         AmountText(
-                            source.valueMinor * source.allocationPct / 100L,
+                            MoneyMath.percentOf(source.valueMinor, source.allocationPct),
                             "EGP",
                             hideAmounts = hideAmounts,
                             textStyle = MzTypography.bodySmall,

@@ -31,4 +31,12 @@ class MoneyConversionTest {
             MoneyMath.destinationUnitsPerSourceUnit(BigDecimal("50.625"), BigDecimal("25")),
         )
     }
+
+    @org.junit.Test fun `a percentage share rounds half up instead of truncating`() {
+        org.junit.Assert.assertEquals(3L, MoneyMath.percentOf(5, 50)) // 2.5 -> 3, truncation gave 2
+        org.junit.Assert.assertEquals(1L, MoneyMath.percentOf(1, 50)) // 0.5 -> 1, truncation gave 0
+        org.junit.Assert.assertEquals(-3L, MoneyMath.percentOf(-5, 50)) // HALF_UP rounds away from zero
+        org.junit.Assert.assertEquals(2_500L, MoneyMath.percentOf(10_000, 25))
+        org.junit.Assert.assertEquals(10_000L, MoneyMath.percentOf(10_000, 100))
+    }
 }

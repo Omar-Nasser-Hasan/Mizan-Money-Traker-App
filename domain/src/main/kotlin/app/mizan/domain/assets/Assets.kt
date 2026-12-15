@@ -55,9 +55,13 @@ object AssetValuation {
     ): Long {
         require(quantity >= BigDecimal.ZERO && dealerBuyPrice >= BigDecimal.ZERO)
         require(resaleDeductionPct >= BigDecimal.ZERO && resaleDeductionPct <= BigDecimal(100))
-        val gross = quantity.multiply(dealerBuyPrice).movePointRight(currencyDecimals).setScale(0, RoundingMode.HALF_UP)
-        val deduction = gross.multiply(resaleDeductionPct).divide(BigDecimal(100), 0, RoundingMode.HALF_UP)
-        return gross.subtract(deduction).longValueExact()
+        // One HALF_UP rounding, at the end: rounding the gross and the deduction separately can differ by a minor unit.
+        return quantity
+            .multiply(dealerBuyPrice)
+            .multiply(BigDecimal(100).subtract(resaleDeductionPct))
+            .movePointRight(currencyDecimals)
+            .divide(BigDecimal(100), 0, RoundingMode.HALF_UP)
+            .longValueExact()
     }
 
     fun netWorthMinor(

@@ -1,5 +1,13 @@
 # Changelog
 
+## Phase 1 review fixes
+
+Reviewed the 36 commits from 9d62811 to c1ce4bf (migrations 13→17, backup and restore, the tracker rules, imports, thread use, dates, privacy and permissions). The review was targeted at the money, data-safety and privacy paths, not a line-by-line read of every screen.
+
+- **Priced holdings round once.** A holding's value is quantity × price × (100 − resale deduction %) ÷ 100, rounded HALF_UP once. It used to round the gross and the deduction separately, which could be a minor unit off (0.5 g at EGP 0.05 less 10% is 2 piastres, not 3). Only displayed values and net worth change; no stored amount, trade total or cost basis does, because trades use their own rounding of quantity × price.
+- **Goal shares round HALF_UP.** A goal's share of a linked account or holding (`allocation %` of its value, of its flow, of its gain) used integer division, which truncates; it now uses `MoneyMath.percentOf`.
+- Tests: `valuation rounds once at the end…` (fails on the old code) and `a percentage share rounds half up instead of truncating`.
+
 ## Cleanup: crash log, strings, docs, SPEC
 
 - **Crash log.** An uncaught exception is written to the local crash log on the failing thread, then handed to Android's handler. The log is private to the app (`filesDir/logs`), capped at 64 KiB (the oldest whole entries are dropped), never networked, kept out of backups and exports, and holds only the time, exception class names and stack frames. About's "Export log" is the only way out. Tests cover the cap, rotation on entry boundaries and what an entry may contain.
