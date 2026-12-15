@@ -53,7 +53,6 @@ Line numbers are as of the commit "Prove Step 2b rules and note follow-ups".
 - Step 2c: currency decimals come from fixed lists, not the currencies table: `SmsParser.kt:241`, `VoiceParser.kt:52`, `VoiceDraftPoster.kt:26`, `MizanImport.kt:271`, `WalletCsvImporter.kt:124` and the Stats source balances (`V2StatsScreen.kt:485`).
 - Step 2c: loose parsing remains for import quantity and unit price (`MizanImport.kt:124-125`) and onboarding percentages (`OnboardingSetup.kt:62`).
 - Step 2c, owner decision pending: a Wallet float artifact such as `1047.6099999999999`, or extra trailing zeros, is rejected and blocks the whole all-or-nothing import.
-- Step 3: the Pay card/Move amount has no inline error (`V2StatsScreen.kt:535` in the uncommitted working tree).
 - Step 5: Entry messages (`V2EntryScreen.kt` save path) and import row errors (`MizanImport.kt`, `WalletCsvImporter.kt`, `ImportAmounts.kt`) are hard-coded English, not string resources.
 - Step 4: `V2EntryScreen.kt:721` (split lines), `:750` (Transfer market suggestion), `:972` and `:978` (split sheet) and `:1192` (budget line) show raw minor units, also while Hide amounts is on.
 - Later: "1," and "1,00" show a grouping error while the number is still being typed.

@@ -15,10 +15,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.mizan.data.db.CurrencyEntity
 import app.mizan.data.repository.MizanRepository
+import app.mizan.domain.ledger.reconciledByDefault
 import app.mizan.domain.money.MoneyMath
 import app.mizan.domain.plan.CreditCardBalance
 import app.mizan.domain.plan.CreditMath
@@ -401,6 +403,8 @@ fun V2AccountForm(
     var color by remember(existing) { mutableStateOf(existing?.color ?: accountPalette.first()) }
     var icon by remember(existing) { mutableStateOf(existing?.icon ?: "account_balance_wallet") }
     var include by remember(existing) { mutableStateOf(existing?.includeInTotals ?: true) }
+    // Null until the user chooses, so a new account follows its type's default.
+    var reconciliationChoice by remember(existing) { mutableStateOf(existing?.includeInSourceReconciliation) }
     var openingDate by remember(existing) {
         mutableStateOf(existing?.openingDate ?: LocalDate.now(java.time.ZoneId.of("Africa/Cairo")).toString())
     }
@@ -543,6 +547,22 @@ fun V2AccountForm(
                 )
             }
             item { MzToggle(include, { include = it }, "Include in totals", Modifier.fillMaxWidth()) }
+            item {
+                MzToggle(
+                    reconciliationChoice
+                        ?: (include && reconciledByDefault(type)),
+                    { reconciliationChoice = it },
+                    stringResource(app.mizan.R.string.account_source_reconciliation_toggle),
+                    Modifier.fillMaxWidth(),
+                )
+            }
+            item {
+                Text(
+                    stringResource(app.mizan.R.string.account_source_reconciliation_help),
+                    style = MzTypography.labelCaps,
+                    color = LocalMzTokens.current.textDim,
+                )
+            }
             if (type == "CREDIT_CARD") {
                 item {
                     OutlinedTextField(
@@ -585,6 +605,7 @@ fun V2AccountForm(
                                     openingMinor =
                                         bucketMap[firstCurrency] ?: 0L,
                                     includeInTotals = include,
+                                    includeInSourceReconciliation = reconciliationChoice,
                                     creditLimitMinor =
                                         if (type == "CREDIT_CARD") {
                                             accountMinorFromInput(creditLimit, 2)

@@ -59,6 +59,16 @@ internal class TrackerEffects(
         )
     }
 
+    /** Moves money between Cash and Bank without a record, never more than the side it leaves holds. */
+    suspend fun moveBetweenCashAndBank(
+        amountMinor: Long,
+        fromBank: Boolean,
+    ) {
+        val current = balances.current() ?: PaymentSourceBalanceEntity()
+        require(amountMinor <= if (fromBank) current.bankMinor else current.cashMinor) { "Not enough to move" }
+        move(TrackerRules.move(amountMinor, fromBank))
+    }
+
     suspend fun accountType(accountId: String): AccountType? {
         val name = database.accountDao().find(accountId)?.type
         return AccountType.entries.firstOrNull { it.name == name }

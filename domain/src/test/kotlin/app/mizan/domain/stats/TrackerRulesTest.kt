@@ -186,4 +186,10 @@ class TrackerRulesTest {
             included,
         )
     }
+
+    @Test
+    fun `a withdrawal and a deposit move money between cash and bank`() {
+        assertEquals(TrackerAmounts(cashMinor = 500, bankMinor = -500), TrackerRules.move(500, fromBank = true))
+        assertEquals(TrackerAmounts(cashMinor = -500, bankMinor = 500), TrackerRules.move(500, fromBank = false))
+    }
 }

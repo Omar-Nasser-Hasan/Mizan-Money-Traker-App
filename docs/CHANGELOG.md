@@ -1,5 +1,12 @@
 # Changelog
 
+## Card payment and moving money
+
+- Pay card takes money from one Cash or Bank account and posts it as a transfer to that card: the account and the card balance change, and the tracker lowers Cash or Bank and Card owed. It is never an expense.
+- Stats can move money between Cash and Bank (withdraw or deposit) without creating a record, and never more than the side it leaves holds.
+- Unallocated is the balances of reconciled accounts minus Cash + Bank − Card owed.
+- The account form chooses whether an account is included in Cash/Bank/Card reconciliation.
+
 ## Debt save, delete and restore
 
 - Saving a debt again no longer adds the principal a second time: the old posting's tracker effect is taken back before the new one applies, and the payment method is saved on the record. Saving with no changes moves nothing.

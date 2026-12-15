@@ -110,7 +110,7 @@
 - P13: Sharing records the last share request, not confirmed off-device delivery. The warning explicitly distinguishes those states.
 
 - Voice recognition tries an available on-device recognizer first and automatically falls back to Android’s speech service when there is no offline recognizer or language pack. The Quick entry setting can force the online service; this choice is stored locally and recognition still only creates drafts for review.
-- Stats cash and bank are user-assigned EGP figures for the Cash/Bank/Card tracker; the difference from the balances of reconciled accounts is shown as Unallocated. Card owed is tracked separately as a liability. Confirmed records update the tracker and the ledger atomically, while editing the figures never changes account balances. Historical balances are unallocated until the user assigns a source.
+- Stats cash and bank are user-assigned EGP figures for the Cash/Bank/Card tracker; the balances of reconciled accounts minus Cash + Bank − Card owed are shown as Unallocated. Card owed is a liability. Confirmed records update the tracker and the ledger atomically, while editing the figures never changes account balances. Historical balances are unallocated until the user assigns a source.
 
 - P13: Split template fixed values retain the existing domain minor-unit semantics and are displayed using the destination default currency; review allocations in Entry when applying a preset to income in a different currency. Percentage presets are currency-independent.
 
@@ -170,3 +170,9 @@
 - A debt that has no lending or borrowing record (imported, or its record was deleted) gets none when saved again.
 - The booked rate and time of a debt stay unless its currency or date changes.
 - An account's default currency applies when the user picks the account. It never replaces the currency of a record being edited or a planned payment being opened.
+
+## Card payment and reconciliation
+
+- A card payment has one source account of type Cash, Bank, eWallet or Savings. Paying more than is owed is allowed; Card owed stops at zero.
+- Moving between Cash and Bank changes only the tracker and creates no record.
+- Unallocated counts every non-archived account flagged for reconciliation, whether or not it is included in totals.

@@ -79,6 +79,16 @@ object TrackerRules {
             }
         }
 
+    /** A withdrawal moves Bank to Cash and a deposit moves Cash to Bank. Neither is a ledger record. */
+    fun move(
+        amountMinor: Long,
+        fromBank: Boolean,
+    ): TrackerAmounts {
+        require(amountMinor > 0L) { "Enter a positive amount" }
+        val toCash = if (fromBank) amountMinor else -amountMinor
+        return TrackerAmounts(cashMinor = toCash, bankMinor = -toCash)
+    }
+
     /** Card owed cannot go below zero, so what is applied can be smaller than what was asked. */
     fun apply(
         balances: TrackerAmounts,

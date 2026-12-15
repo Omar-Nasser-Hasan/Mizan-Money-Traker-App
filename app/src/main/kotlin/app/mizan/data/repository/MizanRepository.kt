@@ -182,6 +182,11 @@ class MizanRepository
             }
         }
 
+        suspend fun moveTrackedCashBank(
+            amountMinor: Long,
+            fromBank: Boolean,
+        ) = database.withTransaction { tracker.moveBetweenCashAndBank(amountMinor, fromBank) }
+
         fun observeCurrencies(): Flow<List<CurrencyEntity>> = currencies.observeAll()
 
         fun observeCategories(kind: String): Flow<List<CategoryEntity>> = reference.observeCategories(kind)

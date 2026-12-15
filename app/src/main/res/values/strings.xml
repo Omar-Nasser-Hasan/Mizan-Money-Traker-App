@@ -100,4 +100,18 @@
     <string name="debt_received_into">Received into</string>
     <string name="debt_amount_lent">Amount lent</string>
     <string name="debt_amount_borrowed">Amount borrowed</string>
+    <string name="account_source_reconciliation_toggle">Include in Cash/Bank/Card reconciliation</string>
+    <string name="account_source_reconciliation_help">This controls which account balances are compared with Unallocated.</string>
+    <string name="payment_source_unallocated">Unallocated</string>
+    <string name="payment_source_edit_help">Set the tracked Cash, Bank and Card owed balances. Unallocated compares reconciled account balances with Cash + Bank − Card owed.</string>
+    <string name="payment_source_cancel">Cancel</string>
+    <string name="move_title">Move between cash &amp; bank</string>
+    <string name="move_withdraw">Withdraw</string>
+    <string name="move_deposit">Deposit</string>
+    <string name="move_amount_label">Amount to move · EGP</string>
+    <string name="move_withdraw_action">Withdraw from bank to cash</string>
+    <string name="move_deposit_action">Deposit cash to bank</string>
+    <string name="move_more_than_bank">That is more than the Bank balance.</string>
+    <string name="move_failed">The balances could not be updated.</string>
+    <string name="move_more_than_cash">That is more than the Cash balance.</string>
 </resources>

@@ -31,7 +31,8 @@ Overlapping entries may share one check and the same evidence. Do not repeat per
 - Duplicate a record and confirm the copy opens for editing with its values prefilled without posting automatically.
 - Open account detail, edit an account, and archive then undo on the phone; confirm each screen and restoration work.
 - Open a cash account with EGP and USD buckets; expect both currencies and EGP values on Home and Wealth.
-- Open a credit card and tap Pay card; expect a cash-to-card prefilled transfer that posts as a transfer.
+- Open a credit card and tap Pay card; expect only Cash and Bank accounts as sources, one transfer, a lower card balance, and lower Cash or Bank and Card owed on Stats.
+- On Stats → Balance, move money between cash and bank in both directions; expect an inline error above the available balance and no new record.
 - Use speech recognition on the phone and confirm recognized text opens review without posting automatically.
 - Reboot the phone and confirm scheduled reminders are rescheduled and delivered.
 - Use encrypted backups for seven days and confirm the rotating backups remain restorable without data loss.

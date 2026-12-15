@@ -39,12 +39,14 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.mizan.R
 import app.mizan.data.db.AccountBalanceRow
 import app.mizan.data.db.AccountEntity
 import app.mizan.data.db.AssetEntity
@@ -321,7 +323,7 @@ fun V2StatsScreen(
                     period = selectedPeriod,
                     repository = repository,
                     sourceBalances = sourceBalances ?: PaymentSourceBalanceEntity(),
-                    totalIncludedNonCardBalanceMinor = totalIncludedNonCardBalance(balances, accounts),
+                    reconciledLedgerNetMinor = reconciledLedgerNet(balances, accounts),
                     share = share,
                 )
             }
@@ -369,13 +371,14 @@ private fun AccountFilter(
 
 @Composable
 @Suppress("ktlint:standard:function-naming")
-private fun PaymentSourceBalancesCard(
+internal fun PaymentSourceBalancesCard(
     repository: MizanRepository,
     balances: PaymentSourceBalanceEntity,
-    totalIncludedNonCardBalanceMinor: Long,
+    reconciledLedgerNetMinor: Long,
     hideAmounts: Boolean,
 ) {
     var editing by remember { mutableStateOf(false) }
+    var moving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var cash by remember(editing, hideAmounts) { mutableStateOf(if (hideAmounts) "" else sourceAmountText(balances.cashMinor)) }
     var bank by remember(editing, hideAmounts) { mutableStateOf(if (hideAmounts) "" else sourceAmountText(balances.bankMinor)) }
@@ -385,7 +388,7 @@ private fun PaymentSourceBalancesCard(
     val creditMinor = (cardOwedAmount(credit) as? EntryAmount.Valid)?.minor
     val reconciliation =
         app.mizan.domain.stats.PaymentSourceBalancesCalculator.reconcile(
-            totalIncludedNonCardBalanceMinor,
+            reconciledLedgerNetMinor,
             balances.cashMinor,
             balances.bankMinor,
             balances.creditOwedMinor,
@@ -406,24 +409,30 @@ private fun PaymentSourceBalancesCard(
                     SourceBalanceCell("Bank", balances.bankMinor, hideAmounts, Modifier.weight(1f))
                     SourceBalanceCell("Card owed", balances.creditOwedMinor, hideAmounts, Modifier.weight(1f))
                 }
-                MzCard(Modifier.align(Alignment.End)) {
-                    Row(
-                        Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("Unallocated", style = MzTypography.labelCaps, color = LocalMzTokens.current.textDim)
-                        AmountText(reconciliation.unallocatedMinor, "EGP", hideAmounts = hideAmounts, textStyle = MzTypography.bodySmall)
-                    }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(
+                        stringResource(R.string.payment_source_unallocated),
+                        style = MzTypography.labelCaps,
+                        color = LocalMzTokens.current.textDim,
+                    )
+                    AmountText(
+                        reconciliation.unallocatedMinor,
+                        "EGP",
+                        hideAmounts = hideAmounts,
+                        textStyle = MzTypography.bodySmall,
+                        color = LocalMzTokens.current.textDim,
+                    )
                 }
+                MzButton(stringResource(R.string.move_title), { moving = true }, Modifier.fillMaxWidth(), MzButtonStyle.SECONDARY)
             }
         }
     }
+    if (moving) MoveMoneySheet(repository, balances, hideAmounts) { moving = false }
     if (editing) {
         MzSheet(onDismissRequest = { editing = false }) {
             Text("Edit cash, bank & card", style = MzTypography.title)
             Text(
-                "Set the cash, bank and card portions of your included account balances. Any remaining account balance stays unallocated.",
+                stringResource(R.string.payment_source_edit_help),
                 style = MzTypography.bodySmall,
             )
             MzInput(
@@ -461,7 +470,63 @@ private fun PaymentSourceBalancesCard(
                 Modifier.fillMaxWidth(),
                 enabled = cashMinor != null && bankMinor != null && creditMinor != null,
             )
+            MzButton(stringResource(R.string.payment_source_cancel), { editing = false }, Modifier.fillMaxWidth(), MzButtonStyle.GHOST)
         }
+    }
+}
+
+@Composable
+@Suppress("ktlint:standard:function-naming")
+private fun MoveMoneySheet(
+    repository: MizanRepository,
+    balances: PaymentSourceBalanceEntity,
+    hideAmounts: Boolean,
+    onDismiss: () -> Unit,
+) {
+    var fromBank by remember { mutableStateOf(true) }
+    var amount by remember { mutableStateOf("") }
+    var saving by remember { mutableStateOf(false) }
+    var failed by remember(amount, fromBank) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val parsed = EntryCalculator.parseNumber(amount, 2, AmountRange.POSITIVE)
+    val value = (parsed as? EntryAmount.Valid)?.minor
+    val tooMuch = value != null && value > if (fromBank) balances.bankMinor else balances.cashMinor
+    val tooMuchError = stringResource(if (fromBank) R.string.move_more_than_bank else R.string.move_more_than_cash)
+    val failedError = stringResource(R.string.move_failed)
+    val error =
+        amountInputError(parsed, "EGP", 2, numberOnly = true)
+            ?: tooMuchError.takeIf { tooMuch }
+            ?: failedError.takeIf { failed }
+    MzSheet(onDismissRequest = onDismiss) {
+        Text(stringResource(R.string.move_title), style = MzTypography.title)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MzChip(stringResource(R.string.move_withdraw), fromBank, { fromBank = true }, Modifier.weight(1f))
+            MzChip(stringResource(R.string.move_deposit), !fromBank, { fromBank = false }, Modifier.weight(1f))
+        }
+        MzInput(
+            amount,
+            { amount = it },
+            stringResource(R.string.move_amount_label),
+            errorText = error,
+            masked = hideAmounts,
+        )
+        MzButton(
+            stringResource(if (fromBank) R.string.move_withdraw_action else R.string.move_deposit_action),
+            {
+                val minor = value ?: return@MzButton
+                saving = true
+                scope.launch {
+                    runCatching { repository.moveTrackedCashBank(minor, fromBank) }
+                        .onSuccess { onDismiss() }
+                        .onFailure {
+                            failed = true
+                            saving = false
+                        }
+                }
+            },
+            Modifier.fillMaxWidth(),
+            enabled = !saving && value != null && !tooMuch,
+        )
     }
 }
 
@@ -488,14 +553,15 @@ internal fun cardOwedAmount(value: String): EntryAmount = EntryCalculator.parseN
 
 private fun sourceAmountMinor(value: String): Long? = (cashOrBankAmount(value) as? EntryAmount.Valid)?.minor
 
-private fun totalIncludedNonCardBalance(
+/** EGP value of the accounts the user includes in reconciliation; a card's debt is negative. */
+internal fun reconciledLedgerNet(
     balances: List<AccountBalanceRow>,
     accounts: List<AccountEntity>,
 ): Long {
-    val includedAccounts = accounts.filter { it.includeInTotals && it.type != "CREDIT_CARD" }.mapTo(hashSetOf()) { it.id }
+    val included = accounts.filter { it.includeInSourceReconciliation && !it.archived }.mapTo(hashSetOf()) { it.id }
     return balances
         .asSequence()
-        .filter { it.accountId in includedAccounts }
+        .filter { it.accountId in included }
         .fold(0L) { total, row ->
             val balanceMinor = Math.addExact(row.openingMinor, row.entryMinor)
             Math.addExact(total, MoneyMath.baseMinor(balanceMinor, row.decimals, BigDecimal(row.egpPerUnit)))
@@ -800,7 +866,7 @@ internal fun BalancePage(
     period: Period,
     repository: MizanRepository? = null,
     sourceBalances: PaymentSourceBalanceEntity? = null,
-    totalIncludedNonCardBalanceMinor: Long = 0,
+    reconciledLedgerNetMinor: Long = 0,
     share: (String, androidx.compose.ui.geometry.Rect) -> Unit,
 ) {
     var netWorth by remember { mutableStateOf(false) }
@@ -815,7 +881,7 @@ internal fun BalancePage(
     ) {
         if (repository != null && sourceBalances != null) {
             item {
-                PaymentSourceBalancesCard(repository, sourceBalances, totalIncludedNonCardBalanceMinor, hide)
+                PaymentSourceBalancesCard(repository, sourceBalances, reconciledLedgerNetMinor, hide)
             }
         }
         item {

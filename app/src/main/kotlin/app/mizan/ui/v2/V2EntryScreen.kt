@@ -48,6 +48,7 @@ import app.mizan.data.db.LabelEntity
 import app.mizan.data.db.PlannedPaymentEntity
 import app.mizan.data.db.RecordTemplateEntity
 import app.mizan.data.repository.MizanRepository
+import app.mizan.domain.ledger.AccountType
 import app.mizan.domain.ledger.EntryAmount
 import app.mizan.domain.ledger.EntryCalculator
 import app.mizan.domain.ledger.EntryPreset
@@ -66,6 +67,7 @@ import app.mizan.domain.ledger.TxnStatus
 import app.mizan.domain.money.MoneyMath
 import app.mizan.domain.plan.BudgetPeriod
 import app.mizan.domain.plan.budgetWindow
+import app.mizan.domain.stats.TrackerRules
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -113,12 +115,22 @@ fun V2EntryScreen(
     // Null until the user picks an account or a record is loaded, so late data never replaces either.
     var chosenAccountId by remember { mutableStateOf<String?>(null) }
     var chosenTargetId by remember { mutableStateOf<String?>(null) }
-    val paymentAccounts = accounts.filterNot { it.archived }
+    // A card payment comes from one Cash or Bank account and goes to that card.
+    val paysCard = presetTransferTargetId != null && kind == "TRANSFER"
+    val paymentAccounts =
+        accounts.filter { account ->
+            !account.archived &&
+                (!paysCard || AccountType.entries.firstOrNull { it.name == account.type } in TrackerRules.MONEY_ACCOUNTS)
+        }
     val accountId =
-        chosenAccountId
+        chosenAccountId?.takeIf { chosen -> !paysCard || paymentAccounts.any { it.id == chosen } }
             ?: lastAccountId?.takeIf { last -> paymentAccounts.any { it.id == last } }
             ?: paymentAccounts.firstOrNull()?.id.orEmpty()
-    val targetId = chosenTargetId ?: presetTransferTargetId ?: accounts.firstOrNull { it.id != accountId }?.id.orEmpty()
+    val targetId =
+        presetTransferTargetId.takeIf { paysCard }
+            ?: chosenTargetId
+            ?: presetTransferTargetId
+            ?: accounts.firstOrNull { it.id != accountId }?.id.orEmpty()
     var categoryId by remember(categories) {
         mutableStateOf(
             if (zakatPayment) {
@@ -628,7 +640,7 @@ fun V2EntryScreen(
             Text("Account", style = MzTypography.labelCaps)
         }
         item {
-            if (paymentAccounts.isEmpty() && kind == "EXPENSE") {
+            if (paymentAccounts.isEmpty() && (kind == "EXPENSE" || paysCard)) {
                 Text(
                     stringResource(app.mizan.R.string.entry_add_account),
                     style = MzTypography.bodySmall,
@@ -729,20 +741,22 @@ fun V2EntryScreen(
         if (kind == "TRANSFER") {
             item { Text("To account", style = MzTypography.labelCaps) }
             item {
-                AccountChips(accounts, targetId) {
+                AccountChips(accounts.filter { !paysCard || it.id == targetId }, targetId) {
                     chosenTargetId = it
                     chosenTargetCurrency = null
                 }
             }
-            item {
-                MzChip("Swap from and to", false, onClick = {
-                    val previousAccountId = accountId
-                    val previousCurrency = currency
-                    chosenAccountId = targetId
-                    chosenTargetId = previousAccountId
-                    chosenCurrency = targetCurrency
-                    chosenTargetCurrency = previousCurrency
-                })
+            if (!paysCard) {
+                item {
+                    MzChip("Swap from and to", false, onClick = {
+                        val previousAccountId = accountId
+                        val previousCurrency = currency
+                        chosenAccountId = targetId
+                        chosenTargetId = previousAccountId
+                        chosenCurrency = targetCurrency
+                        chosenTargetCurrency = previousCurrency
+                    })
+                }
             }
             if (targetBuckets.size > 1) {
                 item {

@@ -9,20 +9,20 @@ data class PaymentSourceReconciliation(
 )
 
 object PaymentSourceBalancesCalculator {
-    /** Card debt is a liability, so it is shown separately and never reduces unclassified account cash. */
+    /** Compares signed ledger balances with the tracker's Cash + Bank − Card owed. */
     fun reconcile(
-        includedNonCardAccountsMinor: Long,
+        includedLedgerNetMinor: Long,
         cashMinor: Long,
         bankMinor: Long,
         creditOwedMinor: Long,
     ): PaymentSourceReconciliation {
         require(creditOwedMinor >= 0) { "Credit card amount owed cannot be negative" }
-        val classified = Math.addExact(cashMinor, bankMinor)
+        val classified = Math.subtractExact(Math.addExact(cashMinor, bankMinor), creditOwedMinor)
         return PaymentSourceReconciliation(
             cashMinor = cashMinor,
             bankMinor = bankMinor,
             creditOwedMinor = creditOwedMinor,
-            unallocatedMinor = Math.subtractExact(includedNonCardAccountsMinor, classified),
+            unallocatedMinor = Math.subtractExact(includedLedgerNetMinor, classified),
         )
     }
 }

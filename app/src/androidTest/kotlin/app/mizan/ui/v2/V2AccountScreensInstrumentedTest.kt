@@ -9,6 +9,8 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -16,8 +18,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.mizan.data.db.FxRateEntity
@@ -258,13 +259,11 @@ class V2AccountScreensInstrumentedTest {
         compose.onNodeWithText("Add currency").assertIsDisplayed()
         saveCapture("new-account.png")
         compose.onNodeWithText("CREDIT CARD").performScrollTo().performClick()
-        compose.onNodeWithText("Credit limit (EGP)").performScrollTo().assertIsDisplayed()
-        repeat(3) {
-            compose.onRoot().performTouchInput { swipeUp() }
-            compose.waitForIdle()
+        // A lazy list: fields below the fold do not exist until the list scrolls to them.
+        listOf("Credit limit (EGP)", "Statement day", "Payment due day").forEach { field ->
+            compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(field))
+            compose.onNodeWithText(field).assertIsDisplayed()
         }
-        compose.onNodeWithText("Statement day").assertIsDisplayed()
-        compose.onNodeWithText("Payment due day").assertIsDisplayed()
         saveCapture("new-account-credit-card.png")
     }
 
