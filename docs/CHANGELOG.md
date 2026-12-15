@@ -1,5 +1,13 @@
 # Changelog
 
+## Charts: day-aligned comparison, scroll-friendly inspection, cheaper labels
+
+- Cash flow, previous period and same period last year are aligned by day (SPEC 7.3): day k of the earlier period sits at day k of the current one. A shorter earlier month holds its last cumulative value for the days it lacks and a longer one is cut, instead of being stretched across the chart. The current line stops at today.
+- Inspecting a chart point works the same on every chart: tap, long-press then drag, or drag sideways. A drag that starts vertical scrolls the page, so a chart no longer traps the finger.
+- The bar chart no longer applies its modifier twice, and its unused options (hide amounts, axis and point labels) are gone because nothing called them. Price history, savings and investment rate tiles, Home cash and account trends now show the date of the selected point; price history no longer forces its axis to zero.
+- Date labels are built only when a chart reads them (three axis ticks and the selected point), not for every day of a long range.
+- Tests: day alignment (domain), the aligned Cash flow series for a short and a long month, label count on a 9,800-day series, vertical swipe scroll, sideways drag and long-press inspection.
+
 ## Hide amounts everywhere, real currency decimals, exchange-rate age
 
 - Entry split lines, the split sheet (fixed amounts are shown in major units and masked), the Transfer market suggestion and the budget line no longer print raw minor units; they follow Hide amounts. Debt settlement and account chips and the repaid / remaining line do the same, and lot chips in record and asset detail use the same formatter.

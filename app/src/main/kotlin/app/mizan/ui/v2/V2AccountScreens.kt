@@ -192,6 +192,7 @@ fun V2AccountDetailScreen(
                         hideAmounts = hideAmounts,
                         chartHeight = 150.dp,
                         xAxisLabels = chartDateLabels((0L..29L).map { today.minusDays(29L - it) }),
+                        pointLabels = chartPointDateLabels((0L..29L).map { today.minusDays(29L - it) }),
                     )
                     Text(
                         if (hideAmounts) "30-day change · •••" else "30-day change · $changePct%",

@@ -365,6 +365,10 @@ private fun NetWorthHero(
                     chartDateLabels(
                         (0 until summary.cashSparkline.size).map { today.minusDays((summary.cashSparkline.lastIndex - it).toLong()) },
                     ),
+                pointLabels =
+                    chartPointDateLabels(
+                        (0 until summary.cashSparkline.size).map { today.minusDays((summary.cashSparkline.lastIndex - it).toLong()) },
+                    ),
             )
             androidx.compose.material3.Text(
                 stringResource(R.string.home_cash_flow_change, changeText(summary.cashFlowChange, hideAmounts)),

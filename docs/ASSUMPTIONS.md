@@ -1,5 +1,11 @@
 # Assumptions
 
+## Chart comparison and inspection
+
+- A shorter previous period keeps its last cumulative value for the remaining days. Holding the value is the only choice that keeps day k aligned without inventing data; the legend still names the period.
+- A vertical drag that starts on a chart scrolls the page; selecting a point needs a tap, a long press, or a drag that starts sideways. A page that cannot be scrolled away from a chart would be worse than one extra gesture.
+- Charts read date labels lazily: only the three axis ticks and the selected point are ever formatted.
+
 ## Currency decimals and rate age
 
 - `LocalCurrencyDecimals` is provided once above the app from the currencies table. Screens hosted without it (isolated tests) fall back to KWD 3, JPY 0, everything else 2.

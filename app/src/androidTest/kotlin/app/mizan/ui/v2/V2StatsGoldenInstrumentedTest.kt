@@ -133,7 +133,12 @@ class V2StatsGoldenInstrumentedTest {
         compose.setContent {
             val view = LocalView.current
             MizanTheme {
-                CashFlowPage(data, hide = false) { _, bounds -> bitmap.set(captureCardBitmap(view, bounds)) }
+                CashFlowPage(
+                    data,
+                    hide = false,
+                    share = { _, bounds -> bitmap.set(captureCardBitmap(view, bounds)) },
+                    chartPeriod = Period(LocalDate.parse("2026-03-01"), LocalDate.parse("2026-03-31")),
+                )
             }
         }
         compose.onNodeWithText("+EGP 1,400.00").assertIsDisplayed()

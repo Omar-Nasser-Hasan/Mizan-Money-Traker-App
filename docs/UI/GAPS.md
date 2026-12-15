@@ -39,10 +39,7 @@
 
 ## Open: Wealth inflation view and chart options (Step 4)
 
-- Chart day alignment: `MzMultiLine` draws the previous and last-year series over their own length (`MzCharts.kt:521`), so day indexes do not line up with the current series. SPEC 7.3 requires alignment by day index.
 - Wealth compares the full ledger lists against the inflation cache key during composition (`V2WealthScreen.kt:156`).
-- 'All' range builds about 9,800 date labels per chart; reduce to the visible ticks.
-- Chart options without a caller yet, to be wired in Step 4: `includeZeroBaseline`, `chartSlotCount`, and the bar chart's `hideAmounts`, `xAxisLabels` and `pointLabels`.
 
 ## Open: Entry and amount input follow-ups
 

@@ -141,6 +141,8 @@ fun V2StatsScreen(
     val outlookEnd = periodState.outlookEnd(today)
     val previous = StatPeriods.previous(selectedPeriod).through(today)
     val lastYear = StatPeriods.lastYear(selectedPeriod).through(today)
+    val fullPrevious = StatPeriods.previous(period)
+    val fullLastYear = StatPeriods.lastYear(period)
     val inputKey = "${rows.size}-${entries.size}-${accounts.size}-${balances.size}"
     var snapshotKey by remember { mutableStateOf<String?>(null) }
     var outlookKey by remember { mutableStateOf<String?>(null) }
@@ -168,6 +170,8 @@ fun V2StatsScreen(
         selectedPeriod,
         previous,
         lastYear,
+        fullPrevious,
+        fullLastYear,
         accountFilterId,
     ) {
         snapshotReady = false
@@ -194,6 +198,9 @@ fun V2StatsScreen(
                     accountFilterId,
                     debtRepaymentRows,
                     debtRateHistory,
+                    fullPrevious,
+                    fullLastYear,
+                    period.days,
                 )
             }
         snapshotKey = inputKey
@@ -309,7 +316,7 @@ fun V2StatsScreen(
         }
         when (page) {
             StatsPage.CASH_FLOW -> {
-                CashFlowPage(snapshot, hideAmounts, share)
+                CashFlowPage(snapshot, hideAmounts, share, period)
             }
 
             StatsPage.SPENDING -> {
@@ -321,6 +328,7 @@ fun V2StatsScreen(
                     snapshot = snapshot,
                     hide = hideAmounts,
                     period = selectedPeriod,
+                    chartPeriod = period,
                     repository = repository,
                     sourceBalances = sourceBalances ?: PaymentSourceBalanceEntity(),
                     reconciledLedgerNetMinor = reconciledLedgerNet(balances, accounts),
@@ -574,6 +582,7 @@ internal fun CashFlowPage(
     snapshot: StatsSnapshot,
     hide: Boolean,
     share: (String, androidx.compose.ui.geometry.Rect) -> Unit,
+    chartPeriod: Period,
 ) {
     var cumulative by rememberSaveable { mutableStateOf(true) }
     var metric by remember { mutableStateOf("Cash flow") }
@@ -619,7 +628,9 @@ internal fun CashFlowPage(
                         Modifier.fillMaxWidth(),
                         hideAmounts = hide,
                         chartHeight = 160.dp,
-                        xAxisLabels = chartDateLabels(snapshot.daily.map { it.first }),
+                        xAxisLabels = chartDateLabels((0 until chartPeriod.days).map { chartPeriod.start.plusDays(it.toLong()) }),
+                        pointLabels = chartPointDateLabels(snapshot.daily.map { it.first }),
+                        chartSlotCount = chartPeriod.days,
                     )
                 } else {
                     MzLineChart(
@@ -627,7 +638,9 @@ internal fun CashFlowPage(
                         Modifier.fillMaxWidth(),
                         hideAmounts = hide,
                         chartHeight = 160.dp,
-                        xAxisLabels = chartDateLabels(snapshot.daily.map { it.first }),
+                        xAxisLabels = chartDateLabels((0 until chartPeriod.days).map { chartPeriod.start.plusDays(it.toLong()) }),
+                        pointLabels = chartPointDateLabels(snapshot.daily.map { it.first }),
+                        chartSlotCount = chartPeriod.days,
                     )
                 }
             }
@@ -656,7 +669,9 @@ internal fun CashFlowPage(
                     modifier = Modifier.fillMaxWidth(),
                     hideAmounts = hide,
                     chartHeight = 160.dp,
-                    xAxisLabels = chartDateLabels(snapshot.daily.map { it.first }),
+                    xAxisLabels = chartDateLabels((0 until chartPeriod.days).map { chartPeriod.start.plusDays(it.toLong()) }),
+                    pointLabels = chartPointDateLabels((0 until chartPeriod.days).map { chartPeriod.start.plusDays(it.toLong()) }),
+                    chartSlotCount = chartPeriod.days,
                 )
                 MzToggle(compareLastYear, { compareLastYear = it }, "Compare with last year")
             }
@@ -864,6 +879,7 @@ internal fun BalancePage(
     snapshot: StatsSnapshot,
     hide: Boolean,
     period: Period,
+    chartPeriod: Period = period,
     repository: MizanRepository? = null,
     sourceBalances: PaymentSourceBalanceEntity? = null,
     reconciledLedgerNetMinor: Long = 0,
@@ -895,12 +911,15 @@ internal fun BalancePage(
                 val shownChange = if (netWorth) snapshot.netWorthChange else snapshot.balanceChange
                 Text(if (hide) "••••••" else amount(shownTrend.lastOrNull() ?: 0L), style = MzTypography.amountLarge)
                 Text("${changeText(shownChange, hide)} vs same day last month", color = tokens.income, style = MzTypography.bodySmall)
+                val trendDates = (0 until shownTrend.size).map { period.start.plusDays(it.toLong()) }
                 MzAreaChart(
                     shownTrend,
                     Modifier.fillMaxWidth(),
                     hideAmounts = hide,
                     chartHeight = 160.dp,
-                    xAxisLabels = chartDateLabels((0 until shownTrend.size).map { period.start.plusDays(it.toLong()) }),
+                    xAxisLabels = chartDateLabels((0 until chartPeriod.days).map { chartPeriod.start.plusDays(it.toLong()) }),
+                    pointLabels = chartPointDateLabels(trendDates),
+                    chartSlotCount = chartPeriod.days,
                 )
                 Text(
                     "Unrealized exchange gain or loss is shown in wealth, not income.",
@@ -1226,6 +1245,9 @@ internal data class StatsSnapshot(
             accountFilter: String?,
             debtRepayments: List<DebtRepaymentRow> = emptyList(),
             debtRates: List<FxRateEntity> = rates,
+            fullPrevious: Period = previous,
+            fullLastYear: Period = lastYear,
+            chartDays: Int = period.days,
         ): StatsSnapshot {
             val selectedAccounts = accountFilter?.split('|')?.toSet()
             val entriesByTransaction = entries.groupBy { it.txnId }
@@ -1256,8 +1278,8 @@ internal data class StatsSnapshot(
             val previousFlow = StatsEngine.cashFlow(records, previous)
             val lyFlow = StatsEngine.cashFlow(records, lastYear)
             val dayFlows = StatsEngine.dailyCashFlow(records, period).toList()
-            val prevDays = StatsEngine.dailyCashFlow(records, previous).values.toList()
-            val lyDays = StatsEngine.dailyCashFlow(records, lastYear).values.toList()
+            val previousFullDays = StatsEngine.dailyCashFlow(records, fullPrevious).values.toList()
+            val lastYearFullDays = StatsEngine.dailyCashFlow(records, fullLastYear).values.toList()
             val categories = StatsEngine.byCategory(records, period).toList().sortedByDescending { it.second }
             val previousCategories = StatsEngine.byCategory(records, previous)
             val categoryChanges = categories.associate { it.first to compare(it.second, previousCategories[it.first] ?: 0L) }
@@ -1318,27 +1340,33 @@ internal data class StatsSnapshot(
                     total +
                         selector(flow)
                 }.drop(1)
+
+            fun overDays(
+                flows: List<app.mizan.domain.stats.CashFlow>,
+                selector: (app.mizan.domain.stats.CashFlow) -> Long,
+            ) = app.mizan.domain.stats.DayAlignment
+                .cumulativeOverDays(cumulative(flows, selector), chartDays)
             val series =
                 listOf(
                     cumulative(dayFlows.map { it.second }, { it.netMinor }),
-                    cumulative(prevDays, { it.netMinor }),
-                    cumulative(lyDays, { it.netMinor }),
+                    overDays(previousFullDays, { it.netMinor }),
+                    overDays(lastYearFullDays, { it.netMinor }),
                     cumulative(
                         dayFlows.map {
                             it.second
                         },
                         { it.incomeMinor },
                     ),
-                    cumulative(prevDays, { it.incomeMinor }),
-                    cumulative(lyDays, { it.incomeMinor }),
+                    overDays(previousFullDays, { it.incomeMinor }),
+                    overDays(lastYearFullDays, { it.incomeMinor }),
                     cumulative(
                         dayFlows.map {
                             it.second
                         },
                         { it.expenseMinor },
                     ),
-                    cumulative(prevDays, { it.expenseMinor }),
-                    cumulative(lyDays, { it.expenseMinor }),
+                    overDays(previousFullDays, { it.expenseMinor }),
+                    overDays(lastYearFullDays, { it.expenseMinor }),
                 )
             val tradesByAsset = trades.filter { it.deletedAt == null }.groupBy { it.assetId }
 

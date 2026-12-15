@@ -268,6 +268,8 @@ fun V2AssetDetailScreen(
                                 Modifier.fillMaxWidth(),
                                 hideAmounts = hideAmounts,
                                 xAxisLabels = chartDateLabels(history.points.map { it.date }),
+                                pointLabels = chartPointDateLabels(history.points.map { it.date }),
+                                includeZeroBaseline = false,
                             )
                         } else {
                             Text(

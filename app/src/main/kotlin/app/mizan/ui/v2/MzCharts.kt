@@ -3,8 +3,8 @@ package app.mizan.ui.v2
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,24 +53,33 @@ data class MzDonutSlice(
     val color: Color,
 )
 
+/** Labels for a list of dates, formatted only when asked for: a chart reads three axis ticks and the selected point. */
+internal class LazyDateLabels(
+    private val dates: List<java.time.LocalDate>,
+    private val format: (java.time.LocalDate) -> String,
+) : AbstractList<String>() {
+    override val size: Int get() = dates.size
+
+    override fun get(index: Int): String = format(dates[index])
+}
+
 fun chartDateLabels(dates: List<java.time.LocalDate>): List<String> {
     if (dates.isEmpty()) return emptyList()
     val longRange =
         java.time.temporal.ChronoUnit.DAYS
             .between(dates.first(), dates.last()) >= 90L
-    val format =
+    val formatter =
         java.time.format.DateTimeFormatter
             .ofPattern(if (longRange) "MMM yyyy" else "MMM d", java.util.Locale.ENGLISH)
-    return dates.map { it.format(format) }
+    return LazyDateLabels(dates) { it.format(formatter) }
 }
 
-fun chartPointDateLabels(dates: List<java.time.LocalDate>): List<String> =
-    dates.map {
-        it.format(
-            java.time.format.DateTimeFormatter
-                .ofPattern("d MMM yyyy", java.util.Locale.ENGLISH),
-        )
-    }
+fun chartPointDateLabels(dates: List<java.time.LocalDate>): List<String> {
+    val formatter =
+        java.time.format.DateTimeFormatter
+            .ofPattern("d MMM yyyy", java.util.Locale.ENGLISH)
+    return LazyDateLabels(dates) { it.format(formatter) }
+}
 
 private fun selectionLabel(
     index: Int,
@@ -78,16 +87,33 @@ private fun selectionLabel(
     xAxisLabels: List<String>,
 ): String = pointLabels.getOrNull(index) ?: xAxisLabels.getOrNull(index).orEmpty()
 
-private fun relativeChartIndex(
-    selectedIndex: Int,
-    chartSlotCount: Int,
-    seriesSize: Int,
-): Int {
-    if (seriesSize <= 1 || chartSlotCount <= 1) return 0
-    return (selectedIndex.toFloat() * (seriesSize - 1) / (chartSlotCount - 1))
-        .roundToInt()
-        .coerceIn(0, seriesSize - 1)
-}
+/**
+ * Point inspection shared by every chart: a tap, a long press followed by a drag, or a drag that starts out horizontal
+ * selects the point under the finger. A drag that starts out vertical is left alone, so the page scrolls.
+ */
+private fun Modifier.chartInspection(
+    vararg keys: Any?,
+    indexAt: (x: Float, width: Float) -> Int?,
+    onSelect: (Int?) -> Unit,
+): Modifier =
+    this
+        .pointerInput(*keys) {
+            detectTapGestures { onSelect(indexAt(it.x, size.width.toFloat())) }
+        }.pointerInput(*keys) {
+            detectHorizontalDragGestures(
+                onDragStart = { onSelect(indexAt(it.x, size.width.toFloat())) },
+                onDragEnd = { onSelect(null) },
+                onDragCancel = { onSelect(null) },
+                onHorizontalDrag = { change, _ -> onSelect(indexAt(change.position.x, size.width.toFloat())) },
+            )
+        }.pointerInput(*keys) {
+            detectDragGesturesAfterLongPress(
+                onDragStart = { onSelect(indexAt(it.x, size.width.toFloat())) },
+                onDragEnd = { onSelect(null) },
+                onDragCancel = { onSelect(null) },
+                onDrag = { change, _ -> onSelect(indexAt(change.position.x, size.width.toFloat())) },
+            )
+        }
 
 private fun chartIndexAt(
     x: Float,
@@ -225,50 +251,17 @@ fun MzAreaChart(
                     Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .pointerInput(values, chartSlotCount) {
-                            detectDragGestures(
-                                onDragStart = { offset ->
-                                    if (values.isNotEmpty()) {
-                                        val index =
-                                            chartIndexAt(
-                                                offset.x,
-                                                size.width.toFloat(),
-                                                chartSlotCount,
-                                            ).coerceAtMost(values.lastIndex)
-                                        selectedIndex.value = index
-                                        onPointSelected(index)
-                                    }
-                                },
-                                onDrag = { change, _ ->
-                                    if (values.isNotEmpty()) {
-                                        val index =
-                                            chartIndexAt(
-                                                change.position.x,
-                                                size.width.toFloat(),
-                                                chartSlotCount,
-                                            ).coerceAtMost(values.lastIndex)
-                                        selectedIndex.value = index
-                                        onPointSelected(index)
-                                    }
-                                },
-                                onDragEnd = {
-                                    selectedIndex.value = null
-                                    onPointSelected(null)
-                                },
-                                onDragCancel = {
-                                    selectedIndex.value = null
-                                    onPointSelected(null)
-                                },
-                            )
-                        }.pointerInput(values, chartSlotCount) {
-                            detectTapGestures { offset ->
-                                if (values.isNotEmpty()) {
-                                    val index = chartIndexAt(offset.x, size.width.toFloat(), chartSlotCount).coerceAtMost(values.lastIndex)
-                                    selectedIndex.value = index
-                                    onPointSelected(index)
-                                }
-                            }
-                        },
+                        .chartInspection(
+                            values,
+                            chartSlotCount,
+                            indexAt = { x, width ->
+                                if (values.isEmpty()) null else chartIndexAt(x, width, chartSlotCount).coerceAtMost(values.lastIndex)
+                            },
+                            onSelect = {
+                                selectedIndex.value = it
+                                onPointSelected(it)
+                            },
+                        ),
             ) {
                 drawHorizontalGrid(tokens)
                 val points = points(values, scale, chartSlotCount)
@@ -330,31 +323,14 @@ fun MzLineChart(
                 Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .pointerInput(values, chartSlotCount) {
-                        detectDragGestures(
-                            onDragStart = { offset ->
-                                if (values.isNotEmpty()) {
-                                    selectedIndex.value =
-                                        chartIndexAt(offset.x, size.width.toFloat(), chartSlotCount).coerceAtMost(values.lastIndex)
-                                }
-                            },
-                            onDrag = { change, _ ->
-                                if (values.isNotEmpty()) {
-                                    selectedIndex.value =
-                                        chartIndexAt(change.position.x, size.width.toFloat(), chartSlotCount).coerceAtMost(values.lastIndex)
-                                }
-                            },
-                            onDragEnd = { selectedIndex.value = null },
-                            onDragCancel = { selectedIndex.value = null },
-                        )
-                    }.pointerInput(values, chartSlotCount) {
-                        detectTapGestures { offset ->
-                            if (values.isNotEmpty()) {
-                                selectedIndex.value =
-                                    chartIndexAt(offset.x, size.width.toFloat(), chartSlotCount).coerceAtMost(values.lastIndex)
-                            }
-                        }
-                    },
+                    .chartInspection(
+                        values,
+                        chartSlotCount,
+                        indexAt = { x, width ->
+                            if (values.isEmpty()) null else chartIndexAt(x, width, chartSlotCount).coerceAtMost(values.lastIndex)
+                        },
+                        onSelect = { selectedIndex.value = it },
+                    ),
             ) {
                 drawHorizontalGrid(tokens)
                 val chartPoints = points(values, slotCount = chartSlotCount)
@@ -394,47 +370,24 @@ fun MzBarChart(
     income: List<Long>,
     expense: List<Long>,
     modifier: Modifier = Modifier,
-    hideAmounts: Boolean = false,
-    xAxisLabels: List<String> = emptyList(),
-    pointLabels: List<String> = emptyList(),
 ) {
     val tokens = LocalMzTokens.current
     val selectedIndex = remember(income, expense) { mutableStateOf<Int?>(null) }
     Column(modifier.fillMaxWidth()) {
         Canvas(
             modifier =
-                modifier
+                Modifier
                     .fillMaxWidth()
                     .height(180.dp)
-                    .pointerInput(income, expense) {
-                        detectDragGesturesAfterLongPress(
-                            onDragStart = { offset ->
-                                val count = max(income.size, expense.size)
-                                if (count > 0) selectedIndex.value = ((offset.x / size.width) * count).toInt().coerceIn(0, count - 1)
-                            },
-                            onDrag = { change, _ ->
-                                val count = max(income.size, expense.size)
-                                if (count > 0) {
-                                    selectedIndex.value =
-                                        ((change.position.x / size.width) * count)
-                                            .toInt()
-                                            .coerceIn(0, count - 1)
-                                }
-                            },
-                            onDragEnd = { selectedIndex.value = null },
-                            onDragCancel = { selectedIndex.value = null },
-                        )
-                    }.pointerInput(income, expense) {
-                        detectTapGestures { offset ->
+                    .chartInspection(
+                        income,
+                        expense,
+                        indexAt = { x, width ->
                             val count = max(income.size, expense.size)
-                            if (count > 0) {
-                                selectedIndex.value =
-                                    ((offset.x / size.width) * count)
-                                        .toInt()
-                                        .coerceIn(0, count - 1)
-                            }
-                        }
-                    },
+                            if (count == 0 || width <= 0f) null else ((x / width) * count).toInt().coerceIn(0, count - 1)
+                        },
+                        onSelect = { selectedIndex.value = it },
+                    ),
         ) {
             val count = max(income.size, expense.size)
             if (count == 0) return@Canvas
@@ -456,22 +409,6 @@ fun MzBarChart(
                 drawLine(tokens.textDim, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
             }
         }
-        selectedIndex.value?.let { index ->
-            Text(
-                "${selectionLabel(index, pointLabels, xAxisLabels).takeIf { it.isNotBlank() }?.plus(" · ").orEmpty()}${if (hideAmounts) {
-                    "••••"
-                } else {
-                    "${compactMoney(
-                        income.getOrElse(index) { 0L },
-                    )} / ${compactMoney(expense.getOrElse(index) { 0L })} EGP"
-                }}",
-                color = tokens.text,
-                style = MzTypography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                maxLines = 1,
-                softWrap = false,
-            )
-        }
-        ChartXAxisLabels(xAxisLabels)
     }
 }
 
@@ -498,41 +435,32 @@ fun MzMultiLine(
                 Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .pointerInput(current, previous, lastYear, chartSlotCount) {
-                        detectDragGestures(
-                            onDragStart = { offset ->
-                                selectedIndex.value = chartIndexAt(offset.x, size.width.toFloat(), chartSlotCount)
-                            },
-                            onDrag = { change, _ ->
-                                selectedIndex.value = chartIndexAt(change.position.x, size.width.toFloat(), chartSlotCount)
-                            },
-                            onDragEnd = { selectedIndex.value = null },
-                            onDragCancel = { selectedIndex.value = null },
-                        )
-                    }.pointerInput(current, previous, lastYear, chartSlotCount) {
-                        detectTapGestures { offset ->
-                            selectedIndex.value = chartIndexAt(offset.x, size.width.toFloat(), chartSlotCount)
-                        }
-                    },
+                    .chartInspection(
+                        current,
+                        previous,
+                        lastYear,
+                        chartSlotCount,
+                        indexAt = { x, width -> chartIndexAt(x, width, chartSlotCount) },
+                        onSelect = { selectedIndex.value = it },
+                    ),
             ) {
                 val scale = scaleFor(all)
                 drawHorizontalGrid(tokens)
                 drawLineSeries(current, tokens.champagne, 2.dp.toPx(), scale, chartSlotCount)
-                drawLineSeries(previous, tokens.expense, 2.dp.toPx(), scale, previous.size)
-                lastYear?.let { drawLineSeries(it, tokens.income, 2.dp.toPx(), scale, it.size, dashed = true) }
+                drawLineSeries(previous, tokens.expense, 2.dp.toPx(), scale, chartSlotCount)
+                lastYear?.let { drawLineSeries(it, tokens.income, 2.dp.toPx(), scale, chartSlotCount, dashed = true) }
                 selectedIndex.value?.let { index ->
                     val currentPoints = points(current, scale, chartSlotCount)
-                    val previousPoints = points(previous, scale, previous.size)
-                    val lastYearSize = lastYear?.size ?: 0
-                    val lastYearPoints = lastYear?.let { points(it, scale, it.size) }
+                    val previousPoints = points(previous, scale, chartSlotCount)
+                    val lastYearPoints = lastYear?.let { points(it, scale, chartSlotCount) }
                     val x = if (chartSlotCount <= 1) size.width / 2f else size.width * index / (chartSlotCount - 1)
                     dimAfter(x, tokens)
                     drawLine(tokens.textDim, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
                     currentPoints.getOrNull(index)?.let { drawCircle(tokens.champagne, 4.dp.toPx(), it) }
-                    previousPoints.getOrNull(relativeChartIndex(index, chartSlotCount, previous.size))?.let {
+                    previousPoints.getOrNull(index)?.let {
                         drawCircle(tokens.expense, 4.dp.toPx(), it)
                     }
-                    lastYearPoints?.getOrNull(relativeChartIndex(index, chartSlotCount, lastYearSize))?.let {
+                    lastYearPoints?.getOrNull(index)?.let {
                         drawCircle(tokens.income, 4.dp.toPx(), it)
                     }
                 }
@@ -540,8 +468,8 @@ fun MzMultiLine(
         }
         selectedIndex.value?.let { index ->
             val currentValue = current.getOrNull(index)
-            val previousValue = previous.getOrNull(relativeChartIndex(index, chartSlotCount, previous.size))
-            val lastYearValue = lastYear?.getOrNull(relativeChartIndex(index, chartSlotCount, lastYear.size))
+            val previousValue = previous.getOrNull(index)
+            val lastYearValue = lastYear?.getOrNull(index)
             Column(Modifier.padding(start = 86.dp, top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 val label = selectionLabel(index, pointLabels, xAxisLabels)
                 if (label.isNotBlank()) Text(label, color = tokens.textDim, style = MzTypography.labelCaps)

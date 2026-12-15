@@ -349,6 +349,7 @@ internal fun V2StatsReportsPage(
                         "Savings rate",
                         data.savingsRate,
                         data.savingsSeries,
+                        data.rateSeriesDates,
                         null,
                         stringResource(
                             R.string.reports_saved_from_income,
@@ -362,6 +363,7 @@ internal fun V2StatsReportsPage(
                         "Invest rate",
                         data.investRate,
                         data.investSeries,
+                        data.rateSeriesDates,
                         investmentRateTargetBps,
                         stringResource(
                             R.string.reports_invested_from_income,
@@ -509,6 +511,7 @@ private fun RateTile(
     label: String,
     rate: Long?,
     history: List<Long>,
+    dates: List<java.time.LocalDate>,
     target: Long?,
     detail: String,
     hideAmounts: Boolean,
@@ -525,7 +528,9 @@ private fun RateTile(
             Modifier.fillMaxWidth(),
             hideAmounts = hideAmounts,
             chartHeight = 82.dp,
-            xAxisLabels = listOf("6 mo ago", "Today"),
+            xAxisLabels = chartDateLabels(dates),
+            pointLabels = chartPointDateLabels(dates),
+            formatValue = ::percent,
         )
     }
 }
