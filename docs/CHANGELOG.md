@@ -1,5 +1,10 @@
 # Changelog
 
+## Count every table in backups
+
+- Backups now count the rows of goals, goal links and contributions, holdings, lots and price snapshots, so a restore checks them too; before, those six tables were restored without a count check. Backups made earlier have no such counts and still restore; only the tables they list are checked.
+- A test compares the counted tables with the database's own table list, so a new table left out of the backup counts fails the build.
+
 ## Block duplicating linked records
 
 - Duplicate on a loan, borrowing, repayment or a buy or sale posted from a holding now shows a message and creates nothing; a copy used to carry the debt or lot link and change the balances twice. Plain records duplicate as before, and the repository refuses linked records too.

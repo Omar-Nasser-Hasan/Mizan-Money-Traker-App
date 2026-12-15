@@ -179,6 +179,10 @@
 - Records linked to a holding lot (a buy or sale posted from a holding) are not editable in Entry. The Edit actions on the record detail show a message, Entry shows the same message with a Back button, and the repository refuses to replace such a record, so no caller can bypass it. Duplicating them is blocked separately.
 - Duplicating a record linked to a debt or to a holding lot is blocked with a message, in the record detail and in the repository. A copy would carry the link, so the debt or the lot would count it twice. Plain records duplicate as before.
 
+## Backup row counts
+
+- The row counts in a backup cover every table of the database. A test compares the list with the schema, so adding a table without counting it fails. Older backups lack the counts of tables added later; restoring one checks only the tables it lists.
+
 ## Card payment and reconciliation
 
 - A card payment has one source account of type Cash, Bank, eWallet or Savings. Paying more than is owed is allowed; Card owed stops at zero.

@@ -4,6 +4,7 @@ package app.mizan.data
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.mizan.data.backup.BACKUP_TABLES
 import app.mizan.data.backup.BackupArchive
 import app.mizan.data.db.AppDatabase
 import org.junit.Assert.assertArrayEquals
@@ -61,6 +62,26 @@ class BackupArchiveInstrumentedTest {
         } finally {
             context.deleteDatabase(DATABASE_NAME)
             privateFiles.deleteRecursively()
+        }
+    }
+
+    /** A table added to the schema but left out of the backup counts must fail here, not silently skip verification. */
+    @Test
+    fun backup_counts_cover_every_table_of_the_database() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "mizan-table-list-${java.util.UUID.randomUUID()}.db"
+        val database = Room.databaseBuilder(context, AppDatabase::class.java, name).allowMainThreadQueries().build()
+        try {
+            val actual =
+                database.openHelper.readableDatabase
+                    .query(
+                        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' " +
+                            "AND name NOT LIKE 'room\\_%' ESCAPE '\\' AND name != 'android_metadata'",
+                    ).use { cursor -> generateSequence { if (cursor.moveToNext()) cursor.getString(0) else null }.toList() }
+            assertEquals(actual.sorted(), BACKUP_TABLES.sorted())
+        } finally {
+            database.close()
+            context.deleteDatabase(name)
         }
     }
 
@@ -152,6 +173,12 @@ class BackupArchiveInstrumentedTest {
         db.execSQL("INSERT INTO record_labels VALUES ('txn','label')")
         db.execSQL("INSERT INTO payment_source_balances VALUES ('manual',700,-800,900)")
         db.execSQL("INSERT INTO tracker_effects VALUES ('txn',-100,0,0)")
+        db.execSQL("INSERT INTO assets VALUES ('asset','Gold','GOLD','21K','EGP','g','0',0,1,1,'BAR','DERIVED')")
+        db.execSQL("INSERT INTO asset_transactions VALUES ('lot','asset','BUY','2026-10-16','1','100',0,10000,'txn','note',NULL)")
+        db.execSQL("INSERT INTO price_snapshots VALUES ('asset:EGP','asset','100','EGP',1,'manual',1)")
+        db.execSQL("INSERT INTO goals VALUES ('goal','Emergency',100000,NULL,'star','#111111','ACTIVE',1)")
+        db.execSQL("INSERT INTO goal_links VALUES ('goal','account','asset',50)")
+        db.execSQL("INSERT INTO goal_contributions VALUES ('contribution','goal','2026-10-16',5000,'note')")
         db.execSQL(
             "INSERT INTO inbox_drafts (id, source, sender, amountMinor, currency, kind, occurredAt, receivedAt, rawMessage, status) " +
                 "VALUES ('draft','SMS','bank',NULL,'EGP','EXPENSE',1,1,'raw','PENDING')",
@@ -189,7 +216,18 @@ class BackupArchiveInstrumentedTest {
     private companion object {
         const val DATABASE_NAME = "mizan-backup-test.db"
         val PASSPHRASE = "test backup passphrase".toCharArray()
-        val NEW_TABLES = listOf("payment_source_balances", "tracker_effects", "inbox_drafts")
+        val NEW_TABLES =
+            listOf(
+                "payment_source_balances",
+                "tracker_effects",
+                "inbox_drafts",
+                "assets",
+                "asset_transactions",
+                "price_snapshots",
+                "goals",
+                "goal_links",
+                "goal_contributions",
+            )
         val TABLES =
             listOf(
                 "currencies",
@@ -215,6 +253,12 @@ class BackupArchiveInstrumentedTest {
                 "payment_source_balances",
                 "tracker_effects",
                 "inbox_drafts",
+                "assets",
+                "asset_transactions",
+                "price_snapshots",
+                "goals",
+                "goal_links",
+                "goal_contributions",
             )
     }
 }

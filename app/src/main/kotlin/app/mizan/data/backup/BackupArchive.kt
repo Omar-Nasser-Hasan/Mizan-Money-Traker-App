@@ -214,33 +214,38 @@ class BackupArchive(
                     ?.toIntOrNull()
                     ?.let { table to it }
             }.toMap()
-
-    private companion object {
-        val BACKUP_TABLES =
-            listOf(
-                "currencies",
-                "fx_rates",
-                "accounts",
-                "account_buckets",
-                "categories",
-                "labels",
-                "payees",
-                "income_sources",
-                "split_templates",
-                "split_lines",
-                "record_templates",
-                "budgets",
-                "planned_payments",
-                "planned_occurrences",
-                "debts",
-                "budget_alerts",
-                "transactions",
-                "entries",
-                "attachments",
-                "record_labels",
-                "payment_source_balances",
-                "tracker_effects",
-                "inbox_drafts",
-            )
-    }
 }
+
+/** Every table of the database. A table missing here is restored but never counted, so the table-list test compares it with the schema. */
+internal val BACKUP_TABLES =
+    listOf(
+        "currencies",
+        "fx_rates",
+        "accounts",
+        "account_buckets",
+        "categories",
+        "labels",
+        "payees",
+        "income_sources",
+        "split_templates",
+        "split_lines",
+        "record_templates",
+        "budgets",
+        "planned_payments",
+        "planned_occurrences",
+        "debts",
+        "budget_alerts",
+        "transactions",
+        "entries",
+        "attachments",
+        "record_labels",
+        "payment_source_balances",
+        "tracker_effects",
+        "inbox_drafts",
+        "assets",
+        "asset_transactions",
+        "price_snapshots",
+        "goals",
+        "goal_links",
+        "goal_contributions",
+    )
