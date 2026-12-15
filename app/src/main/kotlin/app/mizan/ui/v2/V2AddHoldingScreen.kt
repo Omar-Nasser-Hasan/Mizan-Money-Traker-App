@@ -26,8 +26,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.mizan.R
 import app.mizan.data.repository.MizanRepository
 import app.mizan.domain.assets.Asset
 import app.mizan.domain.assets.AssetTransaction
@@ -44,6 +47,7 @@ fun V2AddHoldingScreen(
     repository: MizanRepository,
     onSaved: () -> Unit,
 ) {
+    val uiResources = LocalContext.current.resources
     val currencies by remember(repository) { repository.observeCurrencies() }.collectAsStateWithLifecycle(emptyList())
     val accounts by remember(repository) { repository.observeAccounts() }.collectAsStateWithLifecycle(emptyList())
     val balances by remember(repository) { repository.observeAccountBalances() }.collectAsStateWithLifecycle(emptyList())
@@ -82,12 +86,12 @@ fun V2AddHoldingScreen(
             item {
                 MzCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Add holding", style = MzTypography.title)
-                        Text("Track gold, shares, funds, or another investment.", style = MzTypography.bodySmall)
+                        Text(stringResource(R.string.holding_add_holding), style = MzTypography.title)
+                        Text(stringResource(R.string.holding_track_gold_shares_funds_or_another), style = MzTypography.bodySmall)
                     }
                 }
             }
-            item { Text("Type", style = MzTypography.bodySmall) }
+            item { Text(stringResource(R.string.account_type), style = MzTypography.bodySmall) }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     AssetType.entries.chunked(2).forEach { row ->
@@ -103,9 +107,16 @@ fun V2AddHoldingScreen(
                     }
                 }
             }
-            item { OutlinedTextField(name, { name = it }, label = { Text("Name") }, modifier = Modifier.fillMaxWidth()) }
+            item {
+                OutlinedTextField(
+                    name,
+                    { name = it },
+                    label = { Text(stringResource(R.string.p13_name)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             if (selectedType == AssetType.GOLD) {
-                item { Text("Gold form", style = MzTypography.bodySmall) }
+                item { Text(stringResource(R.string.holding_gold_form), style = MzTypography.bodySmall) }
                 item {
                     MzChipRow {
                         listOf("GRAM", "BAR", "COIN").forEach { form ->
@@ -120,7 +131,7 @@ fun V2AddHoldingScreen(
                         }
                     }
                 }
-                item { Text("Karat", style = MzTypography.bodySmall) }
+                item { Text(stringResource(R.string.holding_karat), style = MzTypography.bodySmall) }
                 item {
                     MzChipRow {
                         listOf("24K", "21K", "18K").forEach { value ->
@@ -138,28 +149,40 @@ fun V2AddHoldingScreen(
                     OutlinedTextField(
                         identifier,
                         { identifier = it.uppercase() },
-                        label = { Text(if (selectedType == AssetType.STOCK) "EGX ticker" else "Symbol or identifier") },
+                        label = {
+                            Text(
+                                if (selectedType ==
+                                    AssetType.STOCK
+                                ) {
+                                    stringResource(R.string.holding_egx_ticker)
+                                } else {
+                                    stringResource(R.string.holding_symbol_or_identifier)
+                                },
+                            )
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
             item {
                 Text(
-                    "Price mode · ${priceMode.lowercase().replaceFirstChar(Char::uppercase)}" +
-                        if (priceMode == "AUTO") " · Daleelak gold prices" else "",
+                    stringResource(
+                        if (priceMode == "AUTO") R.string.holding_price_mode_daleelak else R.string.holding_price_mode,
+                        priceMode.lowercase().replaceFirstChar(Char::uppercase),
+                    ),
                     style = MzTypography.bodySmall,
                 )
             }
             item {
                 MzChipRow {
                     if (selectedType == AssetType.GOLD) {
-                        MzChip("Auto", priceMode == "AUTO", { priceMode = "AUTO" })
-                        MzChip("Manual", priceMode == "MANUAL", { priceMode = "MANUAL" })
-                        if (karat != "21K") MzChip("Derived", true, { priceMode = "DERIVED" })
+                        MzChip(stringResource(R.string.price_source_auto), priceMode == "AUTO", { priceMode = "AUTO" })
+                        MzChip(stringResource(R.string.holding_manual), priceMode == "MANUAL", { priceMode = "MANUAL" })
+                        if (karat != "21K") MzChip(stringResource(R.string.price_source_derived), true, { priceMode = "DERIVED" })
                     } else {
-                        MzChip("Manual", true, { priceMode = "MANUAL" })
+                        MzChip(stringResource(R.string.holding_manual), true, { priceMode = "MANUAL" })
                         Text(
-                            "Automatic EGX and fund prices are unavailable; saved manual prices remain on screen.",
+                            stringResource(R.string.holding_automatic_egx_and_fund_prices_are),
                             style = MzTypography.bodySmall,
                         )
                     }
@@ -168,7 +191,9 @@ fun V2AddHoldingScreen(
             item {
                 var expanded by remember { mutableStateOf(false) }
                 androidx.compose.foundation.layout.Box {
-                    MzButton("Quote currency · $quoteCurrency", { expanded = true }, Modifier.fillMaxWidth(), MzButtonStyle.SECONDARY)
+                    MzButton(stringResource(R.string.holding_quote_currency, quoteCurrency), {
+                        expanded = true
+                    }, Modifier.fillMaxWidth(), MzButtonStyle.SECONDARY)
                     DropdownMenu(expanded, { expanded = false }) {
                         enabledCurrencies.forEach { currency ->
                             DropdownMenuItem(
@@ -183,10 +208,10 @@ fun V2AddHoldingScreen(
                 }
             }
             item {
-                MzToggle(alreadyOwned, { alreadyOwned = it }, "I already own this holding")
+                MzToggle(alreadyOwned, { alreadyOwned = it }, stringResource(R.string.holding_i_already_own_this_holding))
             }
             if (alreadyOwned) {
-                item { Text("Acquisition details", style = MzTypography.labelCaps) }
+                item { Text(stringResource(R.string.holding_acquisition_details), style = MzTypography.labelCaps) }
                 item {
                     val unit =
                         when {
@@ -195,17 +220,39 @@ fun V2AddHoldingScreen(
                             selectedType == AssetType.STOCK -> "shares"
                             else -> "units"
                         }
-                    MzInput(quantity, { quantity = it }, "Quantity ($unit)")
+                    MzInput(quantity, { quantity = it }, stringResource(R.string.holding_quantity, unit))
                 }
-                item { MzInput(purchaseUnitPrice, { purchaseUnitPrice = it }, "Purchase price per unit · $quoteCurrency") }
-                item { MzInput(purchaseTotalPaid, { purchaseTotalPaid = it }, "Total amount paid · $quoteCurrency") }
-                item { MzInput(purchaseDate, { purchaseDate = it }, "Purchase date · YYYY-MM-DD") }
-                item { MzInput(currentUnitPrice, { currentUnitPrice = it }, "Current market price per unit · $quoteCurrency") }
                 item {
-                    MzToggle(purchaseAlreadyRecorded, { purchaseAlreadyRecorded = it }, "The purchase cash is already in my ledger")
+                    MzInput(
+                        purchaseUnitPrice,
+                        { purchaseUnitPrice = it },
+                        stringResource(R.string.holding_purchase_price_per_unit, quoteCurrency),
+                    )
+                }
+                item {
+                    MzInput(
+                        purchaseTotalPaid,
+                        { purchaseTotalPaid = it },
+                        stringResource(R.string.holding_total_amount_paid, quoteCurrency),
+                    )
+                }
+                item { MzInput(purchaseDate, { purchaseDate = it }, stringResource(R.string.holding_purchase_date_yyyy_mm_dd)) }
+                item {
+                    MzInput(
+                        currentUnitPrice,
+                        { currentUnitPrice = it },
+                        stringResource(R.string.holding_current_market_price_per_unit, quoteCurrency),
+                    )
+                }
+                item {
+                    MzToggle(
+                        purchaseAlreadyRecorded,
+                        { purchaseAlreadyRecorded = it },
+                        stringResource(R.string.holding_the_purchase_cash_is_already_in),
+                    )
                 }
                 if (!purchaseAlreadyRecorded) {
-                    item { Text("Purchase account", style = MzTypography.labelCaps) }
+                    item { Text(stringResource(R.string.holding_purchase_account), style = MzTypography.labelCaps) }
                     item {
                         Row(
                             Modifier.horizontalScroll(rememberScrollState()),
@@ -222,7 +269,7 @@ fun V2AddHoldingScreen(
         }
         MzActionBar {
             MzButton(
-                "Save holding",
+                stringResource(R.string.holding_save_holding),
                 {
                     val title = name.trim()
                     val symbol = if (selectedType == AssetType.GOLD) karat else identifier.trim()
@@ -232,7 +279,7 @@ fun V2AddHoldingScreen(
                     val currentPriceValue = runCatching { BigDecimal(currentUnitPrice) }.getOrNull()
                     val parsedDate = runCatching { LocalDate.parse(purchaseDate) }.getOrNull()
                     if (title.isEmpty() || symbol.isEmpty() || quoteCurrency !in enabledCurrencies.map { it.code }) {
-                        error = "Enter a name and identifier, and choose an enabled currency."
+                        error = uiResources.getString(R.string.holding_enter_a_name_and_identifier_and)
                     } else if (
                         alreadyOwned &&
                         (
@@ -247,11 +294,11 @@ fun V2AddHoldingScreen(
                                 parsedDate == null
                         )
                     ) {
-                        error = "Enter a positive quantity and prices, and a valid purchase date."
+                        error = uiResources.getString(R.string.holding_enter_a_positive_quantity_and_prices)
                     } else if (
                         alreadyOwned && !purchaseAlreadyRecorded && cashAccounts.none { it.id == accountId }
                     ) {
-                        error = "Choose an account that holds $quoteCurrency."
+                        error = uiResources.getString(R.string.entry_debt_account_currency, quoteCurrency)
                     } else {
                         error = null
                         scope.launch {
@@ -304,7 +351,7 @@ fun V2AddHoldingScreen(
                                                 .longValueExact()
                                         val rate =
                                             requireNotNull(repository.effectiveRate(quoteCurrency, dateValue)) {
-                                                "No booking rate for $quoteCurrency on $dateValue."
+                                                uiResources.getString(R.string.holding_no_booking_rate_for_on, quoteCurrency, dateValue)
                                             }
                                         repository.postAssetTrade(
                                             AssetTransaction(
@@ -326,7 +373,7 @@ fun V2AddHoldingScreen(
                                     }
                                 }
                                 onSaved()
-                            }.onFailure { failure -> error = failure.message ?: "Could not save the holding." }
+                            }.onFailure { failure -> error = uiResources.getString(R.string.holding_could_not_save_the_holding) }
                         }
                     }
                 },

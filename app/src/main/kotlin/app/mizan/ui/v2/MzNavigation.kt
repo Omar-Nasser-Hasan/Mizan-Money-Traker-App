@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mizan contributors
 package app.mizan.ui.v2
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,25 +24,29 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.mizan.R
 
 data class MzNavItem(
     val label: String,
     val icon: String,
+    @StringRes val labelRes: Int,
 )
 
 val MzRootNavItems =
     listOf(
-        MzNavItem("Home", "account_balance_wallet"),
-        MzNavItem("Records", "receipt_long"),
-        MzNavItem("Stats", "monitoring"),
-        MzNavItem("Plan", "pie_chart"),
-        MzNavItem("Wealth", "savings"),
+        MzNavItem("Home", "account_balance_wallet", R.string.ui_home),
+        MzNavItem("Records", "receipt_long", R.string.ui_records),
+        MzNavItem("Stats", "monitoring", R.string.ui_stats),
+        MzNavItem("Plan", "pie_chart", R.string.ui_plan),
+        MzNavItem("Wealth", "savings", R.string.ui_wealth),
     )
 
 @Composable
@@ -87,6 +92,7 @@ fun MzBottomNav(
             ) {
                 items.forEach { item ->
                     val selected = item.label == selectedLabel
+                    val label = stringResource(item.labelRes)
                     Column(
                         modifier =
                             Modifier
@@ -94,13 +100,13 @@ fun MzBottomNav(
                                 .heightIn(min = 64.dp)
                                 .clip(MzShapes.utility)
                                 .clickable(role = Role.Tab) { onSelected(item.label) }
-                                .semantics { contentDescription = item.label },
+                                .semantics { contentDescription = label },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        MzIcon(item.icon, item.label, tint = if (selected) tokens.accentText else tokens.textDim, size = 22.sp)
+                        MzIcon(item.icon, label, tint = if (selected) tokens.accentText else tokens.textDim, size = 22.sp)
                         Text(
-                            item.label,
+                            label,
                             color = if (selected) tokens.accentText else tokens.textDim,
                             style = MzTypography.labelCaps.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium),
                         )
@@ -121,7 +127,7 @@ fun MzBottomNav(
 fun MzFab(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    contentDescription: String = "Add record",
+    contentDescription: String = stringResource(R.string.ui_add_record),
 ) {
     val tokens = LocalMzTokens.current
     Surface(

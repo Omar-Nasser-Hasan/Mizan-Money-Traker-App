@@ -22,10 +22,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.mizan.R
 import app.mizan.data.db.AssetEntity
 import app.mizan.data.db.PriceSnapshotEntity
 import app.mizan.data.repository.MizanRepository
@@ -40,6 +43,7 @@ fun V2PricesScreen(
     hideAmounts: Boolean,
     onAddHolding: () -> Unit,
 ) {
+    val uiResources = LocalContext.current.resources
     val assets by remember(repository) { repository.observeAssets() }.collectAsStateWithLifecycle(emptyList())
     val prices by remember(repository) { repository.observeLatestPrices() }.collectAsStateWithLifecycle(emptyList())
     val goldQuote = prices.firstOrNull { it.key == "GOLD_21K" }
@@ -57,27 +61,39 @@ fun V2PricesScreen(
         item {
             MzCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Update prices", style = MzTypography.title)
-                    Text("Saved prices stay available when providers are offline.", style = MzTypography.bodySmall)
+                    Text(stringResource(R.string.p13_update_prices), style = MzTypography.title)
+                    Text(stringResource(R.string.prices_saved_prices_stay_available_when_providers), style = MzTypography.bodySmall)
                     if (goldQuote == null) {
-                        Text("No saved 21K gold price", style = MzTypography.bodySmall, color = LocalMzTokens.current.warning)
+                        Text(
+                            stringResource(R.string.prices_no_saved_21k_gold_price),
+                            style = MzTypography.bodySmall,
+                            color = LocalMzTokens.current.warning,
+                        )
                     } else {
                         Text(
-                            "${if (hideAmounts) "••••" else goldQuote.price} EGP/g · ${goldQuote.source}",
+                            stringResource(
+                                R.string.prices_gold_per_gram_source,
+                                if (hideAmounts) "••••" else goldQuote.price,
+                                goldQuote.source,
+                            ),
                             style = MzTypography.bodySmall,
                         )
                         Text(priceAgeText(goldQuote.asOf), style = MzTypography.bodySmall, color = LocalMzTokens.current.textDim)
                         if (isStale(goldQuote.asOf)) {
-                            Text("Stale · last-known price retained", style = MzTypography.bodySmall, color = LocalMzTokens.current.warning)
+                            Text(
+                                stringResource(R.string.prices_stale_last_known_price_retained),
+                                style = MzTypography.bodySmall,
+                                color = LocalMzTokens.current.warning,
+                            )
                         }
                     }
                     Text(
-                        "Indicative dealer aggregation; confirm the price with the seller before trading.",
+                        stringResource(R.string.prices_indicative_dealer_aggregation_confirm_the_price),
                         style = MzTypography.bodySmall,
                         color = LocalMzTokens.current.textDim,
                     )
                     Text(
-                        "Daleelak (getdaleelak.com)",
+                        stringResource(R.string.prices_daleelak_getdaleelak_com),
                         modifier = Modifier.clickable { uriHandler.openUri("https://getdaleelak.com") },
                         style = MzTypography.bodySmall,
                         color = LocalMzTokens.current.champagne,
@@ -86,7 +102,7 @@ fun V2PricesScreen(
                         OutlinedTextField(
                             goldPrice,
                             { goldPrice = it },
-                            label = { Text("21K buy price · EGP per gram") },
+                            label = { Text(stringResource(R.string.prices_21k_buy_price_egp_per_gram)) },
                             modifier = Modifier.weight(1f),
                             visualTransformation =
                                 if (hideAmounts) {
@@ -96,28 +112,36 @@ fun V2PricesScreen(
                                 },
                         )
                         MzButton(
-                            "Save",
+                            stringResource(R.string.p13_save),
                             {
                                 runCatching { BigDecimal(goldPrice) }.getOrNull()?.let { value ->
                                     scope.launch {
                                         runCatching { repository.saveManualGold21Price(value) }
-                                            .onFailure { refreshMessage = it.message ?: "Could not save price." }
-                                            .onSuccess { refreshMessage = "21K saved; 24K, 18K, and gold pound derived." }
+                                            .onFailure { refreshMessage = uiResources.getString(R.string.prices_could_not_save_price) }
+                                            .onSuccess {
+                                                refreshMessage =
+                                                    uiResources.getString(
+                                                        R.string.prices_21k_saved_24k_18k_and_gold,
+                                                    )
+                                            }
                                     }
-                                } ?: run { refreshMessage = "Enter a valid 21K price." }
+                                } ?: run { refreshMessage = uiResources.getString(R.string.prices_enter_a_valid_21k_price) }
                             },
                             style = MzButtonStyle.SECONDARY,
                         )
                     }
                     MzButton(
-                        if (refreshing) "Updating…" else "Update from Daleelak",
+                        if (refreshing) stringResource(R.string.prices_updating) else stringResource(R.string.prices_update_from_daleelak),
                         {
                             refreshing = true
                             scope.launch {
                                 repository
                                     .refreshGoldPrices()
-                                    .onSuccess { refreshMessage = "Prices updated." }
-                                    .onFailure { refreshMessage = "Update failed; saved prices are retained." }
+                                    .onSuccess { refreshMessage = uiResources.getString(R.string.prices_prices_updated) }
+                                    .onFailure {
+                                        refreshMessage =
+                                            uiResources.getString(R.string.prices_update_failed_saved_prices_are_retained)
+                                    }
                                 refreshing = false
                             }
                         },
@@ -132,18 +156,25 @@ fun V2PricesScreen(
         item {
             MzCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Gold price ratios", style = MzTypography.title)
+                    Text(stringResource(R.string.prices_gold_price_ratios), style = MzTypography.title)
                     listOf("GOLD_24K", "GOLD_18K", "GOLD_POUND").forEach { key ->
                         val quote = prices.firstOrNull { it.key == key }
                         PriceLine(key.removePrefix("GOLD_"), quote, hideAmounts)
                     }
-                    Text("24K = 24/21 · 18K = 18/21 · pound = 8 × 21K", style = MzTypography.bodySmall)
+                    Text(stringResource(R.string.prices_24k_24_21_18k_18_21), style = MzTypography.bodySmall)
                 }
             }
         }
-        item { Text("Other holdings", style = MzTypography.title) }
+        item { Text(stringResource(R.string.prices_other_holdings), style = MzTypography.title) }
         if (assets.isEmpty()) {
-            item { MzEmptyState("No holdings", "Add a holding to track its latest price.", "Add holding", onAddHolding) }
+            item {
+                MzEmptyState(
+                    stringResource(R.string.asset_no_holdings),
+                    stringResource(R.string.prices_add_a_holding_to_track_its),
+                    stringResource(R.string.holding_add_holding),
+                    onAddHolding,
+                )
+            }
         } else {
             items(assets, key = AssetEntity::id) { asset ->
                 val key = assetPriceKey(asset)
@@ -160,7 +191,7 @@ fun V2PricesScreen(
                     ManualAssetPriceRow(asset, quote, hideAmounts) { price ->
                         scope.launch {
                             runCatching { repository.saveManualPrice(asset.id, price, asset.quoteCurrency) }
-                                .onFailure { refreshMessage = it.message ?: "Could not save price." }
+                                .onFailure { refreshMessage = uiResources.getString(R.string.prices_could_not_save_price) }
                         }
                     }
                 }
@@ -168,7 +199,7 @@ fun V2PricesScreen(
         }
         item {
             Text(
-                "EGX and fund automatic quotes are unavailable; Manual prices remain the source until a supported provider exists.",
+                stringResource(R.string.prices_egx_and_fund_automatic_quotes_are),
                 style = MzTypography.bodySmall,
                 color = LocalMzTokens.current.textDim,
             )
@@ -196,14 +227,14 @@ private fun ManualAssetPriceRow(
                     )
                 }
                 if (quote != null && isStale(quote.asOf)) {
-                    Text("Stale", style = MzTypography.bodySmall, color = LocalMzTokens.current.warning)
+                    Text(stringResource(R.string.prices_stale), style = MzTypography.bodySmall, color = LocalMzTokens.current.warning)
                 }
             }
             if (quote != null) PriceLine(quote.source, quote, hideAmounts)
             OutlinedTextField(
                 value,
                 { value = it },
-                label = { Text("Manual price · ${asset.quoteCurrency} per ${asset.unit}") },
+                label = { Text(stringResource(R.string.prices_manual_price_per, asset.quoteCurrency, asset.unit)) },
                 modifier = Modifier.fillMaxWidth(),
                 visualTransformation =
                     if (hideAmounts) {
@@ -213,7 +244,7 @@ private fun ManualAssetPriceRow(
                     },
             )
             MzButton(
-                "Save price",
+                stringResource(R.string.prices_save_price),
                 { runCatching { BigDecimal(value) }.getOrNull()?.let(onSave) },
                 Modifier.fillMaxWidth(),
                 MzButtonStyle.SECONDARY,
@@ -244,9 +275,10 @@ private fun PriceLine(
     }
 }
 
+@Composable
 private fun priceAgeText(asOf: Long): String {
     val hours = Duration.between(Instant.ofEpochMilli(asOf), Instant.now()).toHours().coerceAtLeast(0)
-    return if (hours < 24) "$hours h old" else "${hours / 24} d old"
+    return if (hours < 24) stringResource(R.string.asset_h_old, hours) else stringResource(R.string.prices_d_old, hours / 24)
 }
 
 private fun isStale(asOf: Long): Boolean = Duration.between(Instant.ofEpochMilli(asOf), Instant.now()).toHours() >= 2
@@ -258,19 +290,20 @@ private fun assetPriceKey(asset: AssetEntity): String =
         else -> "GOLD_${asset.symbolOrKarats.uppercase()}"
     }
 
+@Composable
 private fun goldPriceMode(
     asset: AssetEntity,
     quote: PriceSnapshotEntity?,
 ): String =
     when {
-        quote == null && asset.priceMode == "DERIVED" -> "Derived"
+        quote == null && asset.priceMode == "DERIVED" -> stringResource(R.string.price_source_derived)
 
-        quote == null && asset.priceMode == "MANUAL" -> "Manual"
+        quote == null && asset.priceMode == "MANUAL" -> stringResource(R.string.holding_manual)
 
         quote?.isManual == true && quote.source.contains("21K", ignoreCase = true) &&
-            (asset.goldForm == "COIN" || asset.symbolOrKarats.uppercase() != "21K") -> "Derived"
+            (asset.goldForm == "COIN" || asset.symbolOrKarats.uppercase() != "21K") -> stringResource(R.string.price_source_derived)
 
-        quote?.isManual == true -> "Manual"
+        quote?.isManual == true -> stringResource(R.string.holding_manual)
 
-        else -> "Auto"
+        else -> stringResource(R.string.price_source_auto)
     }

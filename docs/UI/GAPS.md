@@ -1,56 +1,39 @@
 # Design/backend gaps
 
-| Design element | Backend state | Decision | Size |
+Each open row names a reason and a target: **Phase 2** (the next build phase) or **Later** (not scheduled). Closed rows stay for one release in "Closed in Step 5".
+
+## Open
+
+| Design element | Backend state | Reason | Target |
 | --- | --- | --- | --- |
-| Record detail edit/duplicate | dedicated detail route, duplicate, edit and soft-delete actions are implemented; confirmed edits still require the reconciliation confirmation. Debt records keep their kind and debt when edited, and records linked to a debt or a holding lot cannot be duplicated; lot-linked records are edited from the holding | keep the current action flow; verify additional transaction kinds as they enter the editor | S |
-| Templates management | P13 split/source/record template CRUD is implemented | retained | M |
-| More hub | P13 hub routes to real settings, Zakat, import, export and Trash screens | retained | S |
-| Custom/all-time period selector | Records sheet supports day, week, month, year, custom and all-time; day/week default anchors are set to today | implemented for Records; stats screens must use the same shared period state | S |
-| Account detail and card detail | live buckets, current EGP valuation, trend, recent records, card utilization/billing, Fix balance ADJUSTMENT and prefilled Pay card transfer are implemented; see P6 screenshots and tests | implemented; physical-phone visual pass remains a manual check | S |
-| New/Edit account | multi-currency opening balances, enabled-currency picker, palette, type, opening date, totals toggle, card terms and archive Undo are implemented | implemented; physical-phone visual pass remains a manual check | S |
-| Budget spending breakdown | budget totals and category/payee breakdown use the shared expense rows | implemented in Plan budget cards with calculator coverage | S |
-| P9 Plan manual review | repository, calculation, and reminder scheduling tests cover the Plan flow | verify visual behavior and alert delivery on a physical phone; see `docs/PHONE_CHECKLIST.md` | S |
-| Goal detail | P10 detail sheet includes links, manual contributions, pause and delete | retained | M |
-| Credit auto-debit | explicitly forbidden by RULES | hide | S |
-| AI insight copy | explicitly mock-only | hide | S |
-| Avatar/status bars/pound glyph | explicitly mock-only | hide/use real system insets and ISO amount text | S |
-| Investment asset buy from Wallet import | preview classifies but write flow absent | build confirmation/write flow after sample is supplied | L |
-| Zakat automatic aggregation | P13 repository projections populate calculator inputs | retained with explicit user review | M |
-| Charts’ Breakdown/Analytics tabs | explicitly mock-only | hide | S |
-| Offline/error/skeleton variants | current interface supplies loading/empty and provider-stale states; some Room observers still lack explicit retry UI | Room-flow retry remains a known polish gap | L |
-| Records scroll performance | API 37 Pixel_7_Pro AVD, 5,000 seeded transactions, repeated full-list flings: latest run p50 38 ms / p95 77 ms / 40.11% janky frames | not accepted at 60 Hz; no further emulator fling measurements in P15; physical-phone acceptance is in PHONE_CHECKLIST | L |
-| Stats 50k / 500 ms screen budget | One existing domain benchmark covers 50k aggregation; UI golden tests cover values and filtering, not full-device render latency | phone verification is listed in `docs/PHONE_CHECKLIST.md`; do not infer device acceptance from the emulator | M |
-| Stats Outlook and Reports | Existing forecast, recurrence, StatsEngine, and CreditMath calculators are wired in V2; custom report tests/screenshots cover the golden fixture | implemented; on-device visual confirmation is listed in `docs/PHONE_CHECKLIST.md` | M |
-| Reports guide thresholds | No user-specific investing target or DTI ceiling is persisted | show documented 15% and 35% reference markers until preferences are added | S |
-| V2 Stats error/offline variants | Flows supply loading and populated/empty values; the new reports do not yet surface Room flow errors | add screen-level error/retry presentation in a later polish pass | S |
+| Investment asset buy from Wallet import | The preview classifies it; the write flow is absent | Needs a real Wallet sample with asset rows before the format can be trusted | Later |
+| Offline/error/skeleton variants | Loading, empty and stale-price states exist; several Room observers have no retry UI | Needs one shared error/retry pattern, not per-screen patches | Phase 2 |
+| V2 Stats error/offline variants | Flows supply loading and values; the reports do not show Room flow errors | Same shared pattern as the row above | Phase 2 |
+| Records scroll performance | API 37 Pixel_7_Pro AVD, 5,000 records, repeated flings: p50 38 ms, p95 77 ms, 40.11% janky frames | Emulator numbers are not a device result; not accepted at 60 Hz | Phase 2, on a phone (`PHONE_CHECKLIST.md`) |
+| Stats 50k / 500 ms screen budget | A domain benchmark covers 50k aggregation; UI tests cover values only | Render latency can only be judged on a phone | Phase 2, on a phone |
+| Wealth cold first open | About 40 main-thread stalls over 100 ms on the emulator with 20,000 records; the warm path is fine | Cause not investigated | Phase 2 |
+| One view model per screen (SPEC 3.1) | Only Wealth has one; other screens calculate in composables | A large refactor that should not ride along with fixes | Phase 2 |
+| Hand-formatted amounts | Fixed 2 decimals and no Hide amounts: `V2StatsScreen.kt:1163` (`amount`), `V2SplitSetupScreen.kt:71`, `V2TemplatesSettings.kt:165`, chart readouts (`MzCharts.kt` `compactMoney`, `chartExactMoney`) | Template fixed amounts and chart readouts predate `AmountText`; a Hide amounts leak is a privacy gap | Phase 2 |
+| Currency decimals from fixed lists | `SmsParser.kt`, `VoiceParser.kt`, `VoiceDraftPoster.kt`, `MizanImport.kt`, `WalletCsvImporter.kt` and the Stats source balances use KWD 3, JPY 0, else 2, not the currencies table | Correct for the seeded currencies; wrong only for a currency added later | Phase 2 |
+| Loose number reading | Import quantity and unit price (`MizanImport.kt`) and onboarding percentages (`OnboardingSetup.kt`) use `toBigDecimal` | They are quantities and percentages, not money; a strict reader needs its own rules | Phase 2 |
+| Wallet float artifacts | A value such as `1047.6099999999999` is rejected and blocks the whole import | Owner decision pending: round, or ask the user | Phase 2 |
+| Amount typing hint | "1," and "1,00" show a grouping error while the number is still being typed | Cosmetic | Later |
+| Reports guide thresholds | No investing target or DTI ceiling is stored | Shows the documented 15% and 35% markers until preferences exist | Later |
+| P9 Plan, account and Stats visuals | Calculations and screens are tested | Visual check, alert delivery, TalkBack and phone install need a physical phone | Phase 2, on a phone |
+| Google Drive backup | Setup information only; no uploader or OAuth client | Needs your Google Cloud project (`docs/BLOCKERS.md`) | Later |
+| Stocks and funds prices | Manual only | SPIKE-S1 approved no automatic provider | Later |
+| Baseline profile | Curated, not generated or measured on a device | Needs a macrobenchmark on a phone | Phase 2 |
+| Screenshot capture in headless emulator runs | Tests that save a screenshot with `captureToImage` (6 files under `androidTest/.../ui/v2`) were reported to fail with a PixelCopy error when the emulator runs without a window | Emulator limit, not an app bug. The Step 5 full run used a windowed emulator and did not reproduce it, so the failing tests were not identified, and no skip rule was added | Phase 2 |
+| Reminder receiver export | `DailyReminderReceiver` is exported for its own action and BOOT_COMPLETED, so another app can make it check reminders | Harmless (it only posts Mizan's own reminders) but wider than needed | Phase 2 |
 
-## P13
+## Closed in Step 5
 
-- Google Drive upload and cloud restore are unavailable until the OAuth project/client is supplied and authorization/upload code is configured; see docs/BLOCKERS.md and docs/DRIVE_SETUP.md. The row opens setup information and does not pretend a connection exists.
-- Stocks/funds remain manual because SPIKE-S1 did not approve an automatic provider; Data sources explains this and opens real price editing.
+- Entry messages, import row errors and the other hard-coded English text are string resources; raw exception messages no longer reach the screen.
+- Delete debt is a separate destructive-style button, apart from Save and Cancel.
+- Record detail edit/duplicate, templates, More hub, period selector, account detail, New/Edit account, budget breakdown, goal detail, Stats Outlook and Reports, Zakat aggregation: implemented, with only the phone checks above.
+- Hidden on purpose (the designs were mock-only or forbidden by RULES): credit auto-debit, AI insight copy, avatar, status bars, pound glyph, chart Breakdown/Analytics tabs, the next-payday allocation card.
 
-## P15 release decisions
+## Release decisions (P15)
 
-- Removed the old UI, interface preference, route browser and unused standalone routes for sheets now hosted inline. A stale unsupported saved path offers Return Home. Domain/data classes and ledger semantics remain intact.
-- Mock avatar, fake status bars, pound glyph, credit auto-debit text, invented AI insights, next-payday allocation card and extra chart tabs remain hidden because the designs use fabricated or unsupported behavior.
-- Google Drive remains setup information while the existing OAuth/uploader blocker is unresolved; auto stock/fund prices remain manual after the provider spike. No live backend or financial values are simulated.
-- The P15 layout matrix covers dark phone, light landscape and true-black tablet constraints, each at 1.3x text, using real Room-backed screens. This is a rendering/crash gate; physical TalkBack, visual clipping and phone acceptance remain in PHONE_CHECKLIST.md.
-- The baseline profile is a curated startup class/method profile, packaged by AGP; it has not been generated or validated against a physical-device macrobenchmark. Performance acceptance remains pending the phone checklist, regardless of the provisional emulator result.
-
-## Open: Step 4 follow-ups
-
-- Amounts formatted by hand with a fixed 2 decimals, not checked for Hide amounts or the currency's decimals: `V2AssetDetailScreen.kt:897` (signed profit text), `V2StatsScreen.kt:561` and `:1115`, `V2SplitSetupScreen.kt:71`, `V2TemplatesSettings.kt:165`. Chart readouts (`MzCharts.kt` `compactMoney` and `chartExactMoney`) also assume 2 decimals for the EGP base.
-- Wealth on a cold first open still has about 40 main-thread stalls over 100 ms on the emulator (20,000 records); the warm path improved. The cause was not investigated.
-- Only Wealth has a view model; SPEC 3.1 asks for one per screen. Other screens still collect and calculate in composables.
-- Entry's save messages and several labels are still hard-coded English (Step 5).
-- Step 5 UX: on the debt form `Delete debt` is a ghost button in the bottom bar between `Save changes` and `Cancel`, styled like `Cancel` with 4 dp between the buttons. It is not visibly destructive and sits right under Save. The confirmation dialog and Undo are unchanged. Give it a destructive style and more separation, or move it out of the bar.
-
-## Open: Entry and amount input follow-ups
-
-Line numbers are as of the commit "Prove Step 2b rules and note follow-ups".
-
-- Step 2c: currency decimals come from fixed lists, not the currencies table: `SmsParser.kt:241`, `VoiceParser.kt:52`, `VoiceDraftPoster.kt:26`, `MizanImport.kt:271`, `WalletCsvImporter.kt:124` and the Stats source balances (`V2StatsScreen.kt:485`).
-- Step 2c: loose parsing remains for import quantity and unit price (`MizanImport.kt:124-125`) and onboarding percentages (`OnboardingSetup.kt:62`).
-- Step 2c, owner decision pending: a Wallet float artifact such as `1047.6099999999999`, or extra trailing zeros, is rejected and blocks the whole all-or-nothing import.
-- Step 5: Entry messages (`V2EntryScreen.kt` save path) and import row errors (`MizanImport.kt`, `WalletCsvImporter.kt`, `ImportAmounts.kt`) are hard-coded English, not string resources.
-- Later: "1," and "1,00" show a grouping error while the number is still being typed.
+- The old UI, interface preference and route browser are gone; a stale saved path offers Return Home. Domain and ledger semantics are unchanged.
+- No live backend or financial value is simulated. The P15 layout matrix covers dark phone, light landscape and true-black tablet at 1.3x text as a rendering and crash gate, not a phone acceptance.

@@ -1,9 +1,7 @@
 // Copyright (c) 2026 Mizan contributors
 package app.mizan.domain.ports
 
-import app.mizan.domain.ledger.LedgerPosting
 import app.mizan.domain.ledger.TxnKind
-import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 
 data class RecordQuery(
@@ -21,23 +19,3 @@ data class RecordQuery(
     val amountMax: Long? = null,
     val search: String? = null,
 )
-
-data class PageRequest(
-    val offset: Int,
-    val limit: Int,
-)
-
-data class Page<T>(
-    val values: List<T>,
-    val total: Int,
-)
-
-interface LedgerRepository {
-    suspend fun post(posting: LedgerPosting)
-
-    suspend fun softDelete(transactionId: String)
-
-    suspend fun restore(transactionId: String)
-
-    fun observeRecordCount(query: RecordQuery): Flow<Int>
-}

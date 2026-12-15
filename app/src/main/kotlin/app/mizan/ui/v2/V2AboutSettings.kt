@@ -50,7 +50,7 @@ fun V2AboutScreen(repository: MizanRepository) {
                     V2SettingRow("open_in_new", "ExchangeRate-API") {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.exchangerate-api.com")))
                     }
-                    V2SettingRow("open_in_new", "Daleelak") {
+                    V2SettingRow("open_in_new", stringResource(R.string.v2aboutset_daleelak)) {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://getdaleelak.com")))
                     }
                 }

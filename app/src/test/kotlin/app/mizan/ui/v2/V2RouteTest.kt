@@ -18,7 +18,7 @@ class V2RouteTest {
                 .size,
         )
         V2Route.destinations.forEach { route ->
-            assertNotNull("${route.title} is missing from route lookup", V2Route.fromPath(route.path))
+            assertNotNull("${route.path} is missing from route lookup", V2Route.fromPath(route.path))
         }
     }
 

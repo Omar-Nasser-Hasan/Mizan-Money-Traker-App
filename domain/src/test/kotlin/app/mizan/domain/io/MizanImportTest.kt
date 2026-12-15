@@ -241,8 +241,8 @@ class MizanImportTest {
 
         assertEquals(0, preview.events.size)
         assertEquals(2, preview.errors.size)
-        assertTrue(preview.errors.any { it.contains("Missing asset_id") })
-        assertTrue(preview.errors.any { it.contains("Debt direction") })
+        assertTrue(preview.errors.any { it.fault == ImportFault.MISSING_FIELD && it.subject == "asset_id" })
+        assertTrue(preview.errors.any { it.fault == ImportFault.DEBT_DIRECTION_INVALID })
     }
 
     @Test fun `an amount with bad grouping fails its row without echoing it`() {
@@ -258,8 +258,8 @@ class MizanImportTest {
         assertEquals(2, preview.rowsWithErrors)
         assertEquals(
             listOf(
-                "Row 3: amount uses commas other than as thousands separators",
-                "Row 4: amount must be more than zero",
+                ImportIssue(ImportFault.AMOUNT_BAD_GROUPING, row = 3, subject = "amount"),
+                ImportIssue(ImportFault.AMOUNT_NOT_POSITIVE, row = 4, subject = "amount"),
             ),
             preview.errors,
         )

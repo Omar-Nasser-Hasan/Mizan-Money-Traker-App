@@ -98,6 +98,7 @@ fun V2EntryScreen(
     onOpenVoice: () -> Unit = {},
     onDone: () -> Unit,
 ) {
+    val uiResources = LocalContext.current.resources
     val investmentAccountRequired = stringResource(app.mizan.R.string.entry_investment_account_required)
     val accounts by remember(repository) { repository.observeAccounts() }.collectAsStateWithLifecycle(emptyList())
     val currencies by remember(repository) { repository.observeCurrencies() }.collectAsStateWithLifecycle(emptyList())
@@ -405,7 +406,7 @@ fun V2EntryScreen(
         paymentType = PaymentType.CASH
         status = TxnStatus.CLEARED
         duplicateConfirmed = false
-        message = "Ready for another ${kind.lowercase()}."
+        message = uiResources.getString(R.string.entry_ready_for_another, kind.lowercase())
     }
 
     val debtAccountCurrencyMessage = stringResource(R.string.entry_debt_account_currency, currency)
@@ -415,19 +416,19 @@ fun V2EntryScreen(
         val decimals = decimalsOrNull ?: return
         val current =
             account ?: run {
-                message = "Choose an account for this payment source."
+                message = uiResources.getString(R.string.entry_choose_an_account_for_this_payment)
                 return
             }
         val rate = bookingRateOverride ?: repository.effectiveRate(currency, bookedDate)
         if (rate == null) {
-            message = "No booking rate is available for $currency on $bookedDate"
+            message = uiResources.getString(R.string.p15_voice_missing_rate, currency, bookedDate)
             return
         }
         val bookedAt =
             runCatching {
                 LocalDateTime.of(bookedDate, LocalTime.parse(timeText)).atZone(ZoneId.of("Africa/Cairo")).toInstant()
             }.getOrElse {
-                message = "Enter time as HH:mm"
+                message = uiResources.getString(R.string.entry_enter_time_as_hh_mm)
                 return
             }
         val payeeId = payees.firstOrNull { it.name.equals(payeeQuery.trim(), ignoreCase = true) }?.id
@@ -435,7 +436,7 @@ fun V2EntryScreen(
             repository.isPossibleDuplicate(current.id, amount, payeeId, bookedAt, currency)
         ) {
             duplicateConfirmed = true
-            message = "Possible duplicate. Tap Save again to post it."
+            message = uiResources.getString(R.string.entry_possible_duplicate_tap_save_again_to)
             return
         }
         duplicateConfirmed = false
@@ -543,16 +544,16 @@ fun V2EntryScreen(
                 else -> {
                     val destination =
                         target ?: run {
-                            message = "Choose another account"
+                            message = uiResources.getString(R.string.entry_choose_another_account)
                             return
                         }
                     if (current.id == destination.id && currency == targetCurrency) {
-                        message = "Choose a different account or currency"
+                        message = uiResources.getString(R.string.entry_choose_a_different_account_or_currency)
                         return
                     }
                     val targetRate =
                         targetBookingRateOverride ?: repository.effectiveRate(targetCurrency, bookedDate) ?: run {
-                            message = "No booking rate is available for $targetCurrency"
+                            message = uiResources.getString(R.string.entry_no_booking_rate_is_available_for, targetCurrency)
                             return
                         }
                     val targetDecimals = targetDecimalsOrNull ?: return
@@ -640,7 +641,14 @@ fun V2EntryScreen(
         LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = MzSpacing.sideMargin)) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(MzSpacing.gutter)) {
-                    Column { MzButton("Mic · Voice entry", onOpenVoice, Modifier.fillMaxWidth(), MzButtonStyle.GHOST) }
+                    Column {
+                        MzButton(
+                            stringResource(R.string.entry_mic_voice_entry),
+                            onOpenVoice,
+                            Modifier.fillMaxWidth(),
+                            MzButtonStyle.GHOST,
+                        )
+                    }
                     Column {
                         if (debtRecord) {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -679,7 +687,7 @@ fun V2EntryScreen(
                     }
                     if (recordTemplates.isNotEmpty()) {
                         Column {
-                            MzChip("Templates", false, { showRecordTemplates = true })
+                            MzChip(stringResource(R.string.p13_templates), false, { showRecordTemplates = true })
                         }
                     }
                     Column {
@@ -724,13 +732,13 @@ fun V2EntryScreen(
                         })
                     }
                     if (kind == "EXPENSE" || kind == "INVESTMENT") {
-                        Column { Text("Paid with", style = MzTypography.labelCaps) }
+                        Column { Text(stringResource(R.string.trade_paid_with), style = MzTypography.labelCaps) }
                         Column {
                             MzChipRow {
                                 listOf(
-                                    PaymentType.CASH to "Cash",
-                                    PaymentType.DEBIT to "Debit card",
-                                    PaymentType.CREDIT to "Credit card",
+                                    PaymentType.CASH to stringResource(R.string.trade_method_cash),
+                                    PaymentType.DEBIT to stringResource(R.string.entry_debit_card),
+                                    PaymentType.CREDIT to stringResource(R.string.entry_credit_card),
                                 ).forEach { (candidate, label) ->
                                     MzChip(label, paymentType == candidate, { paymentType = candidate })
                                 }
@@ -757,17 +765,20 @@ fun V2EntryScreen(
                             }
                         }
                     } else if (kind == "INCOME") {
-                        Column { Text("Received into", style = MzTypography.labelCaps) }
+                        Column { Text(stringResource(R.string.trade_received_into), style = MzTypography.labelCaps) }
                         Column {
                             MzChipRow {
-                                listOf(PaymentType.CASH to "Cash", PaymentType.DEBIT to "Bank").forEach { (candidate, label) ->
+                                listOf(
+                                    PaymentType.CASH to stringResource(R.string.trade_method_cash),
+                                    PaymentType.DEBIT to stringResource(R.string.trade_method_bank),
+                                ).forEach { (candidate, label) ->
                                     MzChip(label, paymentType == candidate, { paymentType = candidate })
                                 }
                             }
                         }
                     }
                     Column {
-                        Text("Account", style = MzTypography.labelCaps)
+                        Text(stringResource(R.string.p13_account), style = MzTypography.labelCaps)
                     }
                     Column {
                         if (paymentAccounts.isEmpty() && (kind == "EXPENSE" || paysCard)) {
@@ -789,7 +800,7 @@ fun V2EntryScreen(
                         }
                     }
                     if (kind == "EXPENSE") {
-                        Column { Text("Category", style = MzTypography.labelCaps) }
+                        Column { Text(stringResource(R.string.p13_category), style = MzTypography.labelCaps) }
                         Column {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 MzChipRow {
@@ -798,7 +809,7 @@ fun V2EntryScreen(
                                     }
                                 }
                                 MzButton(
-                                    "Browse all categories",
+                                    stringResource(R.string.entry_browse_all_categories),
                                     { showCategoryPicker = true },
                                     Modifier.fillMaxWidth(),
                                     MzButtonStyle.GHOST,
@@ -808,7 +819,10 @@ fun V2EntryScreen(
                         if (wouldOverdraw) {
                             Column {
                                 Text(
-                                    "${account?.name ?: "This account"} will go below zero. Allowed",
+                                    stringResource(
+                                        R.string.entry_account_below_zero,
+                                        account?.name ?: stringResource(R.string.entry_this_account),
+                                    ),
                                     color = LocalMzTokens.current.warning,
                                     style = MzTypography.bodySmall,
                                 )
@@ -828,11 +842,11 @@ fun V2EntryScreen(
                     Column {
                         MzChipRow {
                             MzChip(bookedDate.toString(), false, { showDatePicker = true })
-                            MzChip("More", showMore, { showMore = true })
+                            MzChip(stringResource(R.string.p13_more), showMore, { showMore = true })
                         }
                     }
                     if (kind == "INCOME") {
-                        Column { Text("Source", style = MzTypography.labelCaps) }
+                        Column { Text(stringResource(R.string.entry_source), style = MzTypography.labelCaps) }
                         Column {
                             MzChipRow {
                                 sources.forEach { source ->
@@ -848,16 +862,25 @@ fun V2EntryScreen(
                                 }
                             }
                         }
-                        Column { Text("Split", style = MzTypography.labelCaps) }
+                        Column { Text(stringResource(R.string.entry_split), style = MzTypography.labelCaps) }
                         Column {
                             MzChipRow {
                                 MzChip(
                                     templates.firstOrNull { it.id == templateId }?.name
-                                        ?: if (customSplitLines != null) "Custom" else "All to ${account?.name ?: "account"}",
+                                        ?: if (customSplitLines !=
+                                            null
+                                        ) {
+                                            stringResource(R.string.entry_custom)
+                                        } else {
+                                            stringResource(
+                                                R.string.entry_all_to,
+                                                account?.name ?: stringResource(R.string.entry_account_fallback),
+                                            )
+                                        },
                                     true,
                                     { showSplitSheet = true },
                                 )
-                                MzChip("Templates", false, { showSplitSheet = true })
+                                MzChip(stringResource(R.string.p13_templates), false, { showSplitSheet = true })
                             }
                         }
                         if (allocations.isNotEmpty()) {
@@ -876,7 +899,7 @@ fun V2EntryScreen(
                         }
                     }
                     if (kind == "TRANSFER") {
-                        Column { Text("To account", style = MzTypography.labelCaps) }
+                        Column { Text(stringResource(R.string.asset_to_account), style = MzTypography.labelCaps) }
                         Column {
                             AccountChips(accounts.filter { !paysCard || it.id == targetId }, targetId) {
                                 chosenTargetId = it
@@ -885,7 +908,7 @@ fun V2EntryScreen(
                         }
                         if (!paysCard) {
                             Column {
-                                MzChip("Swap from and to", false, onClick = {
+                                MzChip(stringResource(R.string.entry_swap_from_and_to), false, onClick = {
                                     val previousAccountId = accountId
                                     val previousCurrency = currency
                                     chosenAccountId = targetId
@@ -919,7 +942,7 @@ fun V2EntryScreen(
                             MzInput(
                                 value = feeExpression,
                                 onValueChange = { feeExpression = it },
-                                label = "Optional fee in $currency",
+                                label = stringResource(R.string.entry_optional_fee_in, currency),
                                 errorText = feeError,
                                 masked = hideAmounts,
                             )
@@ -941,11 +964,21 @@ fun V2EntryScreen(
                                     Duration.between(Instant.ofEpochMilli(fetchedAt), Instant.now()).toHours().coerceAtLeast(0)
                                 }
                             Text(
-                                "Market rate: 1 $currency = $quote $targetCurrency${ageHours?.let { " · ${it}h old" } ?: ""}",
+                                if (ageHours != null) {
+                                    stringResource(R.string.entry_market_rate_aged, currency, quote, targetCurrency, ageHours)
+                                } else {
+                                    stringResource(R.string.entry_market_rate, currency, quote, targetCurrency)
+                                },
                                 style = MzTypography.bodySmall,
                             )
                         }
-                        Column { Text("Not income or expense", color = LocalMzTokens.current.textDim, style = MzTypography.bodySmall) }
+                        Column {
+                            Text(
+                                stringResource(R.string.entry_not_income_or_expense),
+                                color = LocalMzTokens.current.textDim,
+                                style = MzTypography.bodySmall,
+                            )
+                        }
                     }
                 }
             }
@@ -953,13 +986,13 @@ fun V2EntryScreen(
         MzActionBar {
             if (message.isNotBlank()) Text(message, color = LocalMzTokens.current.warning, style = MzTypography.bodySmall)
             MzButton(
-                "Save",
+                stringResource(R.string.p13_save),
                 { scope.launch { saveEntry(keepOpen = false) } },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = save.allowed,
             )
             MzButton(
-                "Save and add another",
+                stringResource(R.string.entry_save_and_add_another),
                 { scope.launch { saveEntry(keepOpen = true) } },
                 modifier = Modifier.fillMaxWidth(),
                 style = MzButtonStyle.SECONDARY,
@@ -1003,20 +1036,20 @@ fun V2EntryScreen(
     }
     if (showMore) {
         MzSheet(onDismissRequest = { showMore = false }) {
-            Text("More details", style = MzTypography.title)
-            MzInput(note, { note = it }, "Note", singleLine = false)
-            MzInput(payeeQuery, { payeeQuery = it }, "Payee")
+            Text(stringResource(R.string.entry_more_details), style = MzTypography.title)
+            MzInput(note, { note = it }, stringResource(R.string.p13_note), singleLine = false)
+            MzInput(payeeQuery, { payeeQuery = it }, stringResource(R.string.p13_payee))
             payees.filter { it.name.contains(payeeQuery, ignoreCase = true) }.take(4).forEach { payee ->
                 MzChip(payee.name, payee.name.equals(payeeQuery, ignoreCase = true), onClick = { payeeQuery = payee.name })
             }
-            Text("Labels", style = MzTypography.labelCaps)
+            Text(stringResource(R.string.entry_labels), style = MzTypography.labelCaps)
             labels.forEach { label ->
                 MzChip(label.name, label.id in selectedLabelIds, onClick = {
                     selectedLabelIds = if (label.id in selectedLabelIds) selectedLabelIds - label.id else selectedLabelIds + label.id
                 })
             }
-            MzInput(newLabelName, { newLabelName = it }, "Create label")
-            MzButton("Add label", onClick = {
+            MzInput(newLabelName, { newLabelName = it }, stringResource(R.string.entry_create_label))
+            MzButton(stringResource(R.string.entry_add_label), onClick = {
                 val name = newLabelName.trim()
                 if (name.isNotEmpty()) {
                     scope.launch {
@@ -1027,9 +1060,9 @@ fun V2EntryScreen(
                     }
                 }
             }, style = MzButtonStyle.GHOST)
-            Text("Receipts", style = MzTypography.labelCaps)
+            Text(stringResource(R.string.entry_receipts), style = MzTypography.labelCaps)
             MzButton(
-                "Add receipt",
+                stringResource(R.string.entry_add_receipt),
                 onClick = {
                     receiptPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 },
@@ -1043,38 +1076,42 @@ fun V2EntryScreen(
                 )
             }
             if (kind != "EXPENSE") {
-                Text("Payment type", style = MzTypography.labelCaps)
+                Text(stringResource(R.string.entry_payment_type), style = MzTypography.labelCaps)
                 MzChipRow {
                     PaymentType.entries.forEach { candidate ->
                         MzChip(candidate.name.lowercase().replace('_', ' '), paymentType == candidate, { paymentType = candidate })
                     }
                 }
             }
-            Text("Status", style = MzTypography.labelCaps)
+            Text(stringResource(R.string.entry_status), style = MzTypography.labelCaps)
             MzChipRow {
                 TxnStatus.entries.forEach { candidate ->
                     MzChip(candidate.name.lowercase(), status == candidate, { status = candidate })
                 }
             }
-            MzInput(timeText, { timeText = it }, "Time (HH:mm)")
-            MzButton("Done", { showMore = false }, modifier = Modifier.fillMaxWidth())
+            MzInput(timeText, { timeText = it }, stringResource(R.string.entry_time_hh_mm))
+            MzButton(stringResource(R.string.entry_done), { showMore = false }, modifier = Modifier.fillMaxWidth())
         }
     }
     if (showSplitSheet) {
         MzSheet(onDismissRequest = { showSplitSheet = false }) {
-            Text("Income split", style = MzTypography.title)
-            Text("Saved templates", style = MzTypography.labelCaps)
+            Text(stringResource(R.string.entry_income_split), style = MzTypography.title)
+            Text(stringResource(R.string.entry_saved_templates), style = MzTypography.labelCaps)
             templates.forEach { template ->
                 MzChip(template.name, template.id == templateId && customSplitLines == null, onClick = {
                     templateId = template.id
                     customSplitLines = null
                 })
             }
-            MzChip("All to ${account?.name ?: "account"}", templateId == null && customSplitLines == null, onClick = {
-                templateId = null
-                customSplitLines = null
-            })
-            MzChip("Custom", customSplitLines != null, onClick = {
+            MzChip(
+                stringResource(R.string.entry_all_to, account?.name ?: stringResource(R.string.entry_account_fallback)),
+                templateId == null && customSplitLines == null,
+                onClick = {
+                    templateId = null
+                    customSplitLines = null
+                },
+            )
+            MzChip(stringResource(R.string.entry_custom), customSplitLines != null, onClick = {
                 templateId = null
                 customSplitMode = SplitMode.PERCENT
                 customSplitLines =
@@ -1083,13 +1120,13 @@ fun V2EntryScreen(
                     }
             })
             customSplitLines?.let { customLines ->
-                Text("Custom allocation", style = MzTypography.labelCaps)
+                Text(stringResource(R.string.entry_custom_allocation), style = MzTypography.labelCaps)
                 MzChipRow {
-                    MzChip("Percent", customSplitMode == SplitMode.PERCENT, {
+                    MzChip(stringResource(R.string.entry_percent), customSplitMode == SplitMode.PERCENT, {
                         customSplitMode = SplitMode.PERCENT
                         customSplitLines = customLines.map { it.copy(mode = SplitMode.PERCENT) }
                     })
-                    MzChip("Fixed amount", customSplitMode == SplitMode.FIXED, {
+                    MzChip(stringResource(R.string.p13_fixed), customSplitMode == SplitMode.FIXED, {
                         customSplitMode = SplitMode.FIXED
                         customSplitLines = customLines.map { it.copy(mode = SplitMode.FIXED) }
                     })
@@ -1152,12 +1189,12 @@ fun V2EntryScreen(
                     ),
                 )
             }
-            MzButton("Apply split", { showSplitSheet = false }, modifier = Modifier.fillMaxWidth())
+            MzButton(stringResource(R.string.entry_apply_split), { showSplitSheet = false }, modifier = Modifier.fillMaxWidth())
         }
     }
     if (showRecordTemplates) {
         MzSheet(onDismissRequest = { showRecordTemplates = false }) {
-            Text("One-tap templates", style = MzTypography.title)
+            Text(stringResource(R.string.entry_one_tap_templates), style = MzTypography.title)
             recordTemplates.forEach { preset ->
                 MzChip(preset.name, false, onClick = {
                     applyPreset(preset)
@@ -1172,16 +1209,16 @@ fun V2EntryScreen(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("Choose category", style = MzTypography.title)
-                MzInput(categorySearch, { categorySearch = it }, "Search categories")
-                Text("Frequent", style = MzTypography.labelCaps)
+                Text(stringResource(R.string.entry_choose_category), style = MzTypography.title)
+                MzInput(categorySearch, { categorySearch = it }, stringResource(R.string.setup_categories_search))
+                Text(stringResource(R.string.entry_frequent), style = MzTypography.labelCaps)
                 categories.take(6).forEach { category ->
                     MzChip(category.name, category.id == categoryId, onClick = {
                         categoryId = category.id
                         showCategoryPicker = false
                     })
                 }
-                Text("All categories", style = MzTypography.labelCaps)
+                Text(stringResource(R.string.entry_all_categories), style = MzTypography.labelCaps)
                 categories.filter { it.parentId == null && it.name.contains(categorySearch, ignoreCase = true) }.forEach { parent ->
                     MzChip(
                         label = if (expandedCategoryParentId == parent.id) "⌄ ${parent.name}" else "› ${parent.name}",
@@ -1205,9 +1242,9 @@ fun V2EntryScreen(
                         }
                     }
                 }
-                MzInput(newCategoryName, { newCategoryName = it }, "New category")
+                MzInput(newCategoryName, { newCategoryName = it }, stringResource(R.string.entry_new_category))
                 MzButton(
-                    "Create category",
+                    stringResource(R.string.entry_create_category),
                     onClick = {
                         val name = newCategoryName.trim()
                         if (name.isNotEmpty()) {
@@ -1322,13 +1359,19 @@ private fun ReceiptThumbnail(
             image?.let {
                 Image(
                     bitmap = it,
-                    contentDescription = "Receipt $ordinal. Tap to remove.",
+                    contentDescription = stringResource(R.string.entry_receipt_tap_to_remove, ordinal),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.size(64.dp),
                 )
             }
             Text(
-                if (image == null) "Receipt $ordinal loading…" else "Receipt $ordinal · tap to remove",
+                if (image ==
+                    null
+                ) {
+                    stringResource(R.string.entry_receipt_loading, ordinal)
+                } else {
+                    stringResource(R.string.entry_receipt_tap_to_remove_2, ordinal)
+                },
                 style = MzTypography.bodySmall,
             )
         }

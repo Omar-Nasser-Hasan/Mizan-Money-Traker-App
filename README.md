@@ -1,29 +1,34 @@
 # Mizan
 
-Private, offline-first personal-finance Android app for Egypt.
+A private, offline-first personal-finance app for Android, built for Egypt. It keeps one ledger of accounts in several currencies and shows balances, income, spending, budgets, plans, debts, goals, gold and stock holdings and net worth. It has no analytics, ads, telemetry or paywalls, and it asks for a permission only when you use the feature that needs it.
 
-This repository contains M1: currencies and FX, accounts with currency buckets, reference data, a validated ledger, Entry, Records, and account-detail balance trends.
+The product definition is `docs/SPEC.md`. When code and spec disagree, the spec wins.
 
-## Build
+## Modules
 
-Set `ANDROID_HOME` to an Android SDK with API 37, then run:
+- `:domain` is pure Kotlin/JVM with no Android imports. Money maths, stats, income split, forecast, XIRR, inflation, FX, import parsing and the voice parser live here and are unit-tested.
+- `:app` is the Android app: Jetpack Compose (Material 3), Room, Hilt, WorkManager and Glance. Screens are in `app/src/main/kotlin/app/mizan/ui/v2`.
 
-```powershell
-.\\gradlew.bat assembleDebug :domain:test :app:testDebugUnitTest lint spotlessCheck
-```
+Money is a `Long` in minor units plus an ISO currency. Rates and quantities are `BigDecimal` stored as text, rounded HALF_UP. Dates use `java.time` in `Africa/Cairo`.
 
-The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+## Build and verify
 
-## Install the debug APK
-
-With USB debugging enabled and the phone authorized, run:
+Set `ANDROID_HOME` to an Android SDK with API 37, then run the full check:
 
 ```powershell
-& "$env:ANDROID_HOME\\platform-tools\\adb.exe" install -r app\\build\\outputs\\apk\\debug\\app-debug.apk
+.\gradlew.bat assembleDebug :domain:test :app:testDebugUnitTest lint spotlessCheck :app:compileDebugAndroidTestKotlin
 ```
 
-Alternatively, copy that APK to an Android 11+ phone and open it from the device's file manager. Android may ask you to allow installs from that source.
+On a small machine add `--max-workers=2 "-Dorg.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=512m" "-Pkotlin.daemon.jvmargs=-Xmx1g"`. The instrumented tests (`:app:connectedDebugAndroidTest`) need an emulator or device; run them on an emulator, never on a phone holding real data.
 
-## Open the Dev menu
+The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. Install it with `adb install -r`, or copy it to an Android 11+ phone. A debug build also has a Dev menu: tap **Wealth**, then press and hold the **Wealth** title.
 
-The Dev menu exists only in a debug build. Tap **Wealth** in the bottom navigation, then press and hold the **Wealth** title in the top app bar. It contains the 5,000-record performance seed action and is not part of the product navigation.
+## Where things are
+
+- `docs/SPEC.md`: what the app does and why.
+- `docs/ASSUMPTIONS.md`: decisions taken where the spec was silent.
+- `docs/CHANGELOG.md`: what changed, newest first.
+- `docs/UI/`: design rules (`RULES.md`), open design and backend gaps (`GAPS.md`), the release audit (`P15_AUDIT.md`) and acceptance list.
+- `docs/PHONE_CHECKLIST.md`: checks that need a physical phone.
+- `docs/RELEASE.md`: signed release build.
+- `docs/BLOCKERS.md`: what waits on outside input (Google Drive backup).

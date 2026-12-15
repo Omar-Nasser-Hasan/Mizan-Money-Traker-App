@@ -73,9 +73,9 @@ fun V2InboxScreen(
     }
     if (drafts.isEmpty()) {
         MzEmptyState(
-            "Inbox is clear",
-            "SMS and notification drafts appear here. Nothing posts until you confirm it.",
-            "Back",
+            stringResource(R.string.inbox_inbox_is_clear),
+            stringResource(R.string.inbox_sms_and_notification_drafts_appear_here),
+            stringResource(R.string.setup_back),
             onBack,
             Modifier.fillMaxSize(),
         )
@@ -87,8 +87,8 @@ fun V2InboxScreen(
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Inbox", style = MzTypography.title)
-                Text("Review each draft before it reaches your records.", color = LocalMzTokens.current.textDim)
+                Text(stringResource(R.string.inbox_inbox), style = MzTypography.title)
+                Text(stringResource(R.string.inbox_review_each_draft_before_it_reaches), color = LocalMzTokens.current.textDim)
             }
         }
         items(drafts, key = InboxDraftEntity::id) { draft ->
@@ -126,7 +126,13 @@ internal fun InboxDraftCard(
         Column(Modifier.padding(MzSpacing.gutter), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(draft.merchant ?: draft.kind.lowercase().replaceFirstChar(Char::uppercase), style = MzTypography.title)
-                if (possibleDuplicate) Text("Possible duplicate", color = LocalMzTokens.current.expense, style = MzTypography.bodySmall)
+                if (possibleDuplicate) {
+                    Text(
+                        stringResource(R.string.inbox_possible_duplicate),
+                        color = LocalMzTokens.current.expense,
+                        style = MzTypography.bodySmall,
+                    )
+                }
             }
             // A message whose amount was not read can only be completed in Entry.
             val amount = draft.amountMinor
@@ -150,27 +156,43 @@ internal fun InboxDraftCard(
                 "${draft.source} · ${draft.sender} · ${occurred.toLocalDate()} ${occurred.toLocalTime().withSecond(0).withNano(0)}",
                 style = MzTypography.bodySmall,
             )
-            Text("Suggested category · ${suggestedCategory ?: "Choose in Entry"}", style = MzTypography.bodySmall)
-            Text("Suggested account · ${account?.name ?: "Choose in Entry"}", style = MzTypography.bodySmall)
+            Text(
+                stringResource(R.string.inbox_suggested_category, suggestedCategory ?: stringResource(R.string.inbox_choose_in_entry)),
+                style = MzTypography.bodySmall,
+            )
+            Text(
+                stringResource(R.string.inbox_suggested_account, account?.name ?: stringResource(R.string.inbox_choose_in_entry)),
+                style = MzTypography.bodySmall,
+            )
             if (draft.kind == "REVERSAL") {
                 Text(
                     if (draft.linkedDraftId !=
                         null
                     ) {
-                        "Reversal matched to an earlier draft"
+                        stringResource(R.string.inbox_reversal_matched_to_an_earlier_draft)
                     } else {
-                        "Possible reversal · confirm as a balance adjustment"
+                        stringResource(R.string.inbox_possible_reversal_confirm_as_a_balance)
                     },
                     color = LocalMzTokens.current.textDim,
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (amount != null) {
-                    MzButton(if (draft.kind == "REVERSAL") "Confirm adjustment" else "Confirm", onConfirm, Modifier.weight(1f))
+                    MzButton(
+                        if (draft.kind ==
+                            "REVERSAL"
+                        ) {
+                            stringResource(R.string.inbox_confirm_adjustment)
+                        } else {
+                            stringResource(R.string.inbox_confirm)
+                        },
+                        onConfirm,
+                        Modifier.weight(1f),
+                    )
                 }
-                MzButton("Edit", onEdit, Modifier.weight(1f), MzButtonStyle.SECONDARY)
+                MzButton(stringResource(R.string.p13_edit), onEdit, Modifier.weight(1f), MzButtonStyle.SECONDARY)
             }
-            MzButton("Dismiss", onDismiss, Modifier.fillMaxWidth(), MzButtonStyle.GHOST)
+            MzButton(stringResource(R.string.inbox_dismiss), onDismiss, Modifier.fillMaxWidth(), MzButtonStyle.GHOST)
         }
     }
 }

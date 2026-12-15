@@ -1,6 +1,9 @@
 // Copyright (c) 2026 Mizan contributors
 package app.mizan.ui.v2
 
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import app.mizan.R
 import app.mizan.data.db.AccountBalanceRow
 import app.mizan.data.db.AccountEntity
 import app.mizan.data.db.CategoryEntity
@@ -278,7 +281,7 @@ internal data class OutlookStats(
                 timelineItems +=
                     OutlookTimelineItem(
                         date,
-                        payment?.name ?: "Debt · ${debt?.person.orEmpty()}",
+                        payment?.name ?: debt?.person.orEmpty(),
                         payment?.kind ?: if (debt?.direction == "LENT") "DEBT_LEND" else "DEBT_BORROW",
                         signed,
                         running,

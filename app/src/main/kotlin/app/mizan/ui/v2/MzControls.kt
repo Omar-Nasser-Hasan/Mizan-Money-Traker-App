@@ -32,6 +32,7 @@ import androidx.compose.material3.DatePickerState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -51,6 +52,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -70,11 +72,12 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.mizan.R
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 
-enum class MzButtonStyle { PRIMARY, SECONDARY, GHOST }
+enum class MzButtonStyle { PRIMARY, SECONDARY, GHOST, DESTRUCTIVE }
 
 @Composable
 @Suppress("ktlint:standard:function-naming")
@@ -95,6 +98,19 @@ fun MzButton(
                 shape = MzShapes.exterior,
             ) {
                 Text(label, color = tokens.accentText, style = MzTypography.button)
+            }
+        }
+
+        MzButtonStyle.DESTRUCTIVE -> {
+            OutlinedButton(
+                onClick = onClick,
+                modifier = modifier.heightIn(min = 52.dp),
+                enabled = enabled,
+                shape = MzShapes.exterior,
+                border = BorderStroke(1.dp, tokens.expense.copy(alpha = if (enabled) 0.7f else 0.3f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = tokens.expense, disabledContentColor = tokens.textDim),
+            ) {
+                Text(label, style = MzTypography.button)
             }
         }
 
@@ -446,7 +462,7 @@ fun MzBanner(
         border = BorderStroke(1.dp, tokens.warning.copy(alpha = 0.4f)),
     ) {
         Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            MzIcon("warning", "Warning", tint = tokens.warning)
+            MzIcon("warning", stringResource(R.string.ui_warning_2), tint = tokens.warning)
             Spacer(Modifier.width(8.dp))
             Text(message, color = tokens.warning, style = MzTypography.bodySmall)
         }
@@ -472,7 +488,7 @@ fun MzEmptyState(
             modifier = Modifier.size(56.dp).background(tokens.champagne.copy(alpha = 0.16f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            MzIcon("account_balance_wallet", "Empty", tint = tokens.champagne)
+            MzIcon("account_balance_wallet", stringResource(R.string.ui_empty), tint = tokens.champagne)
         }
         Text(title, color = tokens.text, style = MzTypography.title, textAlign = TextAlign.Center)
         Text(description, color = tokens.textDim, style = MzTypography.body, textAlign = TextAlign.Center)
@@ -543,8 +559,8 @@ private fun MzDatePickerDialog(
                         onDateSelected(Instant.ofEpochMilli(selected).atZone(ZoneOffset.UTC).toLocalDate())
                     }
                 },
-            ) { Text("Apply", color = tokens.accentText) }
+            ) { Text(stringResource(R.string.ui_apply), color = tokens.accentText) }
         },
-        dismissButton = { TextButton(onClick = onDismissRequest) { Text("Cancel", color = tokens.textDim) } },
+        dismissButton = { TextButton(onClick = onDismissRequest) { Text(stringResource(R.string.p13_cancel), color = tokens.textDim) } },
     ) { DatePicker(state = state) }
 }

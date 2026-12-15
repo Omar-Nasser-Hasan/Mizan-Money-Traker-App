@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.mizan.R
 import app.mizan.data.db.PayeeEntity
 import app.mizan.data.repository.MizanRepository
 import app.mizan.domain.entry.DraftRecord
@@ -64,6 +65,8 @@ import app.mizan.domain.ledger.SplitLine
 import app.mizan.domain.ledger.SplitMode
 import app.mizan.voice.OnDeviceVoiceRecognizer
 import app.mizan.voice.VoiceDraftCommitter
+import app.mizan.voice.VoiceSaveException
+import app.mizan.voice.VoiceSaveFault
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
@@ -78,6 +81,7 @@ fun V2VoiceReviewScreen(
     onDone: () -> Unit,
     onOpenVoiceSettings: () -> Unit = {},
 ) {
+    val uiResources = LocalContext.current.resources
     val context = LocalContext.current
     val resources = LocalResources.current
     val accounts by remember(repository) { repository.observeAccounts() }.collectAsStateWithLifecycle(emptyList())
@@ -92,7 +96,8 @@ fun V2VoiceReviewScreen(
     var transcript by remember { mutableStateOf("") }
     var finalTranscript by remember { mutableStateOf("") }
     var partialTranscript by remember { mutableStateOf("") }
-    var status by remember { mutableStateOf("Speak a record, then review every draft before saving.") }
+    val speakPrompt = stringResource(R.string.voice_speak_prompt)
+    var status by remember { mutableStateOf(speakPrompt) }
     var listening by remember { mutableStateOf(false) }
     var reviewOpen by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
@@ -133,7 +138,14 @@ fun V2VoiceReviewScreen(
         transcript = ""
         reviewOpen = false
         showVoiceSettings = false
-        status = if (nextLanguage == "ar-EG") "Listening in Arabic…" else "Listening in English…"
+        status =
+            if (nextLanguage ==
+                "ar-EG"
+            ) {
+                uiResources.getString(R.string.voice_listening_in_arabic)
+            } else {
+                uiResources.getString(R.string.voice_listening_in_english)
+            }
         startVoice(
             recognizer,
             nextLanguage,
@@ -155,13 +167,20 @@ fun V2VoiceReviewScreen(
                 transcript = transcriptText(finalTranscript, partialTranscript)
                 listening = false
                 reviewOpen = transcript.isNotBlank()
-                status = if (reviewOpen) "Transcript ready. Review every record before saving." else "No speech was recognized. Try again."
+                status =
+                    if (reviewOpen) {
+                        uiResources.getString(
+                            R.string.voice_transcript_ready_review_every_record_before,
+                        )
+                    } else {
+                        uiResources.getString(R.string.p14_voice_no_speech)
+                    }
             },
         )
     }
     val permission =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) startSession(language) else status = "Microphone permission was not granted."
+            if (granted) startSession(language) else status = uiResources.getString(R.string.voice_microphone_permission_was_not_granted)
         }
     DisposableEffect(recognizer) { onDispose { recognizer.destroy() } }
     Column(
@@ -169,28 +188,33 @@ fun V2VoiceReviewScreen(
         verticalArrangement = Arrangement.spacedBy(MzSpacing.gutter),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Voice entry", style = MzTypography.title)
+        Text(stringResource(R.string.shortcut_voice_entry), style = MzTypography.title)
         VoiceWaveform(listening)
         Text(status, color = LocalMzTokens.current.textDim, style = MzTypography.bodySmall)
         if (showVoiceSettings) {
-            MzButton("Open Quick entry settings", onOpenVoiceSettings, Modifier.fillMaxWidth(), MzButtonStyle.SECONDARY)
+            MzButton(
+                stringResource(R.string.voice_open_quick_entry_settings),
+                onOpenVoiceSettings,
+                Modifier.fillMaxWidth(),
+                MzButtonStyle.SECONDARY,
+            )
         }
         if (listening) {
             MzButton(
-                "Stop recognition",
+                stringResource(R.string.voice_stop_recognition),
                 {
-                    status = "Finishing transcript…"
+                    status = uiResources.getString(R.string.voice_finishing_transcript)
                     recognizer.stopListening()
                 },
                 Modifier.fillMaxWidth(),
             )
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(MzSpacing.gutter)) {
-                MzButton("Speak Arabic", {
-                    status = "Requesting microphone…"
+                MzButton(stringResource(R.string.voice_speak_arabic), {
+                    status = uiResources.getString(R.string.voice_requesting_microphone)
                     permission.launch(android.Manifest.permission.RECORD_AUDIO)
                 })
-                MzButton("Speak English", {
+                MzButton(stringResource(R.string.voice_speak_english), {
                     if (androidx.core.content.ContextCompat
                             .checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) ==
                         android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -198,7 +222,7 @@ fun V2VoiceReviewScreen(
                         startSession("en-US")
                     } else {
                         language = "en-US"
-                        status = "Requesting microphone…"
+                        status = uiResources.getString(R.string.voice_requesting_microphone)
                         permission.launch(android.Manifest.permission.RECORD_AUDIO)
                     }
                 }, style = MzButtonStyle.SECONDARY)
@@ -208,15 +232,19 @@ fun V2VoiceReviewScreen(
             OutlinedTextField(
                 transcript,
                 { transcript = it },
-                label = { Text("Transcript · النص") },
+                label = { Text(stringResource(R.string.voice_transcript)) },
                 modifier = Modifier.fillMaxWidth(),
                 textStyle =
                     androidx.compose.ui.text
                         .TextStyle(textDirection = TextDirection.ContentOrRtl),
             )
         }
-        if (drafts.isNotEmpty()) MzButton("Review ${drafts.size} records", { reviewOpen = true }, Modifier.fillMaxWidth())
-        MzButton("Discard", onDone, Modifier.fillMaxWidth(), MzButtonStyle.GHOST)
+        if (drafts.isNotEmpty()) {
+            MzButton(stringResource(R.string.voice_review_records, drafts.size), {
+                reviewOpen = true
+            }, Modifier.fillMaxWidth())
+        }
+        MzButton(stringResource(R.string.entry_discard_confirm), onDone, Modifier.fillMaxWidth(), MzButtonStyle.GHOST)
     }
     if (reviewOpen) {
         VoiceReviewSheet(
@@ -271,11 +299,22 @@ fun V2VoiceReviewScreen(
                                     draft.categoryId?.let { category -> repository.learnPayeeCategory(payee, category) }
                                 }
                             }
-                            status = "Saved $saved reviewed records."
+                            status = uiResources.getString(R.string.voice_saved_reviewed_records, saved)
                             reviewOpen = false
                             onDone()
-                        } catch (error: IllegalArgumentException) {
-                            status = error.message ?: "Choose an account for each draft before saving."
+                        } catch (error: VoiceSaveException) {
+                            status =
+                                uiResources.getString(
+                                    when (error.fault) {
+                                        VoiceSaveFault.ACCOUNT -> R.string.voice_fault_account
+                                        VoiceSaveFault.AMOUNT -> R.string.voice_fault_amount
+                                        VoiceSaveFault.CATEGORY -> R.string.voice_fault_category
+                                        VoiceSaveFault.PAYMENT_TYPE -> R.string.voice_fault_payment_type
+                                        VoiceSaveFault.RATE -> R.string.voice_fault_rate
+                                    },
+                                )
+                        } catch (_: IllegalArgumentException) {
+                            status = uiResources.getString(R.string.voice_could_not_save)
                         } finally {
                             saving = false
                         }
@@ -365,7 +404,7 @@ internal fun VoiceReviewSheet(
             Modifier.fillMaxWidth().padding(horizontal = MzSpacing.sideMargin),
             verticalArrangement = Arrangement.spacedBy(MzSpacing.gutter),
         ) {
-            item { Text("Review ${drafts.size} records", style = MzTypography.title) }
+            item { Text(stringResource(R.string.voice_review_records, drafts.size), style = MzTypography.title) }
             items(drafts.indices.toList(), key = { drafts[it].sourceClause + it }) { index ->
                 var editing by remember(index, drafts[index]) {
                     mutableStateOf(
@@ -385,7 +424,7 @@ internal fun VoiceReviewSheet(
                             MzInput(
                                 amount,
                                 { typedAmounts[index] = it },
-                                "Amount",
+                                stringResource(R.string.p13_amount),
                                 errorText =
                                     amountInputError(
                                         amountResult,
@@ -394,8 +433,8 @@ internal fun VoiceReviewSheet(
                                     ),
                                 masked = hideAmounts,
                             )
-                            OutlinedTextField(payee, { payee = it }, label = { Text("Payee") })
-                            MzButton("Done editing", {
+                            OutlinedTextField(payee, { payee = it }, label = { Text(stringResource(R.string.p13_payee)) })
+                            MzButton(stringResource(R.string.voice_done_editing), {
                                 val minor = (amountResult as? EntryAmount.Valid)?.minor
                                 if (minor != null) {
                                     val current = drafts[index]
@@ -437,20 +476,24 @@ internal fun VoiceReviewSheet(
                                 if (drafts[index].incomeAllocations.size > 1) {
                                     drafts[index].incomeAllocations.joinToString(" + ") { accounts[it.accountId].orEmpty() }
                                 } else {
-                                    accounts[drafts[index].accountId].orEmpty().ifBlank { "Choose account" }
+                                    accounts[drafts[index].accountId].orEmpty().ifBlank { stringResource(R.string.asset_choose_account) }
                                 } + " · " +
-                                categories[drafts[index].kind]?.get(drafts[index].categoryId).orEmpty().ifBlank { "Choose category" },
+                                categories[drafts[index].kind]
+                                    ?.get(
+                                        drafts[index].categoryId,
+                                    ).orEmpty()
+                                    .ifBlank { stringResource(R.string.entry_choose_category) },
                             color = LocalMzTokens.current.textDim,
                         )
                         if (drafts[index].incomeSplitLines.isNotEmpty()) {
                             Text(
-                                "Saved default split · ${drafts[index].incomeAllocations.size} destinations",
+                                stringResource(R.string.voice_saved_default_split_destinations, drafts[index].incomeAllocations.size),
                                 color = LocalMzTokens.current.textDim,
                                 style = MzTypography.bodySmall,
                             )
                         }
                         if (showEditor) {
-                            Text("Account", style = MzTypography.labelCaps)
+                            Text(stringResource(R.string.p13_account), style = MzTypography.labelCaps)
                             MzChipRow {
                                 accounts.forEach { (id, name) ->
                                     MzChip(name, drafts[index].accountId == id, {
@@ -465,7 +508,7 @@ internal fun VoiceReviewSheet(
                                     })
                                 }
                             }
-                            Text("Category", style = MzTypography.labelCaps)
+                            Text(stringResource(R.string.p13_category), style = MzTypography.labelCaps)
                             MzChipRow {
                                 categories[drafts[index].kind].orEmpty().forEach { (id, name) ->
                                     MzChip(name, drafts[index].categoryId == id, {
@@ -477,14 +520,20 @@ internal fun VoiceReviewSheet(
                                 setOf(app.mizan.domain.entry.DraftKind.EXPENSE, app.mizan.domain.entry.DraftKind.INCOME)
                             ) {
                                 Text(
-                                    if (drafts[index].kind == app.mizan.domain.entry.DraftKind.INCOME) "Received into" else "Paid with",
+                                    if (drafts[index].kind ==
+                                        app.mizan.domain.entry.DraftKind.INCOME
+                                    ) {
+                                        stringResource(R.string.trade_received_into)
+                                    } else {
+                                        stringResource(R.string.trade_paid_with)
+                                    },
                                     style = MzTypography.labelCaps,
                                 )
                                 MzChipRow {
                                     listOf(
-                                        app.mizan.domain.ledger.PaymentType.CASH to "Cash",
-                                        app.mizan.domain.ledger.PaymentType.DEBIT to "Debit card",
-                                        app.mizan.domain.ledger.PaymentType.CREDIT to "Credit card",
+                                        app.mizan.domain.ledger.PaymentType.CASH to stringResource(R.string.trade_method_cash),
+                                        app.mizan.domain.ledger.PaymentType.DEBIT to stringResource(R.string.entry_debit_card),
+                                        app.mizan.domain.ledger.PaymentType.CREDIT to stringResource(R.string.entry_credit_card),
                                     ).filter {
                                         drafts[index].kind == app.mizan.domain.entry.DraftKind.EXPENSE ||
                                             it.first != app.mizan.domain.ledger.PaymentType.CREDIT
@@ -493,7 +542,7 @@ internal fun VoiceReviewSheet(
                                             if (drafts[index].kind == app.mizan.domain.entry.DraftKind.INCOME &&
                                                 type == app.mizan.domain.ledger.PaymentType.DEBIT
                                             ) {
-                                                "Bank"
+                                                stringResource(R.string.trade_method_bank)
                                             } else {
                                                 label
                                             }
@@ -506,12 +555,14 @@ internal fun VoiceReviewSheet(
                             }
                         }
                         Text(
-                            "Confidence ${"●".repeat(
-                                (drafts[index].confidence / 20).coerceIn(1, 5),
-                            )}${"○".repeat(5 - (drafts[index].confidence / 20).coerceIn(1, 5))}",
+                            stringResource(
+                                R.string.voice_confidence,
+                                "●".repeat((drafts[index].confidence / 20).coerceIn(1, 5)) +
+                                    "○".repeat(5 - (drafts[index].confidence / 20).coerceIn(1, 5)),
+                            ),
                             color = LocalMzTokens.current.accentText,
                         )
-                        MzButton("Edit", { editing = true }, style = MzButtonStyle.GHOST)
+                        MzButton(stringResource(R.string.p13_edit), { editing = true }, style = MzButtonStyle.GHOST)
                     }
                 }
             }
@@ -531,13 +582,21 @@ internal fun VoiceReviewSheet(
             if (!ready) {
                 item {
                     Text(
-                        "Choose destination, category, and cash, bank, or card source for each voice draft before saving.",
+                        stringResource(R.string.voice_choose_destination_category_and_cash_bank),
                         color = LocalMzTokens.current.warning,
                     )
                 }
             }
-            item { MzButton(if (saving) "Saving…" else "Save all", onSaveAll, Modifier.fillMaxWidth(), enabled = !saving && ready) }
-            item { MzButton("Discard", onDismiss, Modifier.fillMaxWidth(), MzButtonStyle.GHOST) }
+            item {
+                MzButton(
+                    if (saving) stringResource(R.string.voice_saving) else stringResource(R.string.voice_save_all),
+                    onSaveAll,
+                    Modifier.fillMaxWidth(),
+                    enabled =
+                        !saving && ready,
+                )
+            }
+            item { MzButton(stringResource(R.string.entry_discard_confirm), onDismiss, Modifier.fillMaxWidth(), MzButtonStyle.GHOST) }
         }
     }
 }

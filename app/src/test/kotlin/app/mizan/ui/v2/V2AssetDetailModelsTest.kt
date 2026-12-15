@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mizan contributors
 package app.mizan.ui.v2
 
+import app.mizan.R
 import app.mizan.data.db.AssetEntity
 import app.mizan.domain.assets.AssetTransaction
 import app.mizan.domain.assets.AssetTransactionKind
@@ -32,7 +33,7 @@ class V2AssetDetailModelsTest {
         val all = V2AssetDetailModels.chartHistory(market, trades, LocalDate.MIN)
 
         assertEquals(listOf(200L, 300L), sixMonths.points.map { it.valueMinor })
-        assertEquals("Trade prices · limited market history", oneMonth.sourceLabel)
+        assertEquals(R.string.asset_trade_prices_limited_market_history, oneMonth.sourceLabel)
         assertEquals(listOf(250L, 300L), oneMonth.points.map { it.valueMinor })
         assertEquals(listOf(100L, 200L, 300L), all.points.map { it.valueMinor })
     }
@@ -53,7 +54,7 @@ class V2AssetDetailModelsTest {
                 quantity = BigDecimal("5"),
                 pricePerUnit = BigDecimal("200"),
                 priceCurrency = "EGP",
-                sourceLabel = "Manual",
+                source = PriceSource.MANUAL,
                 ageHours = 2,
                 valueEgpMinor = 100_000,
                 costEgpMinor = 50_000,

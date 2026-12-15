@@ -27,6 +27,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import app.mizan.MainActivity
+import app.mizan.R
 import app.mizan.data.settings.SettingFlag
 import app.mizan.ui.v2.AmountStyle
 import app.mizan.ui.v2.formatMizanAmount
@@ -53,7 +54,10 @@ class QuickEntryWidget : GlanceAppWidget() {
             ) {
                 Column(GlanceModifier.fillMaxSize(), verticalAlignment = androidx.glance.layout.Alignment.Vertical.CenterVertically) {
                     Row(verticalAlignment = androidx.glance.layout.Alignment.Vertical.CenterVertically) {
-                        Text("MIZAN", style = TextStyle(color = ColorProvider(Color(0xFFE4C77B)), fontSize = 12.sp))
+                        Text(
+                            context.getString(R.string.widget_app_name_caps),
+                            style = TextStyle(color = ColorProvider(Color(0xFFE4C77B)), fontSize = 12.sp),
+                        )
                         if (display != null) {
                             Spacer(GlanceModifier.width(8.dp))
                             Text(display, style = TextStyle(color = ColorProvider(Color(0xFFF3F0E8)), fontSize = 14.sp))
@@ -61,13 +65,13 @@ class QuickEntryWidget : GlanceAppWidget() {
                     }
                     if (enabled) {
                         Row(verticalAlignment = androidx.glance.layout.Alignment.Vertical.CenterVertically) {
-                            quickAction("+ Expense", context, ACTION_EXPENSE)
+                            quickAction(context.getString(R.string.widget_expense), context, ACTION_EXPENSE)
                             Spacer(GlanceModifier.width(12.dp))
                             if (wide) {
-                                quickAction("+ Income", context, ACTION_INCOME)
+                                quickAction(context.getString(R.string.widget_income), context, ACTION_INCOME)
                                 Spacer(GlanceModifier.width(12.dp))
                             }
-                            quickAction("Mic", context, ACTION_VOICE)
+                            quickAction(context.getString(R.string.widget_mic), context, ACTION_VOICE)
                         }
                     }
                 }

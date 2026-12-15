@@ -2,6 +2,7 @@
 package app.mizan.data.backup
 
 import java.io.File
+import java.io.FileOutputStream
 import java.time.Instant
 
 /** Local diagnostics deliberately exclude exception messages and user-entered values. */
@@ -19,10 +20,24 @@ object LocalCrashLog {
         directory: File,
         error: Throwable,
     ) {
-        directory.mkdirs()
-        val destination = File(directory, "crash.log")
-        val previous = if (destination.exists()) destination.readText().takeLast(32_000) else ""
-        destination.writeText((previous + sanitized(error)).takeLast(64_000))
+        synchronized(this) {
+            check(directory.exists() || directory.mkdirs()) { "Could not create local log directory." }
+            val destination = File(directory, "crash.log")
+            FileOutputStream(destination, true).use { stream ->
+                stream.write(sanitized(error).toByteArray(Charsets.UTF_8))
+                stream.fd.sync()
+            }
+            if (destination.length() > MAX_LOG_BYTES) {
+                val bytes = destination.readBytes()
+                val tail = String(bytes, bytes.size - MAX_LOG_BYTES.toInt(), MAX_LOG_BYTES.toInt(), Charsets.UTF_8)
+                // Start at the next whole entry so rotation never leaves half of one.
+                val next = ENTRY_START.find(tail)?.range?.first ?: tail.length
+                FileOutputStream(destination, false).use { stream ->
+                    stream.write(tail.substring(next).toByteArray(Charsets.UTF_8))
+                    stream.fd.sync()
+                }
+            }
+        }
     }
 
     fun export(
@@ -35,4 +50,7 @@ object LocalCrashLog {
         destination.writeText("Mizan $version\n" + if (file.exists()) file.readText() else "No local crash events.\n")
         return destination
     }
+
+    const val MAX_LOG_BYTES = 64 * 1024L
+    private val ENTRY_START = Regex("(?m)^\\d{4}-\\d{2}-\\d{2}T")
 }

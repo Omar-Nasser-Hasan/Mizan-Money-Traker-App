@@ -35,6 +35,8 @@ import kotlinx.coroutines.withContext
 
 @Composable
 fun V2WalletImportScreen(repository: MizanRepository) {
+    val uiResources = LocalContext.current.resources
+    val importFailed = stringResource(R.string.import_failed)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val hidden by remember(repository) { repository.observeHideAmounts() }.collectAsStateWithLifecycle(false)
@@ -98,7 +100,7 @@ fun V2WalletImportScreen(repository: MizanRepository) {
                             mapping = emptyMap()
                             imported = null
                         }
-                    error = result.exceptionOrNull()?.message
+                    error = result.exceptionOrNull()?.let { importFailed }
                     busy = false
                 }
             }
@@ -156,7 +158,7 @@ fun V2WalletImportScreen(repository: MizanRepository) {
                                     } else {
                                         preview = repository.walletImport.preview(requireNotNull(csv), mapping)
                                     }
-                                }.exceptionOrNull()?.message
+                                }.exceptionOrNull()?.let { importFailed }
                             busy = false
                         }
                     },
@@ -192,7 +194,7 @@ fun V2WalletImportScreen(repository: MizanRepository) {
             }
             if (checked.rowsWithErrors > 0) item { RowsWithErrors(checked.rowsWithErrors) }
             items(checked.errors, key = { "mizan-error-${it.hashCode()}" }) { message ->
-                Text(message, color = LocalMzTokens.current.expense)
+                Text(message.text(uiResources), color = LocalMzTokens.current.expense)
             }
             item {
                 MzButton(
@@ -203,7 +205,7 @@ fun V2WalletImportScreen(repository: MizanRepository) {
                             error =
                                 runCatching { imported = repository.mizanImport.commit(requireNotNull(csv)) }
                                     .exceptionOrNull()
-                                    ?.message
+                                    ?.let { importFailed }
                             busy = false
                         }
                     },
@@ -225,7 +227,7 @@ fun V2WalletImportScreen(repository: MizanRepository) {
             }
             if (checked.rowsWithErrors > 0) item { RowsWithErrors(checked.rowsWithErrors) }
             items(checked.errors, key = { "wallet-error-${it.hashCode()}" }) { message ->
-                Text(message, color = LocalMzTokens.current.expense)
+                Text(message.text(uiResources), color = LocalMzTokens.current.expense)
             }
             item {
                 MzButton(
@@ -236,7 +238,7 @@ fun V2WalletImportScreen(repository: MizanRepository) {
                             error =
                                 runCatching { imported = repository.walletImport.commit(requireNotNull(csv), mapping) }
                                     .exceptionOrNull()
-                                    ?.message
+                                    ?.let { importFailed }
                             busy = false
                         }
                     },

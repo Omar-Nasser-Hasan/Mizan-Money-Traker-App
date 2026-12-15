@@ -246,6 +246,21 @@ PriceSnapshot(key, price TEXT, currency, asOf, source, isManual)   // keys: GOLD
 - Foreign currency held as an investment is not an Asset. Keep it as a bucket in your Investment account; its cost basis comes from the rates recorded on the TRANSFERs that created it.
 - Cost basis = average cost including fees. Value = quantity × latest price (gold uses the dealer buy price, minus `resaleDeductionPct`). Metrics: unrealized P/L, realized P/L on sells, XIRR, allocation (§7.7).
 
+### 4.7 Cash/Bank/Card tracker, payment methods and links (added 2026-12, Phase 1)
+
+- **Tracker.** Stats shows three user-assigned EGP figures: Cash, Bank and Card owed. Unallocated = balances of accounts included in reconciliation − (Cash + Bank − Card owed). An account form switch says whether the account is included. Editing the figures by hand never changes an account balance.
+- **Stored effects.** Each record that moves the tracker stores exactly what it changed (`TrackerEffect`). Delete, Undo, Trash restore and edit reverse that stored effect, never a recomputation. Records made before schema v17 have no stored effect and reverse nothing.
+- **Transfers** move the tracker by the types of the two accounts (Cash or Bank account out, card account in, and so on). Money from a Cash or Bank account into a card account is flagged as a card payment. **Pay card** is exactly that: a real TRANSFER to the card account that lowers Cash or Bank and Card owed. It is never an expense.
+- **Split income** follows its receipt method (Cash or Bank), counted once at the full amount.
+- **Investment records and asset trades.** INVESTMENT records, ASSET\_BUY and ASSET\_SELL move the tracker too. Buy and Sell have a "Paid with" selector (Cash or Bank). A debt (lend, borrow, repay) also asks for Cash or Bank.
+- **Investment type and lot links.** A manual INVESTMENT record may link to one holding lot. A lot-linked record cannot be edited in Entry (edit the lot from the holding); its detail screen offers **Unlink**, which removes only the link, never the lot, the amount or the balances, and offers Undo.
+- **Debt records keep their kind, debt link and currency when edited in Entry**; amount, date, note, account and payment method still edit, and the debt balance, status and tracker follow. A repayment above the principal, or a principal below the repayments, is refused.
+- **Duplicating** a record that carries a debt or lot link is refused with a message; a copy would change the balances twice. Plain records duplicate as before.
+- **Debt delete.** Deleting a debt asks: delete it with its records (to Trash, returning what they took) or delete it alone (records stay, unlinked). Both offer Undo. Restoring one record of a deleted debt from Trash restores the debt and every record deleted with it. A deleted or closed debt is not listed under upcoming.
+- **Inflation (CPI) scope.** The after-inflation return covers the cash of Investment accounts included in totals plus priced holdings. Cash and Bank accounts, income, expenses and debts are outside it. It is withheld when a manual INVESTMENT record has no linked holding, or when a holding has no complete current price.
+- **Amount reading.** Every typed, spoken, pasted or imported amount goes through one strict reader: "," and "٬" only group thousands in valid groups ("1,000" is one thousand; "1,5", "12,50" and "1,00,000" are errors), more decimals than the currency allows is an error and is never rounded, and a value that cannot be read is never guessed. Calculations typed in Entry are rounded HALF\_UP once, at the result.
+- **Inbox "Amount not read".** A bank message whose amount cannot be read is stored with no amount, shown as "Amount not read", has no Confirm, and Edit opens Entry with a blank amount. Voice drafts with an unreadable amount stay in review and block Save all.
+
 ## 5. Business rules
 
 1. Classification is by `Txn.kind` only (table in §4.2). Stats never infer anything from category names.
@@ -287,6 +302,10 @@ Bottom bar: **Home · Records · Stats · Plan · Wealth**. Top bar: hide-amount
 - **Income:** a Split chip opens the split sheet (§4.4): template picker, custom % or fixed amounts, live remainder, 'All to \[account\]'.
 - **Transfer:** From (account + currency) → To (account + currency); 'amount sent' and 'amount received' (auto from today's rate, editable, which sets the implied rate); optional fee.
 - A normal expense takes 3 taps or fewer: amount → category → ✓. 'Save & add another' stays on the screen.
+
+### 6.3a Fixed bottom action bar (added 2026-12, Phase 1)
+
+Save, Save and add another, Cancel/Discard and Delete live in a bar fixed to the bottom of the form, outside the scrolling content, so they stay reachable at 1.3x font. Targets are at least 48 dp with spacing. Delete is a destructive-style outlined button set apart from Save and Cancel; its confirmation question and Undo are unchanged.
 
 ### 6.4 Design system
 
@@ -400,6 +419,10 @@ Valuation: holdings use the dealer **buy** price (what a dealer pays you), minus
 - I found no official free quote API. Candidates to test: a free-tier third-party EGX API (for example Oanor's EGX API: free key, about 12,000 calls a month, 2 requests a second, data sourced from TradingView) or an unofficial endpoint. All of them can change or break.
 - **Default is manual:** an 'Update prices' screen lists every holding with a one-tap price field and the age of the last update. Funds (for example Thndr funds) use a manually entered NAV.
 - Auto lookup is best-effort: `QuoteProvider` returns null on any failure and the app silently keeps the manual or last price.
+
+### 8.3a Consumer price index (added 2026-12, Phase 1)
+
+The after-inflation return (§4.7) uses CAPMAS's all-items Urban Egypt monthly CPI, fetched with one fixed GET (no user data is sent) from the CAPMAS indicator API, at most once every 30 days, and kept in local storage. Without CPI history the return is shown as unavailable.
 
 ### 8.4 Sources checked
 

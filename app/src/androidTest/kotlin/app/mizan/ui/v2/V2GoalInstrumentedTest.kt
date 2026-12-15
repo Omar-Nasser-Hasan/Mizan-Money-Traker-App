@@ -7,9 +7,12 @@ import android.provider.MediaStore
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.mizan.data.db.GoalContributionEntity
@@ -36,6 +39,9 @@ class V2GoalInstrumentedTest {
     @Test fun populated_goals_screen_shows_live_goal() {
         seedGoal()
         compose.setContent { MizanTheme { V2GoalsScreen(repository, false, {}) } }
+        // Earlier tests leave goals in the shared database; the lazy list composes only the first rows.
+        compose.waitForIdle()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(emergencyFund))
         compose.onNodeWithText(emergencyFund).assertIsDisplayed()
         saveCapture("goals.png")
     }

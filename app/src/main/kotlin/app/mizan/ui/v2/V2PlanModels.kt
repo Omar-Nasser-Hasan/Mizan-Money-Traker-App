@@ -1,6 +1,9 @@
 // Copyright (c) 2026 Mizan contributors
 package app.mizan.ui.v2
 
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import app.mizan.R
 import app.mizan.data.db.AccountBalanceRow
 import app.mizan.data.db.AccountEntity
 import app.mizan.data.db.BudgetEntity
@@ -66,7 +69,9 @@ internal data class PlannedOccurrence(
     val isOut: Boolean,
     val isReadOnly: Boolean,
 ) {
-    val name: String get() = payment?.name ?: "Debt · ${debt?.person.orEmpty()}"
+    val name: String get() = payment?.name ?: debt?.person.orEmpty()
+
+    val isDebt: Boolean get() = payment == null
 }
 
 internal data class PlannedPageData(
@@ -106,6 +111,8 @@ internal object PlanCalculations {
                         period,
                         today,
                         today,
+                        "",
+                        "",
                     ).cards
             }.filter { today in it.windowStart..it.windowEnd }
             .sortedWith(
@@ -125,6 +132,8 @@ internal object PlanCalculations {
         period: BudgetPeriod,
         anchor: LocalDate,
         today: LocalDate,
+        uncategorizedLabel: String,
+        unknownPayeeLabel: String,
     ): BudgetsPageData {
         val entryAccounts = entries.groupBy { it.txnId }
         val categoryNames = categories.associate { it.id to it.name }
@@ -221,14 +230,17 @@ internal object PlanCalculations {
                             periodRows
                                 .groupBy { it.categoryId ?: "uncategorized" }
                                 .map { (id, grouped) ->
-                                    BudgetBreakdown(categoryNames[id] ?: "Uncategorized", grouped.sumOf { kotlin.math.abs(it.baseMinor) })
+                                    BudgetBreakdown(
+                                        categoryNames[id] ?: uncategorizedLabel,
+                                        grouped.sumOf { kotlin.math.abs(it.baseMinor) },
+                                    )
                                 }.sortedByDescending { it.amountMinor }
                         val payeeBreakdown =
                             periodRows
                                 .filter { it.payeeId != null }
                                 .groupBy { it.payeeId!! }
                                 .map { (id, grouped) ->
-                                    BudgetBreakdown(payeeNames[id] ?: "Unknown payee", grouped.sumOf { kotlin.math.abs(it.baseMinor) })
+                                    BudgetBreakdown(payeeNames[id] ?: unknownPayeeLabel, grouped.sumOf { kotlin.math.abs(it.baseMinor) })
                                 }.sortedByDescending { it.amountMinor }
                         BudgetCardData(
                             budget,

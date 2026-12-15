@@ -60,6 +60,7 @@ fun V2RecordDetailScreen(
     onBack: () -> Unit,
     onDuplicated: (String) -> Unit,
 ) {
+    val uiResources = LocalContext.current.resources
     val rows by remember(repository, transactionId) { repository.observeRecordRows(transactionId) }.collectAsStateWithLifecycle(emptyList())
     val assets by remember(repository) { repository.observeAssets() }.collectAsStateWithLifecycle(emptyList())
     val assetTransactions by remember(repository) { repository.observeAllAssetTransactions() }.collectAsStateWithLifecycle(emptyList())
@@ -81,9 +82,9 @@ fun V2RecordDetailScreen(
     val first = rows.firstOrNull()
     if (first == null) {
         MzEmptyState(
-            title = "Record unavailable",
-            description = "This record may have been deleted.",
-            actionLabel = "Back",
+            title = stringResource(R.string.record_record_unavailable),
+            description = stringResource(R.string.record_this_record_may_have_been_deleted),
+            actionLabel = stringResource(R.string.setup_back),
             onAction = onBack,
             modifier = Modifier.fillMaxSize(),
         )
@@ -111,12 +112,12 @@ fun V2RecordDetailScreen(
     val headlineCurrency = if (first.kind == "TRANSFER") outgoingTransferLeg?.currency ?: first.currency else first.currency
     val kindTitle =
         when {
-            first.kind == "EXPENSE" -> "Expense"
-            first.kind == "INCOME" -> "Income"
-            first.kind == "TRANSFER" -> "Transfer"
-            first.kind.startsWith("ASSET_") -> "Invested"
-            first.kind == "INVESTMENT" -> "Investment"
-            first.kind.startsWith("DEBT_") -> "Debt"
+            first.kind == "EXPENSE" -> stringResource(R.string.stats_expense)
+            first.kind == "INCOME" -> stringResource(R.string.home_income)
+            first.kind == "TRANSFER" -> stringResource(R.string.record_transfer)
+            first.kind.startsWith("ASSET_") -> stringResource(R.string.home_invested)
+            first.kind == "INVESTMENT" -> stringResource(R.string.entry_kind_investment)
+            first.kind.startsWith("DEBT_") -> stringResource(R.string.record_debt)
             else -> first.kind.replace('_', ' ')
         }
     Box(Modifier.fillMaxSize()) {
@@ -132,8 +133,12 @@ fun V2RecordDetailScreen(
                         color = LocalMzTokens.current.textDim,
                         style = MzTypography.bodySmall,
                     )
-                    if (first.status == "UNCLEARED") MzChip("Uncleared", true, {})
-                    if (first.kind.startsWith("ASSET_") || first.kind == "INVESTMENT") MzChip("Invested", true, {})
+                    if (first.status == "UNCLEARED") MzChip(stringResource(R.string.record_uncleared), true, {})
+                    if (first.kind.startsWith("ASSET_") ||
+                        first.kind == "INVESTMENT"
+                    ) {
+                        MzChip(stringResource(R.string.home_invested), true, {})
+                    }
                     AmountText(
                         headlineAmount,
                         headlineCurrency,
@@ -152,12 +157,12 @@ fun V2RecordDetailScreen(
                         val rate = impliedRate(sent, received)
                         MzCard(Modifier.fillMaxWidth().clickable(onClick = editRecord)) {
                             Column(Modifier.padding(MzSpacing.gutter), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("From · ${sent.accountName}", style = MzTypography.body)
+                                Text(stringResource(R.string.record_from, sent.accountName), style = MzTypography.body)
                                 AmountText(sent.amountMinor, sent.currency, AmountStyle.TRANSFER, hideAmounts)
-                                Text("To · ${received.accountName}", style = MzTypography.body)
+                                Text(stringResource(R.string.record_to, received.accountName), style = MzTypography.body)
                                 AmountText(received.amountMinor, received.currency, AmountStyle.TRANSFER, hideAmounts)
                                 Text(
-                                    "Implied rate · 1 ${sent.currency} = $rate ${received.currency}",
+                                    stringResource(R.string.record_implied_rate_1, sent.currency, rate, received.currency),
                                     color = LocalMzTokens.current.textDim,
                                     style = MzTypography.bodySmall,
                                 )
@@ -166,8 +171,11 @@ fun V2RecordDetailScreen(
                     }
                 }
             } else if (first.kind == "INCOME" && rows.size > 1) {
-                item { Text("Income allocations", style = MzTypography.labelCaps) }
-                items(rows, key = RecordRow::entryId) { row -> RecordLeg(row, hideAmounts, "Allocation", editRecord) }
+                item { Text(stringResource(R.string.record_income_allocations), style = MzTypography.labelCaps) }
+                items(
+                    rows,
+                    key = RecordRow::entryId,
+                ) { row -> RecordLeg(row, hideAmounts, stringResource(R.string.p13_allocation), editRecord) }
             } else {
                 items(
                     rows,
@@ -179,7 +187,7 @@ fun V2RecordDetailScreen(
                         if (row.kind.startsWith("ASSET_") ||
                             row.kind == "INVESTMENT"
                         ) {
-                            "Invested"
+                            stringResource(R.string.home_invested)
                         } else {
                             null
                         },
@@ -197,24 +205,24 @@ fun V2RecordDetailScreen(
                 item {
                     MzCard(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(MzSpacing.gutter)) {
-                            Text("Note", style = MzTypography.labelCaps)
+                            Text(stringResource(R.string.p13_note), style = MzTypography.labelCaps)
                             Text(note, style = MzTypography.body)
                         }
                     }
                 }
             }
             first.labels.takeIf(String::isNotBlank)?.let { labels ->
-                item { Text("Labels · ${labels.replace('|', '·')}", style = MzTypography.bodySmall) }
+                item { Text(stringResource(R.string.record_labels, labels.replace('|', '·')), style = MzTypography.bodySmall) }
             }
             item {
-                Text("Attachments", style = MzTypography.labelCaps)
+                Text(stringResource(R.string.record_attachments), style = MzTypography.labelCaps)
                 val attachments = first.attachments.split('|').filter(String::isNotBlank)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
                     items(attachments, key = { it }) { uri ->
                         RecordAttachment(uri, Modifier.size(96.dp).clickable { zoomedUri = uri })
                     }
                     item {
-                        MzChip("+ Add receipt", false, {
+                        MzChip(stringResource(R.string.record_add_receipt), false, {
                             launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                         })
                     }
@@ -257,7 +265,7 @@ fun V2RecordDetailScreen(
                                         scope.launch {
                                             runCatching { repository.linkInvestmentRecordsToLot(lotId, setOf(transactionId)) }
                                                 .onSuccess { snackbar.showSnackbar(linkedMessage) }
-                                                .onFailure { snackbar.showSnackbar(it.message ?: linkFailedMessage) }
+                                                .onFailure { snackbar.showSnackbar(linkFailedMessage) }
                                             linking = false
                                         }
                                     },
@@ -296,15 +304,17 @@ fun V2RecordDetailScreen(
             }
             item {
                 if (first.status == "RECONCILED" && !confirmReconciledEdit) {
-                    MzButton("Edit reconciled record", { confirmReconciledEdit = true }, Modifier.fillMaxWidth(), MzButtonStyle.SECONDARY)
+                    MzButton(stringResource(R.string.record_edit_reconciled_record), {
+                        confirmReconciledEdit = true
+                    }, Modifier.fillMaxWidth(), MzButtonStyle.SECONDARY)
                 } else {
                     MzButton(
                         if (first.status ==
                             "RECONCILED"
                         ) {
-                            "Confirm edit reconciled record"
+                            stringResource(R.string.record_confirm_edit_reconciled_record)
                         } else {
-                            "Edit record"
+                            stringResource(R.string.record_edit_record)
                         },
                         editRecord,
                         Modifier.fillMaxWidth(),
@@ -313,7 +323,7 @@ fun V2RecordDetailScreen(
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MzButton("Duplicate record", {
+                    MzButton(stringResource(R.string.record_duplicate_record), {
                         scope.launch {
                             if (first.debtId != null || first.assetTxnId != null) {
                                 snackbar.showSnackbar(linkedDuplicateBlocked)
@@ -322,10 +332,14 @@ fun V2RecordDetailScreen(
                             }
                         }
                     }, Modifier.weight(1f), MzButtonStyle.SECONDARY)
-                    MzButton("Delete", {
+                    MzButton(stringResource(R.string.record_delete), {
                         scope.launch {
                             repository.deleteRecord(transactionId)
-                            val result = snackbar.showSnackbar("Record deleted", actionLabel = "Undo")
+                            val result =
+                                snackbar.showSnackbar(
+                                    uiResources.getString(R.string.record_record_deleted),
+                                    actionLabel = uiResources.getString(R.string.p13_undo),
+                                )
                             if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
                                 repository.restoreRecord(transactionId)
                             } else {
@@ -338,7 +352,7 @@ fun V2RecordDetailScreen(
             if (confirmReconciledEdit) {
                 item {
                     Text(
-                        "This record is reconciled. Confirming will preserve its old version in Trash.",
+                        stringResource(R.string.record_this_record_is_reconciled_confirming_will),
                         color = LocalMzTokens.current.warning,
                         style = MzTypography.bodySmall,
                     )
@@ -360,7 +374,7 @@ fun V2RecordDetailScreen(
                         val result = snackbar.showSnackbar(unlinkedMessage, actionLabel = unlinkUndoLabel)
                         if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
                             runCatching { repository.linkInvestmentRecordsToLot(previousLotId, setOf(transactionId)) }
-                                .onFailure { snackbar.showSnackbar(it.message ?: linkFailedMessage) }
+                                .onFailure { snackbar.showSnackbar(linkFailedMessage) }
                         }
                     }
                 }) { Text(stringResource(R.string.investment_unlink_confirm)) }
@@ -373,7 +387,7 @@ fun V2RecordDetailScreen(
     zoomedUri?.let { uri ->
         AlertDialog(
             onDismissRequest = { zoomedUri = null },
-            confirmButton = { TextButton(onClick = { zoomedUri = null }) { Text("Close") } },
+            confirmButton = { TextButton(onClick = { zoomedUri = null }) { Text(stringResource(R.string.p13_close)) } },
             text = { RecordAttachment(uri, Modifier.fillMaxWidth().height(480.dp)) },
         )
     }
@@ -406,7 +420,11 @@ private fun RecordLeg(
         Column(Modifier.padding(MzSpacing.gutter), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(row.accountName, style = MzTypography.body)
             AmountText(row.amountMinor, row.currency, style, hideAmounts, showCurrency = row.currency != "EGP")
-            Text("Booked at ${row.rateToBase} EGP per unit", color = LocalMzTokens.current.textDim, style = MzTypography.bodySmall)
+            Text(
+                stringResource(R.string.record_booked_at_egp_per_unit, row.rateToBase),
+                color = LocalMzTokens.current.textDim,
+                style = MzTypography.bodySmall,
+            )
             tag?.let { MzChip(it, true, {}) }
         }
     }
@@ -427,9 +445,16 @@ private fun RecordAttachment(
             }
     }
     if (bitmap != null) {
-        Image(bitmap!!.asImageBitmap(), contentDescription = "Receipt image", modifier = modifier, contentScale = ContentScale.Crop)
+        Image(
+            bitmap!!.asImageBitmap(),
+            contentDescription = stringResource(R.string.record_receipt_image),
+            modifier = modifier,
+            contentScale = ContentScale.Crop,
+        )
     } else {
-        MzCard(modifier) { Text("Receipt", modifier = Modifier.padding(12.dp), color = LocalMzTokens.current.textDim) }
+        MzCard(modifier) {
+            Text(stringResource(R.string.record_receipt), modifier = Modifier.padding(12.dp), color = LocalMzTokens.current.textDim)
+        }
     }
 }
 

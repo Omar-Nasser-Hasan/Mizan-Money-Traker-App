@@ -1,5 +1,16 @@
 # Changelog
 
+## Cleanup: crash log, strings, docs, SPEC
+
+- **Crash log.** An uncaught exception is written to the local crash log on the failing thread, then handed to Android's handler. The log is private to the app (`filesDir/logs`), capped at 64 KiB (the oldest whole entries are dropped), never networked, kept out of backups and exports, and holds only the time, exception class names and stack frames. About's "Export log" is the only way out. Tests cover the cap, rotation on entry boundaries and what an entry may contain.
+- **Removed unused code.** `NetWorthMath.percentChange` and its test (the 30-day net-worth change it fed is not shown anywhere); the unused domain types `IncomeSource`, `SplitTemplate`, `CategoryKind`, `CurrencyDefinition`, `BudgetScope`, `PlannedKind`, `DebtDirection`, `CreditUtilization`, `PageRequest`, `Page` and `LedgerRepository`; the DAO queries `archiveBudget` and `countActive`; `StatsSnapshot.balanceSeries`; and a dead "Goals arrive in P10" branch in Plan. `LedgerPorts.kt` is now `RecordQuery.kt`.
+- **Every user-visible string is an English resource.** Entry messages, Wealth, Stats and chart labels, route titles, notifications and channels, and the home-screen widget moved to `strings.xml`. Display labels that double as logic keys keep their key and show a resource. Raw exception messages no longer reach the screen: each failing action shows its own string, import problems are structured (`ImportIssue`, a fault code plus row and column or id) and voice save problems use `VoiceSaveFault`.
+- Home's upcoming list now sorts by due date; before, it sorted by the "Due ..." text, which put every debt after every payment.
+- A budget alert notification shows amounts in EGP, not "EGP minor".
+- **Delete debt** in the debt form is an outlined, red button set 16 dp below Save and Cancel, at least 52 dp high, and disabled once a delete has started. The question and Undo are unchanged.
+- **Test isolation.** `home_shows_both_account_bucket_codes`, `wealth_lists_each_account_currency_bucket` and `populated_goals_screen_shows_live_goal` failed in the full suite only: the shared test database keeps every earlier test's accounts and goals, and a lazy list composes only the first rows, so the new row never existed on screen. The tests now scroll to their row. The app is fine: the lists scroll, so a real account is always reachable. `P15JourneysInstrumentedTest` (the lock_gate flake) passed three runs in a row and was not reproduced; no cause was found.
+- **Docs.** SPEC gained 4.7 (tracker and stored effects, transfers and split income, Paid with, investment links, debt records and delete, CPI scope, amount reading, "Amount not read") and 6.3a (the fixed action bar), each marked (added 2026-12, Phase 1). ASSUMPTIONS gained a Step 5 section; the entry about a process-wide inflation cache was removed because it was removed from the code. README was rewritten, the UI audit regenerated and GAPS closed or given reasons and targets.
+
 ## Repayments without a debt
 
 - The repayment totals no longer crash the Debts, Plan, Stats and Zakat screens when a repayment has no debt. **Delete debt, keep records** leaves exactly such a repayment as a plain record; the totals now skip it, the record stays in the ledger once and the account balance is unchanged.

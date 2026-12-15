@@ -16,7 +16,8 @@ class VoiceDraftCommitter(
         payeeIds: Map<String, String> = emptyMap(),
         bookingRates: Map<Pair<String, LocalDate>, BigDecimal> = emptyMap(),
     ): Int {
-        require(
+        check(
+            VoiceSaveFault.ACCOUNT,
             drafts.all { draft ->
                 if (draft.kind == app.mizan.domain.entry.DraftKind.INCOME && draft.incomeAllocations.isNotEmpty()) {
                     draft.incomeAllocations.all { it.accountId in accounts }
@@ -24,15 +25,13 @@ class VoiceDraftCommitter(
                     draft.accountId in accounts
                 }
             },
-        ) { "Choose an account for each voice draft before saving." }
-        require(drafts.all { it.amountMinor != null }) { "Enter an amount for each voice draft before saving." }
-        require(drafts.all { it.categoryId != null }) { "Choose a category for each voice draft before saving." }
-        require(drafts.all { it.paymentType != null }) { "Choose the cash, bank, or card source for each voice draft before saving." }
+        )
+        check(VoiceSaveFault.AMOUNT, drafts.all { it.amountMinor != null })
+        check(VoiceSaveFault.CATEGORY, drafts.all { it.categoryId != null })
+        check(VoiceSaveFault.PAYMENT_TYPE, drafts.all { it.paymentType != null })
 
         fun rate(draft: DraftRecord) = bookingRates[draft.currency to draft.date] ?: ratesToEgp[draft.currency]
-        require(drafts.all { (rate(it) ?: BigDecimal.ZERO) > BigDecimal.ZERO }) {
-            "A booking rate is required for every voice draft currency."
-        }
+        check(VoiceSaveFault.RATE, drafts.all { (rate(it) ?: BigDecimal.ZERO) > BigDecimal.ZERO })
         val postings =
             drafts.map { draft ->
                 VoiceDraftPoster.posting(
@@ -50,3 +49,25 @@ class VoiceDraftCommitter(
         return postings.size
     }
 }
+
+private fun check(
+    fault: VoiceSaveFault,
+    ok: Boolean,
+) {
+    if (!ok) throw VoiceSaveException(fault)
+}
+
+/** What stopped a reviewed voice batch from saving; the screen shows its own text for each. */
+enum class VoiceSaveFault(
+    val message: String,
+) {
+    ACCOUNT("Choose an account for each voice draft before saving."),
+    AMOUNT("Enter an amount for each voice draft before saving."),
+    CATEGORY("Choose a category for each voice draft before saving."),
+    PAYMENT_TYPE("Choose the cash, bank, or card source for each voice draft before saving."),
+    RATE("A booking rate is required for every voice draft currency."),
+}
+
+class VoiceSaveException(
+    val fault: VoiceSaveFault,
+) : IllegalArgumentException(fault.message)

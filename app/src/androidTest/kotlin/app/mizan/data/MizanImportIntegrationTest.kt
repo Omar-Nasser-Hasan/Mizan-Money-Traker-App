@@ -34,7 +34,7 @@ class MizanImportIntegrationTest {
                     ) { _, _ -> BigDecimal.ONE }
                 val csv = manifest()
                 val preview = writer.preview(csv)
-                assertEquals(emptyList<String>(), preview.errors)
+                assertEquals(emptyList<app.mizan.domain.io.ImportIssue>(), preview.errors)
                 assertEquals(5, preview.events.size)
                 // The sample spans two accounts: Bank (borrow, buy, repay) and Essential (the historic repayment).
                 assertEquals(listOf(-25_000L, -10_000L), preview.bucketTotalsMinor.values.sorted())

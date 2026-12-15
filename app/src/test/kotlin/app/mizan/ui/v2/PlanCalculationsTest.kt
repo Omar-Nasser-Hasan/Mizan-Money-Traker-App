@@ -42,6 +42,8 @@ class PlanCalculationsTest {
                     BudgetPeriod.MONTHLY,
                     today,
                     today,
+                    "Uncategorized",
+                    "Unknown payee",
                 ).cards
 
         assertEquals(listOf("over", "trend", "pace"), home.map { it.budget.id })
@@ -114,6 +116,8 @@ class PlanCalculationsTest {
                     BudgetPeriod.MONTHLY,
                     today,
                     today,
+                    "Uncategorized",
+                    "Unknown payee",
                 ).cards
                 .single()
         assertEquals(plan.result, home.result)
@@ -195,6 +199,8 @@ class PlanCalculationsTest {
                 period = BudgetPeriod.MONTHLY,
                 anchor = LocalDate.of(2026, 10, 15),
                 today = LocalDate.of(2026, 10, 15),
+                uncategorizedLabel = "Uncategorized",
+                unknownPayeeLabel = "Unknown payee",
             )
 
         assertEquals(3_000L, page.spentMinor)

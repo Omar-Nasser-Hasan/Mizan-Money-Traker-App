@@ -83,6 +83,46 @@ class P13SettingsTest {
         }
     }
 
+    @Test fun crash_log_never_grows_past_its_cap_and_keeps_the_newest_whole_entries() {
+        val directory = File(System.getProperty("java.io.tmpdir"), "mizan-log-cap-${java.util.UUID.randomUUID()}")
+        try {
+            repeat(400) { LocalCrashLog.write(directory, IllegalStateException("EGP $it")) }
+            val text = File(directory, "crash.log").readText()
+            assertTrue(File(directory, "crash.log").length() <= LocalCrashLog.MAX_LOG_BYTES)
+            assertTrue(File(directory, "crash.log").length() > LocalCrashLog.MAX_LOG_BYTES / 2)
+            assertTrue(text.lineSequence().first().matches(Regex("\\d{4}-\\d{2}-\\d{2}T.*Z")))
+            assertTrue(
+                text.lines().filter { it.isNotBlank() }.all {
+                    it.startsWith("  at ") || it.startsWith("java.lang.") || it.matches(Regex("\\d{4}-\\d{2}-\\d{2}T.*Z"))
+                },
+            )
+            assertFalse(text.contains("EGP"))
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test fun crash_log_entry_holds_only_time_exception_types_and_frames() {
+        val error = IllegalStateException("Ahmed paid EGP 1,234.50", IllegalArgumentException("note: rent"))
+        val lines = LocalCrashLog.sanitized(error).lines().filter { it.isNotBlank() }
+        assertTrue(lines.first().matches(Regex("\\d{4}-\\d{2}-\\d{2}T.*Z")))
+        assertTrue(lines.drop(1).all { it.startsWith("java.lang.") || it.startsWith("  at ") })
+        assertTrue(lines.contains("java.lang.IllegalStateException"))
+        assertTrue(lines.contains("java.lang.IllegalArgumentException"))
+        val text = lines.joinToString("\n")
+        assertFalse(text.contains("Ahmed") || text.contains("1,234") || text.contains("note:"))
+    }
+
+    @Test fun export_adds_only_the_app_version_to_the_log() {
+        val directory = File(System.getProperty("java.io.tmpdir"), "mizan-log-export-${java.util.UUID.randomUUID()}")
+        try {
+            val empty = LocalCrashLog.export(directory, File(directory, "exports/a.txt"), "1.2.3").readText()
+            assertEquals("Mizan 1.2.3\nNo local crash events.\n", empty)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
     @Test fun hijri_anniversary_is_next_occurrence_and_clamps_day_30() {
         val now = ZonedDateTime.of(2026, 10, 19, 12, 0, 0, 0, ZoneId.of("Africa/Cairo"))
         val next = ZakatReminderSchedule.next(9, 1, now)

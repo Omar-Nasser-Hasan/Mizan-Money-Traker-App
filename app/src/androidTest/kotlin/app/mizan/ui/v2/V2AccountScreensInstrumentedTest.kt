@@ -130,7 +130,9 @@ class V2AccountScreensInstrumentedTest {
                 )
             }
         compose.setContent { MizanTheme { V2WealthAccountsScreen(repository, false, onOpenAccount = {}) } }
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("P6 Wealth Wallet").fetchSemanticsNodes().isNotEmpty() }
+        // The shared test database holds every earlier test's accounts, so a lazy list composes only the first rows.
+        compose.waitForIdle()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("P6 Wealth Wallet"))
         assertTrue(compose.onAllNodesWithText("USD").fetchSemanticsNodes().isNotEmpty())
         val rows = runBlocking { repository.observeAllAccountBalances().first().filter { it.accountId == id } }
         assertTrue(rows.map { it.currency }.containsAll(listOf("EGP", "USD")))
@@ -154,7 +156,9 @@ class V2AccountScreensInstrumentedTest {
                 )
             }
         compose.setContent { MizanTheme { V2HomeScreen(repository, false) {} } }
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("P6 Home Wallet").fetchSemanticsNodes().isNotEmpty() }
+        // The shared test database holds every earlier test's accounts, so a lazy list composes only the first rows.
+        compose.waitForIdle()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("P6 Home Wallet"))
         assertTrue(compose.onAllNodesWithText("EGP").fetchSemanticsNodes().isNotEmpty())
         assertTrue(compose.onAllNodesWithText("USD").fetchSemanticsNodes().isNotEmpty())
         val rows = runBlocking { repository.observeAllAccountBalances().first().filter { it.accountId == id } }

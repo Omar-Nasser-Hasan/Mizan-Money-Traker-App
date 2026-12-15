@@ -31,6 +31,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -50,6 +51,7 @@ fun v2MizanApp(
     quickAction: String? = null,
     inflationRepository: InflationRepository? = null,
 ) {
+    val uiResources = LocalContext.current.resources
     val accounts by remember(repository) { repository.observeAccounts() }.collectAsStateWithLifecycle(emptyList())
     val hideAmounts by remember(repository) { repository.observeHideAmounts() }.collectAsStateWithLifecycle(false)
     val periodKind by remember(repository) { repository.observeV2PeriodKind() }.collectAsStateWithLifecycle("MONTH")
@@ -96,33 +98,33 @@ fun v2MizanApp(
         topBar = {
             MzTopBar(
                 title =
-                    if (isSheetRoute) {
-                        selectedTab.title
-                    } else {
-                        activeRoute?.title
-                            ?: if (selectedTab ==
-                                V2Route.BalanceStats
-                            ) {
-                                "Stats"
-                            } else if (selectedTab == V2Route.Budgets) {
-                                "Plan"
-                            } else {
-                                selectedTab.title
-                            }
-                    },
+                    stringResource(
+                        if (isSheetRoute) {
+                            selectedTab.titleRes
+                        } else {
+                            activeRoute?.titleRes
+                                ?: if (selectedTab == V2Route.BalanceStats) {
+                                    R.string.ui_stats
+                                } else if (selectedTab == V2Route.Budgets) {
+                                    R.string.ui_plan
+                                } else {
+                                    selectedTab.titleRes
+                                }
+                        },
+                    ),
                 navigationIcon =
                     if (activeRoute == null || isSheetRoute) {
                         null
                     } else {
                         {
-                            MzIconButton("arrow_back", "Back") { navigation = navigation.back() }
+                            MzIconButton("arrow_back", stringResource(R.string.setup_back)) { navigation = navigation.back() }
                         }
                     },
                 actions = {
-                    MzIconButton(if (hideAmounts) "visibility_off" else "visibility", "Hide amounts") {
+                    MzIconButton(if (hideAmounts) "visibility_off" else "visibility", stringResource(R.string.app_hide_amounts)) {
                         scope.launch { repository.setHideAmounts(!hideAmounts) }
                     }
-                    MzIconButton("settings", "Settings") { navigation = navigation.navigate(V2Route.Settings) }
+                    MzIconButton("settings", stringResource(R.string.app_settings_2)) { navigation = navigation.navigate(V2Route.Settings) }
                 },
             )
         },
@@ -142,17 +144,17 @@ fun v2MizanApp(
             ) {
                 if (selectedTab == V2Route.Wealth) {
                     Box {
-                        MzFab(onClick = { wealthActionsExpanded = true }, contentDescription = "Wealth actions")
+                        MzFab(onClick = { wealthActionsExpanded = true }, contentDescription = stringResource(R.string.app_wealth_actions))
                         DropdownMenu(expanded = wealthActionsExpanded, onDismissRequest = { wealthActionsExpanded = false }) {
                             DropdownMenuItem(
-                                text = { Text("Buy or sell") },
+                                text = { Text(stringResource(R.string.app_buy_or_sell)) },
                                 onClick = {
                                     wealthActionsExpanded = false
                                     navigation = navigation.navigate(V2Route.BuyAsset)
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text("Add holding") },
+                                text = { Text(stringResource(R.string.holding_add_holding)) },
                                 onClick = {
                                     wealthActionsExpanded = false
                                     navigation = navigation.navigate(V2Route.AddHolding)
@@ -505,7 +507,10 @@ fun v2MizanApp(
                         scope.launch {
                             repository.archiveAsset(id)
                             navigation = navigation.selectTab(V2Route.Wealth)
-                            if (snackbarHostState.showSnackbar("Holding archived", "Undo") ==
+                            if (snackbarHostState.showSnackbar(
+                                    uiResources.getString(R.string.app_holding_archived),
+                                    uiResources.getString(R.string.p13_undo),
+                                ) ==
                                 androidx.compose.material3.SnackbarResult.ActionPerformed
                             ) {
                                 repository.restoreAsset(id)

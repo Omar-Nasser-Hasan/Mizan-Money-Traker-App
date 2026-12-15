@@ -191,7 +191,7 @@ class P13SettingsIntegrationTest {
                         "2026-10-01,Cash,Salary,100,EGP\n2026-10-02,Cash,Food,-12.50,EGP\n" +
                         "2026-10-03,Cash,Investments,20,EGP"
                 val preview = writer.preview(csv, emptyMap())
-                assertEquals(emptyList<String>(), preview.errors)
+                assertEquals(emptyList<app.mizan.domain.io.ImportIssue>(), preview.errors)
                 assertEquals(3, writer.commit(csv, emptyMap()))
                 assertEquals(0, writer.commit(csv, emptyMap()))
                 val balances = database.ledgerDao().observeAllAccountBalances().first()

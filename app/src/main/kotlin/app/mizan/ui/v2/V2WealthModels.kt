@@ -1,6 +1,9 @@
 // Copyright (c) 2026 Mizan contributors
 package app.mizan.ui.v2
 
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import app.mizan.R
 import app.mizan.data.db.AccountBalanceRow
 import app.mizan.data.db.AccountEntity
 import app.mizan.data.db.AssetEntity
@@ -37,7 +40,7 @@ data class V2WealthPosition(
     val quantity: BigDecimal,
     val pricePerUnit: BigDecimal?,
     val priceCurrency: String,
-    val sourceLabel: String,
+    val source: PriceSource,
     val ageHours: Long?,
     val valueEgpMinor: Long,
     val costEgpMinor: Long,
@@ -171,7 +174,7 @@ object V2WealthModels {
                     quantity = position.quantity,
                     pricePerUnit = price?.price,
                     priceCurrency = currency,
-                    sourceLabel = price?.sourceLabel ?: "No saved price",
+                    source = price?.source ?: PriceSource.NONE,
                     ageHours = price?.asOf?.let { ageHours(now, it) },
                     valueEgpMinor = value?.valueEgpMinor ?: 0L,
                     costEgpMinor = value?.costEgpMinor ?: convert(position.costMinor, decimals, rate),
@@ -568,7 +571,7 @@ object V2WealthModels {
             resaleDeductionPct = BigDecimal(asset.resaleDeductionPct),
             costMinor = position.costMinor,
             realizedProfitMinor = position.realizedProfitMinor,
-            source = price.sourceLabel,
+            source = price.source.name,
             staleHours = ageHours(now, price.asOf),
         )
     }
@@ -577,7 +580,7 @@ object V2WealthModels {
         val price: BigDecimal,
         val currency: String,
         val asOf: Instant,
-        val sourceLabel: String,
+        val source: PriceSource,
     )
 
     private fun resolvedPrice(
@@ -603,18 +606,18 @@ object V2WealthModels {
                             "21K",
                             ignoreCase = true,
                         )
-                    -> "Derived"
+                    -> PriceSource.DERIVED
 
-                    snapshot.isManual -> "Manual"
+                    snapshot.isManual -> PriceSource.MANUAL
 
-                    else -> "Auto"
+                    else -> PriceSource.AUTO
                 }
             return ResolvedAssetPrice(snapshot.price.toBigDecimal(), snapshot.currency, Instant.ofEpochMilli(snapshot.asOf), source)
         }
         val lastTrade = trades.filter { beforeOrOn == null || it.date <= beforeOrOn }.maxByOrNull { it.date }
         return lastTrade?.let {
             val asOf = it.date.atStartOfDay(cairo).toInstant()
-            ResolvedAssetPrice(it.unitPrice, asset.quoteCurrency, asOf, "Last trade")
+            ResolvedAssetPrice(it.unitPrice, asset.quoteCurrency, asOf, PriceSource.LAST_TRADE)
         }
     }
 

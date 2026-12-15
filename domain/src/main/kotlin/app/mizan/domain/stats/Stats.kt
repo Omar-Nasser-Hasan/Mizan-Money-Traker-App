@@ -107,13 +107,6 @@ data class CashFlowReport(
     val averageExpensePerRecord: Long get() = cashFlow.expenseMinor / expenseCount.coerceAtLeast(1)
 }
 
-data class CreditUtilization(
-    val owedMinor: Long,
-    val limitMinor: Long,
-) {
-    val basisPoints: Long? get() = limitMinor.takeIf { it > 0 }?.let { owedMinor * 10_000L / it }
-}
-
 object StatsEngine {
     fun cashFlow(
         records: Iterable<StatRecord>,

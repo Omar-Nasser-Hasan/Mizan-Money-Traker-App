@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -23,6 +24,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.mizan.R
 import app.mizan.data.repository.MizanRepository
 import app.mizan.domain.money.Money
 import java.math.BigDecimal
@@ -44,7 +46,16 @@ fun AmountText(
 ) {
     val tokens = LocalMzTokens.current
     val currencyDecimals = LocalCurrencyDecimals.current[currency]
-    val formatted = formatMizanAmount(minor, currency, style, hideAmounts, showCurrency, currencyDecimals)
+    val formatted =
+        formatMizanAmount(
+            minor,
+            currency,
+            style,
+            hideAmounts,
+            showCurrency,
+            currencyDecimals,
+            stringResource(R.string.amount_invested_prefix),
+        )
     val resolvedColor =
         color ?: when (style) {
             AmountStyle.EXPENSE -> tokens.expense
@@ -136,7 +147,16 @@ internal fun amountLabel(
     style: AmountStyle = AmountStyle.NEUTRAL,
     hideAmounts: Boolean,
     showCurrency: Boolean = true,
-): String = formatMizanAmount(minor, currency, style, hideAmounts, showCurrency, LocalCurrencyDecimals.current[currency])
+): String =
+    formatMizanAmount(
+        minor,
+        currency,
+        style,
+        hideAmounts,
+        showCurrency,
+        LocalCurrencyDecimals.current[currency],
+        stringResource(R.string.amount_invested_prefix),
+    )
 
 internal fun formatMizanAmount(
     minor: Long,
@@ -145,6 +165,7 @@ internal fun formatMizanAmount(
     hideAmounts: Boolean,
     showCurrency: Boolean = true,
     currencyDecimals: Int? = null,
+    investedPrefix: String = "",
 ): String {
     if (hideAmounts) return if (showCurrency) "$currency ••••••" else "••••••"
     val decimals = currencyDecimals ?: defaultCurrencyDecimals(currency)
@@ -156,7 +177,7 @@ internal fun formatMizanAmount(
             AmountStyle.EXPENSE -> "− "
             AmountStyle.INCOME -> "+ "
             AmountStyle.TRANSFER -> "→ "
-            AmountStyle.INVESTMENT -> "Invested "
+            AmountStyle.INVESTMENT -> investedPrefix
             AmountStyle.NEUTRAL -> if (minor < 0) "− " else ""
         }
     return sign + (if (showCurrency) "$currency " else "") + number

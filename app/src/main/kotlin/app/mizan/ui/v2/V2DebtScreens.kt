@@ -8,8 +8,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -82,27 +84,37 @@ fun V2DebtsScreen(
     val owedRows = rows.filter { it.debt.direction == "LENT" }
     val owingRows = rows.filter { it.debt.direction == "BORROWED" }
     Column(Modifier.fillMaxSize()) {
-        MzSegmented(listOf("Budgets", "Planned", "Goals", "Debts"), 3, { index ->
-            onNavigate(
-                if (index ==
-                    0
-                ) {
-                    V2Route.Budgets
-                } else if (index ==
-                    1
-                ) {
-                    V2Route.PlannedPayments
-                } else if (index ==
-                    2
-                ) {
-                    V2Route.Goals
-                } else {
-                    V2Route.Debts
-                },
-            )
-        }, Modifier.padding(horizontal = MzSpacing.sideMargin, vertical = 8.dp))
         MzSegmented(
-            listOf("Active", "Closed"),
+            listOf(
+                stringResource(R.string.home_budgets),
+                stringResource(R.string.stats_waterfall_planned),
+                stringResource(R.string.debt_goals),
+                stringResource(R.string.debt_debts),
+            ),
+            3,
+            { index ->
+                onNavigate(
+                    if (index ==
+                        0
+                    ) {
+                        V2Route.Budgets
+                    } else if (index ==
+                        1
+                    ) {
+                        V2Route.PlannedPayments
+                    } else if (index ==
+                        2
+                    ) {
+                        V2Route.Goals
+                    } else {
+                        V2Route.Debts
+                    },
+                )
+            },
+            Modifier.padding(horizontal = MzSpacing.sideMargin, vertical = 8.dp),
+        )
+        MzSegmented(
+            listOf(stringResource(R.string.debt_active), stringResource(R.string.debt_closed)),
             if (tab ==
                 "ACTIVE"
             ) {
@@ -124,22 +136,28 @@ fun V2DebtsScreen(
                 MzCard(Modifier.fillMaxWidth()) {
                     Row(Modifier.fillMaxWidth().padding(18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("You are owed", style = MzTypography.labelCaps)
+                            Text(stringResource(R.string.p15_receivables), style = MzTypography.labelCaps)
                             AmountText(owed, "EGP", hideAmounts = hideAmounts, textStyle = MzTypography.title)
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("You owe", style = MzTypography.labelCaps)
+                            Text(stringResource(R.string.p15_payables), style = MzTypography.labelCaps)
                             AmountText(owing, "EGP", hideAmounts = hideAmounts, textStyle = MzTypography.title)
                         }
                     }
                 }
             }
-            item { Text("Owed to you · ${owedRows.size} records", style = MzTypography.title) }
+            item { Text(stringResource(R.string.debt_owed_to_you_records, owedRows.size), style = MzTypography.title) }
             if (owedRows.isEmpty()) {
                 item {
                     MzCard(
                         Modifier.fillMaxWidth(),
-                    ) { Text("Nothing is owed to you right now", Modifier.padding(18.dp), style = MzTypography.bodySmall) }
+                    ) {
+                        Text(
+                            stringResource(R.string.debt_nothing_is_owed_to_you_right),
+                            Modifier.padding(18.dp),
+                            style = MzTypography.bodySmall,
+                        )
+                    }
                 }
             }
             items(owedRows, key = { it.debt.id }) { row ->
@@ -155,12 +173,18 @@ fun V2DebtsScreen(
                     onRemind = { PlanningReminderScheduler.remindDebt(context, row.debt.id) },
                 )
             }
-            item { Text("You owe · ${owingRows.size} records", style = MzTypography.title) }
+            item { Text(stringResource(R.string.debt_you_owe_records, owingRows.size), style = MzTypography.title) }
             if (owingRows.isEmpty()) {
                 item {
                     MzCard(
                         Modifier.fillMaxWidth(),
-                    ) { Text("Nothing borrowed right now", Modifier.padding(18.dp), style = MzTypography.bodySmall) }
+                    ) {
+                        Text(
+                            stringResource(R.string.debt_nothing_borrowed_right_now),
+                            Modifier.padding(18.dp),
+                            style = MzTypography.bodySmall,
+                        )
+                    }
                 }
             }
             items(owingRows, key = { it.debt.id }) { row ->
@@ -190,18 +214,18 @@ fun V2DebtsScreen(
             val amountResult = debtAmount(amount, debt.currency, currencies)
             val minor = (amountResult as? EntryAmount.Valid)?.minor ?: 0L
             MzSheet(onDismissRequest = { repaymentDebtId = null }) {
-                Text("Add repayment · ${debt.person}", style = MzTypography.title)
-                Text("Remaining", style = MzTypography.bodySmall)
+                Text(stringResource(R.string.debt_add_repayment, debt.person), style = MzTypography.title)
+                Text(stringResource(R.string.debt_remaining), style = MzTypography.bodySmall)
                 AmountText((debt.principalMinor - (totals[id] ?: 0L)).coerceAtLeast(0L), debt.currency, hideAmounts = hideAmounts)
                 MzInput(
                     amount,
                     { amount = it },
-                    "Amount (${debt.currency})",
+                    stringResource(R.string.debt_amount, debt.currency),
                     errorText = amountInputError(amountResult, debt.currency, decimals),
                     masked = hideAmounts,
                 )
-                MzInput(date, { date = it }, "Date (YYYY-MM-DD)")
-                Text("Account", style = MzTypography.labelCaps)
+                MzInput(date, { date = it }, stringResource(R.string.debt_date_yyyy_mm_dd))
+                Text(stringResource(R.string.p13_account), style = MzTypography.labelCaps)
                 accountOptions.forEach { account ->
                     val bucket = balances.first { it.accountId == account.id && it.currency == debt.currency }
                     MzChip(
@@ -219,7 +243,7 @@ fun V2DebtsScreen(
                     }
                 }
                 MzButton(
-                    "Post repayment",
+                    stringResource(R.string.debt_post_repayment),
                     {
                         if (minor in 1..(debt.principalMinor - (totals[id] ?: 0L)).coerceAtLeast(0L) &&
                             runCatching { LocalDate.parse(date) }.isSuccess &&
@@ -305,7 +329,7 @@ fun V2DebtForm(
         ) {
             item {
                 MzSegmented(
-                    listOf("I lent", "I borrowed"),
+                    listOf(stringResource(R.string.debt_i_lent), stringResource(R.string.debt_i_borrowed)),
                     if (direction ==
                         "LENT"
                     ) {
@@ -317,7 +341,7 @@ fun V2DebtForm(
                 )
             }
             item {
-                MzInput(person, { person = it }, "Counterparty")
+                MzInput(person, { person = it }, stringResource(R.string.debt_counterparty))
                 val suggestions =
                     debts
                         .map { it.person }
@@ -326,7 +350,7 @@ fun V2DebtForm(
                         .filterNot { it.equals(person, true) }
                         .take(8)
                 if (suggestions.isNotEmpty()) {
-                    Text("Suggestions", style = MzTypography.labelCaps)
+                    Text(stringResource(R.string.debt_suggestions), style = MzTypography.labelCaps)
                     MzChipRow { suggestions.forEach { MzChip(it, false, { person = it }) } }
                 }
             }
@@ -338,7 +362,7 @@ fun V2DebtForm(
                     errorText = decimals?.let { amountInputError(principalResult, currency, it) },
                     masked = hideAmounts,
                 )
-                Text("Currency", style = MzTypography.labelCaps)
+                Text(stringResource(R.string.p13_currency), style = MzTypography.labelCaps)
                 MzChipRow {
                     currencies.filter { it.enabled }.sortedBy { it.code == "EGP" }.forEach { item ->
                         MzChip(
@@ -356,10 +380,10 @@ fun V2DebtForm(
                         MzChip(paymentLabel(option), paymentType == option, { paymentType = option })
                     }
                 }
-                Text("Settlement account", style = MzTypography.labelCaps)
+                Text(stringResource(R.string.debt_settlement_account), style = MzTypography.labelCaps)
                 if (settlementAccounts.isEmpty()) {
                     Text(
-                        "Add a $currency bucket to an account before creating this debt.",
+                        stringResource(R.string.debt_add_a_bucket_to_an_account, currency),
                         style = MzTypography.bodySmall,
                     )
                 }
@@ -376,23 +400,23 @@ fun V2DebtForm(
                 }
             }
             item {
-                MzInput(openedAt, { openedAt = it }, "Date (YYYY-MM-DD)")
-                MzInput(dueDate, { dueDate = it }, "Due date (optional)")
+                MzInput(openedAt, { openedAt = it }, stringResource(R.string.debt_date_yyyy_mm_dd))
+                MzInput(dueDate, { dueDate = it }, stringResource(R.string.debt_due_date_optional))
                 MzInput(note, {
                     note =
                         it
-                }, "Note", singleLine = false)
+                }, stringResource(R.string.p13_note), singleLine = false)
             }
             item {
                 Text(
-                    "Lending moves cash out of the account and creates something owed to you. It isn't an expense.",
+                    stringResource(R.string.debt_lending_moves_cash_out_of_the),
                     style = MzTypography.bodySmall,
                 )
             }
         }
         MzActionBar {
             MzButton(
-                if (debtId == null) "Save debt" else "Save changes",
+                if (debtId == null) stringResource(R.string.debt_save_debt) else stringResource(R.string.asset_save_changes),
                 {
                     if (person.isBlank() || amountMinor <= 0 || accountId.isBlank() ||
                         runCatching {
@@ -428,15 +452,18 @@ fun V2DebtForm(
                     loaded && !deleting && person.isNotBlank() && amountMinor > 0 && accountId.isNotBlank() &&
                         settlementAccounts.any { it.id == accountId },
             )
+            MzButton(stringResource(R.string.p13_cancel), onBack, Modifier.fillMaxWidth(), MzButtonStyle.GHOST)
             if (debtId != null) {
+                // Delete sits apart from Save and Cancel so a slip of the thumb cannot reach it.
+                Spacer(Modifier.height(16.dp))
                 MzButton(
                     stringResource(R.string.debt_delete),
                     { confirmDelete = true },
                     Modifier.fillMaxWidth(),
-                    MzButtonStyle.GHOST,
+                    MzButtonStyle.DESTRUCTIVE,
+                    enabled = !deleting,
                 )
             }
-            MzButton("Cancel", onBack, Modifier.fillMaxWidth(), MzButtonStyle.GHOST)
         }
     }
     if (confirmDelete && debtId != null) {
@@ -488,30 +515,42 @@ private fun V2DebtCard(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f)) {
                     Text(row.debt.person, style = MzTypography.title)
-                    Text(if (row.debt.direction == "LENT") "I lent" else "I borrowed", style = MzTypography.bodySmall)
+                    Text(
+                        if (row.debt.direction ==
+                            "LENT"
+                        ) {
+                            stringResource(R.string.debt_i_lent)
+                        } else {
+                            stringResource(R.string.debt_i_borrowed)
+                        },
+                        style = MzTypography.bodySmall,
+                    )
                 }
                 if (row.overdue &&
                     row.debt.status == "ACTIVE"
                 ) {
-                    Text("Overdue", color = LocalMzTokens.current.warning, style = MzTypography.labelCaps)
+                    Text(stringResource(R.string.debt_overdue), color = LocalMzTokens.current.warning, style = MzTypography.labelCaps)
                 }
             }
             if (row.debt.note.isNotBlank()) Text(row.debt.note, style = MzTypography.bodySmall)
-            row.debt.dueDate?.let { Text("Due $it", style = MzTypography.bodySmall) }
+            row.debt.dueDate?.let { Text(stringResource(R.string.debt_due, it), style = MzTypography.bodySmall) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Remaining", style = MzTypography.bodySmall)
+                Text(stringResource(R.string.debt_remaining), style = MzTypography.bodySmall)
                 AmountText(row.balance.outstandingMinor, row.debt.currency, hideAmounts = hideAmounts)
             }
             MzBudgetBar(if (row.debt.principalMinor > 0L) row.balance.repaymentsMinor.toFloat() / row.debt.principalMinor else 1f)
             Text(
-                "${amountLabel(row.balance.repaymentsMinor, row.debt.currency, AmountStyle.NEUTRAL, hideAmounts)} repaid · " +
-                    "${amountLabel(row.balance.outstandingMinor, row.debt.currency, AmountStyle.NEUTRAL, hideAmounts)} remaining",
+                stringResource(
+                    R.string.debt_repaid_remaining,
+                    amountLabel(row.balance.repaymentsMinor, row.debt.currency, AmountStyle.NEUTRAL, hideAmounts),
+                    amountLabel(row.balance.outstandingMinor, row.debt.currency, AmountStyle.NEUTRAL, hideAmounts),
+                ),
                 style = MzTypography.bodySmall,
             )
             if (row.debt.status == "ACTIVE") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MzButton("Add repayment", onRepay, Modifier.weight(1f))
-                    MzButton("Remind", onRemind, Modifier.weight(1f), MzButtonStyle.GHOST)
+                    MzButton(stringResource(R.string.debt_add_repayment_2), onRepay, Modifier.weight(1f))
+                    MzButton(stringResource(R.string.debt_remind), onRemind, Modifier.weight(1f), MzButtonStyle.GHOST)
                 }
             }
         }

@@ -33,6 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -63,6 +64,7 @@ fun V2AssetDetailScreen(
     onTrade: (String, Boolean) -> Unit,
     onArchive: (String) -> Unit,
 ) {
+    val uiResources = LocalContext.current.resources
     val accounts by remember(repository) { repository.observeAccounts() }.collectAsStateWithLifecycle(emptyList())
     val balances by remember(repository) { repository.observeAllAccountBalances() }.collectAsStateWithLifecycle(emptyList())
     val currencies by remember(repository) { repository.observeCurrencies() }.collectAsStateWithLifecycle(emptyList())
@@ -180,7 +182,7 @@ fun V2AssetDetailScreen(
             )
         }
     val tokens = LocalMzTokens.current
-    val age = position.ageHours?.let(::priceAgeLabel) ?: "No saved market price"
+    val age = position.ageHours?.let { priceAgeLabel(it) } ?: stringResource(R.string.asset_no_saved_market_price)
     Column(Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.weight(1f),
@@ -216,7 +218,7 @@ fun V2AssetDetailScreen(
                         Text(asset.name, style = MzTypography.title)
                         Spacer(Modifier.width(8.dp))
                         MzButton(
-                            "Edit",
+                            stringResource(R.string.p13_edit),
                             {
                                 editType = asset.type
                                 editName = asset.name
@@ -244,8 +246,13 @@ fun V2AssetDetailScreen(
                 MzCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("1M", "6M", "1Y", "All").forEach { label ->
-                                MzChip(label, range == label, { range = label }, Modifier.weight(1f))
+                            listOf(
+                                "1M" to R.string.range_1m,
+                                "6M" to R.string.range_6m,
+                                "1Y" to R.string.range_1y,
+                                "All" to R.string.range_all,
+                            ).forEach { (label, text) ->
+                                MzChip(stringResource(text), range == label, { range = label }, Modifier.weight(1f))
                             }
                         }
                         Row(
@@ -254,13 +261,23 @@ fun V2AssetDetailScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("MARKET RATE", style = MzTypography.labelCaps, color = tokens.textDim)
+                                Text(
+                                    stringResource(R.string.asset_market_rate_caps),
+                                    style = MzTypography.labelCaps,
+                                    color = tokens.textDim,
+                                )
                                 Text(
                                     "${if (hideAmounts) "••••••" else position.pricePerUnit?.stripTrailingZeros()?.toPlainString() ?: "—"} ${position.priceCurrency} / ${asset.unit}",
                                     style = MzTypography.amountSmall,
                                 )
                             }
-                            if (position.stale) Text("Stale · $age", style = MzTypography.bodySmall, color = tokens.warning)
+                            if (position.stale) {
+                                Text(
+                                    stringResource(R.string.asset_stale, age),
+                                    style = MzTypography.bodySmall,
+                                    color = tokens.warning,
+                                )
+                            }
                         }
                         if (history.points.isNotEmpty()) {
                             MzAreaChart(
@@ -273,7 +290,7 @@ fun V2AssetDetailScreen(
                             )
                         } else {
                             Text(
-                                "No price history yet. Saved prices and trades remain visible offline.",
+                                stringResource(R.string.asset_no_price_history_yet_saved_prices),
                                 style = MzTypography.bodySmall,
                                 color = tokens.textDim,
                             )
@@ -285,13 +302,18 @@ fun V2AssetDetailScreen(
                                 ) {
                                     range
                                 } else {
-                                    "First saved value"
+                                    stringResource(R.string.asset_first_saved_value)
                                 },
                                 style = MzTypography.bodySmall,
                                 color = tokens.textDim,
                             )
                             Text(
-                                "${history.sourceLabel} · ${latestSnapshot?.source ?: position.sourceLabel} · $age",
+                                stringResource(
+                                    R.string.asset_history_source,
+                                    stringResource(history.sourceLabel),
+                                    latestSnapshot?.source ?: stringResource(position.source.label),
+                                    age,
+                                ),
                                 style = MzTypography.bodySmall,
                                 color = if (position.stale) tokens.warning else tokens.textDim,
                             )
@@ -303,13 +325,13 @@ fun V2AssetDetailScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AssetMetric(
-                            "Average cost",
+                            stringResource(R.string.asset_average_cost),
                             "${detailMetrics.averageCostEgpPerUnit.stripTrailingZeros().toPlainString()} EGP/${asset.unit}",
                             Modifier.weight(1f),
                             hideAmounts = hideAmounts,
                         )
                         AssetMetric(
-                            "Unrealized P/L",
+                            stringResource(R.string.asset_unrealized_p_l),
                             formatMinor(detailMetrics.unrealizedProfitEgpMinor),
                             Modifier.weight(1f),
                             hideAmounts = hideAmounts,
@@ -319,7 +341,7 @@ fun V2AssetDetailScreen(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AssetMetric(
-                            "Realized P/L",
+                            stringResource(R.string.asset_realized_p_l),
                             formatMinor(detailMetrics.realizedProfitEgpMinor),
                             Modifier.weight(1f),
                             hideAmounts = hideAmounts,
@@ -327,8 +349,8 @@ fun V2AssetDetailScreen(
                                 detailMetrics.realizedProfitEgpMinor >= 0,
                         )
                         AssetMetric(
-                            "Weight",
-                            "${detailMetrics.weightBasisPoints / 100}% of holdings",
+                            stringResource(R.string.asset_weight),
+                            stringResource(R.string.asset_of_holdings, detailMetrics.weightBasisPoints / 100),
                             Modifier.weight(1f),
                             hideAmounts = hideAmounts,
                         )
@@ -341,7 +363,7 @@ fun V2AssetDetailScreen(
                             hideAmounts = hideAmounts,
                         )
                         AssetMetric(
-                            "Price today",
+                            stringResource(R.string.asset_price_today),
                             position.pricePerUnit?.let {
                                 "${it.stripTrailingZeros().toPlainString()} ${position.priceCurrency}/${asset.unit}"
                             }
@@ -355,9 +377,9 @@ fun V2AssetDetailScreen(
             item {
                 MzCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Market source", style = MzTypography.body.copy(fontWeight = FontWeight.SemiBold))
+                        Text(stringResource(R.string.asset_market_source), style = MzTypography.body.copy(fontWeight = FontWeight.SemiBold))
                         Text(
-                            "${latestSnapshot?.source ?: position.sourceLabel} · updated $age",
+                            stringResource(R.string.asset_updated, latestSnapshot?.source ?: stringResource(position.source.label), age),
                             style = MzTypography.bodySmall,
                             color = tokens.textDim,
                         )
@@ -418,7 +440,7 @@ fun V2AssetDetailScreen(
                                             selectedInvestmentRecordIds = emptySet()
                                             selectedInvestmentLotId = null
                                         }.onFailure {
-                                            investmentLinkMessage = it.message ?: linkFailedMessage
+                                            investmentLinkMessage = linkFailedMessage
                                         }
                                         linkingInvestmentRecords = false
                                     }
@@ -476,16 +498,21 @@ fun V2AssetDetailScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Lots", style = MzTypography.title)
+                    Text(stringResource(R.string.asset_lots), style = MzTypography.title)
                     Text("${assetTrades.size} lots", style = MzTypography.bodySmall, color = tokens.textDim)
                 }
-                MzButton("Add owned holding", { addOwnedLot = true }, Modifier.fillMaxWidth(), MzButtonStyle.SECONDARY)
+                MzButton(
+                    stringResource(R.string.asset_add_owned_holding),
+                    { addOwnedLot = true },
+                    Modifier.fillMaxWidth(),
+                    MzButtonStyle.SECONDARY,
+                )
             }
             if (assetTrades.isEmpty()) {
                 item {
                     MzCard(
                         Modifier.fillMaxWidth(),
-                    ) { Text("No trades recorded yet.", Modifier.padding(16.dp), color = tokens.textDim) }
+                    ) { Text(stringResource(R.string.asset_no_trades_recorded_yet), Modifier.padding(16.dp), color = tokens.textDim) }
                 }
             } else {
                 items(assetTrades, key = { it.id }) { trade ->
@@ -519,16 +546,18 @@ fun V2AssetDetailScreen(
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MzButton(
-                "Sell",
+                stringResource(R.string.asset_sell),
                 { onTrade(assetId, true) },
                 Modifier.weight(1f),
                 MzButtonStyle.SECONDARY,
                 enabled =
                     position.quantity > BigDecimal.ZERO,
             )
-            MzButton("Buy", { onTrade(assetId, false) }, Modifier.weight(1f))
+            MzButton(stringResource(R.string.asset_buy), { onTrade(assetId, false) }, Modifier.weight(1f))
         }
-        MzButton("Archive asset", { confirmArchive = true }, Modifier.fillMaxWidth().padding(horizontal = 16.dp), MzButtonStyle.SECONDARY)
+        MzButton(stringResource(R.string.asset_archive_asset), {
+            confirmArchive = true
+        }, Modifier.fillMaxWidth().padding(horizontal = 16.dp), MzButtonStyle.SECONDARY)
     }
     if (addOwnedLot || editingOwnedLotId != null) {
         val currencyDecimals = currencies.firstOrNull { it.code == asset.quoteCurrency }?.decimals ?: 2
@@ -547,28 +576,32 @@ fun V2AssetDetailScreen(
             ) {
                 Text(
                     when {
-                        !editingOwnedLot -> "Add an already owned lot"
-                        editingCashLinkedBuy -> "Edit purchase"
-                        else -> "Edit owned lot"
+                        !editingOwnedLot -> stringResource(R.string.asset_add_an_already_owned_lot)
+                        editingCashLinkedBuy -> stringResource(R.string.asset_edit_purchase)
+                        else -> stringResource(R.string.asset_edit_owned_lot)
                     },
                     style = MzTypography.title,
                 )
                 Text(
                     if (editingOwnedLot) {
                         if (editingCashLinkedBuy) {
-                            "Correct the quantity, purchase cost, and date. The linked cash record updates with it."
+                            stringResource(R.string.asset_correct_the_quantity_purchase_cost_and)
                         } else {
-                            "Correct the quantity, purchase cost, and date. This does not change your cash balance."
+                            stringResource(R.string.asset_correct_the_quantity_purchase_cost_and_2)
                         }
                     } else {
-                        "This adds the holding and cost basis without changing your cash balance."
+                        stringResource(R.string.asset_this_adds_the_holding_and_cost)
                     },
                     style = MzTypography.bodySmall,
                 )
-                MzInput(lotQuantity, { lotQuantity = it }, "Quantity (${asset.unit})")
-                MzInput(lotAmountPaid, { lotAmountPaid = it }, "Total amount paid · ${asset.quoteCurrency}")
-                MzInput(lotUnitCost, { lotUnitCost = it }, "Purchase price per ${asset.unit} · ${asset.quoteCurrency}")
-                MzInput(lotDate, { lotDate = it }, "Purchase date · YYYY-MM-DD")
+                MzInput(lotQuantity, { lotQuantity = it }, stringResource(R.string.holding_quantity, asset.unit))
+                MzInput(lotAmountPaid, { lotAmountPaid = it }, stringResource(R.string.holding_total_amount_paid, asset.quoteCurrency))
+                MzInput(
+                    lotUnitCost,
+                    { lotUnitCost = it },
+                    stringResource(R.string.asset_purchase_price_per, asset.unit, asset.quoteCurrency),
+                )
+                MzInput(lotDate, { lotDate = it }, stringResource(R.string.holding_purchase_date_yyyy_mm_dd))
                 MzInput(
                     lotCurrentPrice.ifBlank {
                         position.pricePerUnit
@@ -577,11 +610,11 @@ fun V2AssetDetailScreen(
                             .orEmpty()
                     },
                     { lotCurrentPrice = it },
-                    "Current market price per ${asset.unit} · ${asset.quoteCurrency}",
+                    stringResource(R.string.asset_current_market_price_per, asset.unit, asset.quoteCurrency),
                 )
                 lotError?.let { Text(it, color = tokens.expense, style = MzTypography.bodySmall) }
                 MzButton(
-                    if (editingOwnedLot) "Save lot changes" else "Save owned lot",
+                    if (editingOwnedLot) stringResource(R.string.asset_save_lot_changes) else stringResource(R.string.asset_save_owned_lot),
                     {
                         val quantity = runCatching { BigDecimal(lotQuantity) }.getOrNull()
                         val amount = runCatching { BigDecimal(lotAmountPaid) }.getOrNull()
@@ -595,7 +628,7 @@ fun V2AssetDetailScreen(
                             unitCost == null || unitCost <= BigDecimal.ZERO || currentPrice == null || currentPrice <= BigDecimal.ZERO ||
                             date == null
                         ) {
-                            lotError = "Enter a positive quantity and prices, a valid amount paid, and a valid date."
+                            lotError = uiResources.getString(R.string.asset_enter_a_positive_quantity_and_prices)
                         } else {
                             lotError = null
                             val totalPaidMinor =
@@ -603,7 +636,7 @@ fun V2AssetDetailScreen(
                                     amount.movePointRight(currencyDecimals).setScale(0, RoundingMode.HALF_UP).longValueExact()
                                 }.getOrNull()
                             if (totalPaidMinor == null) {
-                                lotError = "The amount paid is too large."
+                                lotError = uiResources.getString(R.string.asset_the_amount_paid_is_too_large)
                             } else {
                                 scope.launch {
                                     runCatching {
@@ -633,7 +666,7 @@ fun V2AssetDetailScreen(
                                         lotAmountPaid = ""
                                         lotUnitCost = ""
                                         lotCurrentPrice = ""
-                                    }.onFailure { lotError = it.message ?: "Could not save the owned lot." }
+                                    }.onFailure { lotError = uiResources.getString(R.string.asset_could_not_save_the_owned_lot) }
                                 }
                             }
                         }
@@ -658,13 +691,13 @@ fun V2AssetDetailScreen(
                     .padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("Edit holding", style = MzTypography.title)
+                Text(stringResource(R.string.asset_edit_holding), style = MzTypography.title)
                 Text(
-                    "Type, currency, and unit changes also affect how saved lots are interpreted.",
+                    stringResource(R.string.asset_type_currency_and_unit_changes_also),
                     style = MzTypography.bodySmall,
                     color = tokens.warning,
                 )
-                Text("Type", style = MzTypography.bodySmall)
+                Text(stringResource(R.string.account_type), style = MzTypography.bodySmall)
                 AssetType.entries.chunked(2).forEach { row ->
                     MzChipRow {
                         row.forEach { option ->
@@ -686,9 +719,9 @@ fun V2AssetDetailScreen(
                         }
                     }
                 }
-                MzInput(editName, { editName = it }, "Name")
+                MzInput(editName, { editName = it }, stringResource(R.string.p13_name))
                 if (selectedEditType == AssetType.GOLD) {
-                    Text("Gold form", style = MzTypography.bodySmall)
+                    Text(stringResource(R.string.holding_gold_form), style = MzTypography.bodySmall)
                     MzChipRow {
                         listOf("GRAM", "BAR", "COIN").forEach { form ->
                             MzChip(form.lowercase().replaceFirstChar(Char::uppercase), editGoldForm == form, {
@@ -700,7 +733,7 @@ fun V2AssetDetailScreen(
                             })
                         }
                     }
-                    Text("Karat", style = MzTypography.bodySmall)
+                    Text(stringResource(R.string.holding_karat), style = MzTypography.bodySmall)
                     MzChipRow {
                         listOf("24K", "21K", "18K").forEach { karat ->
                             MzChip(karat, editIdentifier == karat, {
@@ -714,25 +747,31 @@ fun V2AssetDetailScreen(
                     MzInput(
                         editIdentifier,
                         { editIdentifier = it.uppercase() },
-                        if (selectedEditType == AssetType.STOCK) "EGX ticker" else "Symbol or identifier",
+                        if (selectedEditType ==
+                            AssetType.STOCK
+                        ) {
+                            stringResource(R.string.holding_egx_ticker)
+                        } else {
+                            stringResource(R.string.holding_symbol_or_identifier)
+                        },
                     )
                 }
-                Text("Price mode", style = MzTypography.bodySmall)
+                Text(stringResource(R.string.asset_price_mode), style = MzTypography.bodySmall)
                 MzChipRow {
                     if (selectedEditType == AssetType.GOLD) {
-                        MzChip("Auto", editPriceMode == "AUTO", { editPriceMode = "AUTO" })
-                        MzChip("Manual", editPriceMode == "MANUAL", { editPriceMode = "MANUAL" })
+                        MzChip(stringResource(R.string.price_source_auto), editPriceMode == "AUTO", { editPriceMode = "AUTO" })
+                        MzChip(stringResource(R.string.holding_manual), editPriceMode == "MANUAL", { editPriceMode = "MANUAL" })
                         if (editIdentifier != "21K" && editGoldForm != "COIN") {
-                            MzChip("Derived", editPriceMode == "DERIVED", { editPriceMode = "DERIVED" })
+                            MzChip(stringResource(R.string.price_source_derived), editPriceMode == "DERIVED", { editPriceMode = "DERIVED" })
                         }
                     } else {
-                        MzChip("Manual", true, { editPriceMode = "MANUAL" })
+                        MzChip(stringResource(R.string.holding_manual), true, { editPriceMode = "MANUAL" })
                     }
                 }
                 var currencyMenuExpanded by remember(editAsset) { mutableStateOf(false) }
                 androidx.compose.foundation.layout.Box {
                     MzButton(
-                        "Quote currency · $editQuoteCurrency",
+                        stringResource(R.string.holding_quote_currency, editQuoteCurrency),
                         { currencyMenuExpanded = true },
                         Modifier.fillMaxWidth(),
                         MzButtonStyle.SECONDARY,
@@ -749,17 +788,17 @@ fun V2AssetDetailScreen(
                         }
                     }
                 }
-                MzInput(editResaleDeduction, { editResaleDeduction = it }, "Resale deduction · %")
+                MzInput(editResaleDeduction, { editResaleDeduction = it }, stringResource(R.string.asset_resale_deduction))
                 editError?.let { Text(it, color = tokens.expense, style = MzTypography.bodySmall) }
                 MzButton(
-                    "Save changes",
+                    stringResource(R.string.asset_save_changes),
                     {
                         val deduction = runCatching { BigDecimal(editResaleDeduction) }.getOrNull()
                         val enabledCurrency = currencies.any { it.enabled && it.code == editQuoteCurrency }
                         if (editName.isBlank() || editIdentifier.isBlank() || !enabledCurrency || deduction == null ||
                             deduction < BigDecimal.ZERO || deduction > BigDecimal(100)
                         ) {
-                            editError = "Enter a name and identifier, choose an enabled currency, and set deduction from 0 to 100%."
+                            editError = uiResources.getString(R.string.asset_enter_a_name_and_identifier_choose)
                         } else {
                             scope.launch {
                                 runCatching {
@@ -783,7 +822,7 @@ fun V2AssetDetailScreen(
                                         ),
                                     )
                                     editAsset = false
-                                }.onFailure { editError = it.message ?: "Could not update this holding." }
+                                }.onFailure { editError = uiResources.getString(R.string.asset_could_not_update_this_holding) }
                             }
                         }
                     },
@@ -795,15 +834,15 @@ fun V2AssetDetailScreen(
     if (confirmArchive) {
         AlertDialog(
             onDismissRequest = { confirmArchive = false },
-            title = { Text("Archive ${asset.name}?") },
-            text = { Text("This removes the asset from Wealth and keeps its history. You can undo this from the confirmation message.") },
+            title = { Text(stringResource(R.string.asset_archive, asset.name)) },
+            text = { Text(stringResource(R.string.asset_this_removes_the_asset_from_wealth)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmArchive = false
                     onArchive(assetId)
-                }) { Text("Archive") }
+                }) { Text(stringResource(R.string.p13_archive)) }
             },
-            dismissButton = { TextButton(onClick = { confirmArchive = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmArchive = false }) { Text(stringResource(R.string.p13_cancel)) } },
         )
     }
 }
@@ -864,7 +903,7 @@ private fun AssetLotRow(
                     color = LocalMzTokens.current.textDim,
                 )
             }
-            if (editable) MzButton("Edit", onEdit, style = MzButtonStyle.GHOST)
+            if (editable) MzButton(stringResource(R.string.p13_edit), onEdit, style = MzButtonStyle.GHOST)
             AmountText(trade.totalMinor, currency, hideAmounts = hideAmounts, textStyle = MzTypography.amountSmall)
         }
     }
@@ -891,7 +930,15 @@ private fun toDomainTrade(trade: AssetTransactionEntity) =
         trade.note,
     )
 
-private fun priceAgeLabel(hours: Long): String = if (hours < 24) "$hours h ago" else "$hours h old"
+@Composable
+private fun priceAgeLabel(hours: Long): String =
+    if (hours <
+        24
+    ) {
+        stringResource(R.string.asset_h_ago, hours)
+    } else {
+        stringResource(R.string.asset_h_old, hours)
+    }
 
 private fun formatMinor(minor: Long): String =
     "${if (minor < 0) "−" else "+"}${BigDecimal.valueOf(kotlin.math.abs(minor)).movePointLeft(2).setScale(2, RoundingMode.HALF_UP)} EGP"

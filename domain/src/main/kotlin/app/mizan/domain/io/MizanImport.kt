@@ -50,7 +50,7 @@ data class MizanImportPreview(
     val events: List<MizanImportEvent>,
     val bucketTotalsMinor: Map<WalletBucket, Long>,
     val reviews: List<MizanImportReview>,
-    val errors: List<String>,
+    val errors: List<ImportIssue>,
     val rowsWithErrors: Int = 0,
 )
 
@@ -59,11 +59,11 @@ object MizanImportParser {
     fun preview(csv: String): MizanImportPreview {
         val rows =
             runCatching { parseCsv(csv) }.getOrElse {
-                return MizanImportPreview(emptyList(), emptyMap(), emptyList(), listOf(it.message ?: "Invalid CSV"))
+                return MizanImportPreview(emptyList(), emptyMap(), emptyList(), listOf(ImportIssue(ImportFault.CSV_UNCLOSED_QUOTE)))
             }
-        if (rows.size < 2) return MizanImportPreview(emptyList(), emptyMap(), emptyList(), listOf("The Mizan Import sheet has no events."))
+        if (rows.size < 2) return MizanImportPreview(emptyList(), emptyMap(), emptyList(), listOf(ImportIssue(ImportFault.NO_EVENTS)))
         val headers = rows.first().map { it.trim().lowercase() }
-        val errors = mutableListOf<String>()
+        val errors = mutableListOf<ImportIssue>()
         var rowsWithErrors = 0
         val reviews = mutableListOf<MizanImportReview>()
         val events = mutableListOf<MizanImportEvent>()
@@ -84,25 +84,28 @@ object MizanImportParser {
                 return@forEachIndexed
             }
             if (headers.none { it == "event_kind" }) {
-                errors += "Row $lineNumber: missing event_kind column."
+                errors += ImportIssue(ImportFault.MISSING_KIND_COLUMN, row = lineNumber)
                 rowsWithErrors++
                 return@forEachIndexed
             }
             runCatching {
-                val eventId = raw("event_id").also { require(it.isNotBlank()) { "Missing event_id" } }
-                require(seenIds.add(eventId)) { "Duplicate event_id '$eventId'" }
+                val eventId = raw("event_id").also { if (it.isBlank()) throw ImportFaultException(ImportFault.MISSING_FIELD, "event_id") }
+                if (!seenIds.add(eventId)) throw ImportFaultException(ImportFault.DUPLICATE_EVENT_ID, eventId)
                 val date = LocalDate.parse(raw("date"))
                 val kind = MizanImportKind.valueOf(eventKind)
-                val account = raw("account").also { require(it.isNotBlank()) { "Missing account" } }
-                val currency = raw("currency").uppercase().also { require(it.matches(Regex("[A-Z]{3}"))) { "Invalid currency" } }
+                val account = raw("account").also { if (it.isBlank()) throw ImportFaultException(ImportFault.MISSING_FIELD, "account") }
+                val currency =
+                    raw("currency").uppercase().also {
+                        if (!it.matches(Regex("[A-Z]{3}"))) throw ImportFaultException(ImportFault.INVALID_CURRENCY)
+                    }
                 val decimals = currencyDecimals(currency)
                 val amount = importedMinor("amount", raw("amount"), decimals, AmountRange.POSITIVE)
                 val accountType = AccountType.valueOf(raw("account_type").ifBlank { "BANK" }.uppercase())
                 val paymentType = paymentType(raw("payment_type"))
                 val destination = raw("destination").ifBlank { null }
                 if (kind == MizanImportKind.TRANSFER) {
-                    require(destination != null) { "Transfer needs a destination account" }
-                    require(destination != account) { "Transfer destination must differ from source" }
+                    if (destination == null) throw ImportFaultException(ImportFault.TRANSFER_NEEDS_DESTINATION)
+                    if (destination == account) throw ImportFaultException(ImportFault.TRANSFER_SAME_ACCOUNT)
                 }
 
                 val assetId: String?
@@ -115,14 +118,30 @@ object MizanImportParser {
                 val unitPrice: BigDecimal?
                 val feeMinor: Long
                 if (kind == MizanImportKind.ASSET_BUY) {
-                    assetId = raw("asset_id").also { require(it.isNotBlank()) { "Missing asset_id" } }
-                    assetName = raw("asset_name").also { require(it.isNotBlank()) { "Missing asset_name" } }
+                    assetId = raw("asset_id").also { if (it.isBlank()) throw ImportFaultException(ImportFault.MISSING_FIELD, "asset_id") }
+                    assetName =
+                        raw("asset_name").also { if (it.isBlank()) throw ImportFaultException(ImportFault.MISSING_FIELD, "asset_name") }
                     assetType = AssetType.valueOf(raw("asset_type").uppercase())
                     assetSymbol = raw("asset_symbol").ifBlank { assetName }
-                    assetUnit = raw("asset_unit").also { require(it.isNotBlank()) { "Missing asset_unit" } }
+                    assetUnit =
+                        raw("asset_unit").also { if (it.isBlank()) throw ImportFaultException(ImportFault.MISSING_FIELD, "asset_unit") }
                     assetGoldForm = raw("asset_gold_form").ifBlank { null }
-                    quantity = raw("quantity").toBigDecimal().also { require(it > BigDecimal.ZERO) { "Quantity must be positive" } }
-                    unitPrice = raw("unit_price").toBigDecimal().also { require(it > BigDecimal.ZERO) { "Unit price must be positive" } }
+                    quantity =
+                        raw("quantity").toBigDecimal().also {
+                            if (it <=
+                                BigDecimal.ZERO
+                            ) {
+                                throw ImportFaultException(ImportFault.QUANTITY_NOT_POSITIVE)
+                            }
+                        }
+                    unitPrice =
+                        raw("unit_price").toBigDecimal().also {
+                            if (it <=
+                                BigDecimal.ZERO
+                            ) {
+                                throw ImportFaultException(ImportFault.UNIT_PRICE_NOT_POSITIVE)
+                            }
+                        }
                     feeMinor =
                         if (raw("fee").isBlank()) 0L else importedMinor("fee", raw("fee"), decimals, AmountRange.ZERO_OR_MORE)
                 } else {
@@ -152,17 +171,20 @@ object MizanImportParser {
                         MizanImportKind.DEBT_REPAY_OUT,
                     )
                 ) {
-                    debtId = raw("debt_id").also { require(it.isNotBlank()) { "Missing debt_id" } }
+                    debtId = raw("debt_id").also { if (it.isBlank()) throw ImportFaultException(ImportFault.MISSING_FIELD, "debt_id") }
                     debtPerson = raw("debt_person").ifBlank { null }
                     debtDirection = raw("debt_direction").uppercase().ifBlank { null }
                     if (kind == MizanImportKind.DEBT_OPENING || kind == MizanImportKind.DEBT_BORROW || kind == MizanImportKind.DEBT_LEND) {
-                        require(!debtPerson.isNullOrBlank()) { "Missing debt_person" }
-                        require(debtDirection in setOf("BORROWED", "LENT")) { "Debt direction must be BORROWED or LENT" }
+                        if (debtPerson.isNullOrBlank()) throw ImportFaultException(ImportFault.MISSING_FIELD, "debt_person")
+                        if (debtDirection !in setOf("BORROWED", "LENT")) throw ImportFaultException(ImportFault.DEBT_DIRECTION_INVALID)
                         if (kind != MizanImportKind.DEBT_OPENING) {
-                            require(
-                                (kind == MizanImportKind.DEBT_BORROW && debtDirection == "BORROWED") ||
-                                    (kind == MizanImportKind.DEBT_LEND && debtDirection == "LENT"),
-                            ) { "Debt event kind and direction do not match" }
+                            if (!(
+                                    (kind == MizanImportKind.DEBT_BORROW && debtDirection == "BORROWED") ||
+                                        (kind == MizanImportKind.DEBT_LEND && debtDirection == "LENT")
+                                )
+                            ) {
+                                throw ImportFaultException(ImportFault.DEBT_KIND_DIRECTION_MISMATCH)
+                            }
                         }
                         debtPrincipal =
                             if (raw("debt_principal").isBlank()) {
@@ -170,7 +192,7 @@ object MizanImportParser {
                             } else {
                                 importedMinor("debt_principal", raw("debt_principal"), decimals, AmountRange.ZERO_OR_MORE)
                             }
-                        require(debtPrincipal == amount) { "Debt principal must equal the draw amount" }
+                        if (debtPrincipal != amount) throw ImportFaultException(ImportFault.DEBT_PRINCIPAL_MISMATCH)
                         debtOpenedAt = raw("debt_opened_at").takeIf(String::isNotBlank)?.let(LocalDate::parse) ?: date
                         debtDueDate = raw("debt_due_date").takeIf(String::isNotBlank)?.let(LocalDate::parse)
                     } else {
@@ -218,7 +240,12 @@ object MizanImportParser {
                     debtDueDate,
                 ).also(events::add)
             }.onFailure {
-                errors += "Row $lineNumber: ${it.message ?: "Invalid event"}"
+                errors +=
+                    ImportIssue(
+                        (it as? ImportFaultException)?.fault ?: ImportFault.ROW_UNREADABLE,
+                        row = lineNumber,
+                        subject = (it as? ImportFaultException)?.subject,
+                    )
                 rowsWithErrors++
             }
         }
@@ -263,7 +290,7 @@ object MizanImportParser {
             "MOBILE" -> PaymentType.MOBILE
             "INSTAPAY" -> PaymentType.INSTAPAY
             "WEB_PAYMENT", "OTHER" -> PaymentType.OTHER
-            else -> error("Unknown payment_type '$value'")
+            else -> throw ImportFaultException(ImportFault.UNKNOWN_PAYMENT_TYPE)
         }
 
     private fun currencyDecimals(currency: String): Int =
@@ -320,7 +347,7 @@ object MizanImportParser {
             }
             index++
         }
-        require(!quoted) { "Unclosed quoted field" }
+        if (quoted) throw ImportFaultException(ImportFault.CSV_UNCLOSED_QUOTE)
         if (text.isNotEmpty() || fields.isNotEmpty()) row()
         return rows
     }

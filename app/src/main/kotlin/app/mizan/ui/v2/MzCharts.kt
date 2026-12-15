@@ -146,7 +146,7 @@ private fun DrawScope.dimAfter(
 @Suppress("ktlint:standard:function-naming")
 fun MzChartCard(
     title: String,
-    axisLabels: List<String> = listOf("Jan", "Apr", "Jun"),
+    axisLabels: List<String> = emptyList(),
     modifier: Modifier = Modifier,
     chartHeight: androidx.compose.ui.unit.Dp = 180.dp,
     squareChart: Boolean = false,
@@ -477,23 +477,29 @@ fun MzMultiLine(
                     if (currentValue ==
                         null
                     ) {
-                        "Current period · Not reached yet"
+                        stringResource(R.string.ui_current_period_not_reached_yet)
                     } else {
-                        "Current period · ${if (hideAmounts) "••••" else "EGP ${chartExactMoney(currentValue)}"}"
+                        stringResource(
+                            R.string.chart_current_period_value,
+                            if (hideAmounts) "••••" else "EGP ${chartExactMoney(currentValue)}",
+                        )
                     },
                     color = tokens.champagne,
                     style = MzTypography.bodySmall.copy(fontFeatureSettings = "tnum"),
                 )
                 previousValue?.let {
                     Text(
-                        "Previous period · ${if (hideAmounts) "••••" else "EGP ${chartExactMoney(it)}"}",
+                        stringResource(R.string.chart_previous_period_value, if (hideAmounts) "••••" else "EGP ${chartExactMoney(it)}"),
                         color = tokens.expense,
                         style = MzTypography.bodySmall.copy(fontFeatureSettings = "tnum"),
                     )
                 }
                 lastYearValue?.let {
                     Text(
-                        "Same period last year · ${if (hideAmounts) "••••" else "EGP ${chartExactMoney(it)}"}",
+                        stringResource(
+                            R.string.chart_same_period_last_year_value,
+                            if (hideAmounts) "••••" else "EGP ${chartExactMoney(it)}",
+                        ),
                         color = tokens.income,
                         style = MzTypography.bodySmall.copy(fontFeatureSettings = "tnum"),
                     )
@@ -503,11 +509,11 @@ fun MzMultiLine(
         ChartXAxisLabels(xAxisLabels)
         Column(Modifier.fillMaxWidth().padding(start = 86.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                ChartLegendItem("Current period", tokens.champagne)
-                ChartLegendItem("Previous period", tokens.expense)
+                ChartLegendItem(stringResource(R.string.ui_current_period), tokens.champagne)
+                ChartLegendItem(stringResource(R.string.ui_previous_period), tokens.expense)
             }
             if (lastYear != null) {
-                ChartLegendItem("Same period last year", tokens.income)
+                ChartLegendItem(stringResource(R.string.ui_same_period_last_year), tokens.income)
             }
         }
     }
@@ -856,7 +862,7 @@ fun MzProgressRing(
                 textAlign = TextAlign.Center,
             )
             Text(
-                "of budget",
+                stringResource(R.string.ui_of_budget),
                 color = tokens.textDim,
                 style = MzTypography.bodySmall.copy(fontSize = 10.sp),
                 textAlign = TextAlign.Center,

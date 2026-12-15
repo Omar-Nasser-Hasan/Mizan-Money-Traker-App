@@ -184,19 +184,6 @@ object SavingsMath {
 }
 
 object NetWorthMath {
-    /** Percentage change for a period, unavailable when the opening net worth is not positive. */
-    fun percentChange(
-        startMinor: Long,
-        endMinor: Long,
-    ): BigDecimal? {
-        if (startMinor <= 0L) return null
-        return BigDecimal
-            .valueOf(endMinor)
-            .subtract(BigDecimal.valueOf(startMinor))
-            .multiply(BigDecimal(100))
-            .divide(BigDecimal.valueOf(startMinor), 2, RoundingMode.HALF_UP)
-    }
-
     fun total(
         cashMinor: Long,
         holdingsMinor: Long,

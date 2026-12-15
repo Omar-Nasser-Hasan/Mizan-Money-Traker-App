@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Mizan contributors
 package app.mizan.ui.v2
 
+import androidx.annotation.StringRes
+import app.mizan.R
 import app.mizan.domain.assets.AssetTransaction
 import app.mizan.domain.assets.AssetTransactionKind
 import app.mizan.domain.assets.Xirr
@@ -24,7 +26,7 @@ data class V2AssetHistoryPoint(
 
 data class V2AssetChartHistory(
     val points: List<V2AssetHistoryPoint>,
-    val sourceLabel: String,
+    @StringRes val sourceLabel: Int,
 )
 
 object V2AssetDetailModels {
@@ -36,10 +38,10 @@ object V2AssetDetailModels {
         val market = marketPoints.filter { it.date >= cutoff }.sortedBy { it.date }
         val trades = tradePoints.filter { it.date >= cutoff }.sortedBy { it.date }
         return when {
-            market.size >= 2 -> V2AssetChartHistory(market, "Market prices")
-            trades.size >= 2 -> V2AssetChartHistory(trades, "Trade prices · limited market history")
-            market.isNotEmpty() -> V2AssetChartHistory(market, "Market prices")
-            else -> V2AssetChartHistory(trades, "Trade prices · no market history")
+            market.size >= 2 -> V2AssetChartHistory(market, R.string.asset_market_prices)
+            trades.size >= 2 -> V2AssetChartHistory(trades, R.string.asset_trade_prices_limited_market_history)
+            market.isNotEmpty() -> V2AssetChartHistory(market, R.string.asset_market_prices)
+            else -> V2AssetChartHistory(trades, R.string.asset_trade_prices_no_market_history)
         }
     }
 

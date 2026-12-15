@@ -15,8 +15,6 @@ enum class AccountType { CASH, BANK, EWALLET, SAVINGS, CREDIT_CARD, INVESTMENT, 
 fun reconciledByDefault(accountType: String): Boolean =
     AccountType.entries.any { it.name == accountType && it != AccountType.INVESTMENT && it != AccountType.OTHER }
 
-enum class CategoryKind { EXPENSE, INCOME }
-
 enum class TxnKind {
     EXPENSE,
     INCOME,

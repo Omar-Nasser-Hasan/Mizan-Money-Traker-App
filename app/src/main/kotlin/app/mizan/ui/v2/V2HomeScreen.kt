@@ -37,7 +37,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Velocity
@@ -209,9 +211,9 @@ fun V2HomeScreen(
 
             data!!.accounts.isEmpty() -> {
                 MzEmptyState(
-                    title = "Your money starts here",
-                    description = "Add an account, then record your first transaction.",
-                    actionLabel = "Add account",
+                    title = stringResource(R.string.home_your_money_starts_here),
+                    description = stringResource(R.string.home_add_an_account_then_record_your),
+                    actionLabel = stringResource(R.string.setup_add_account),
                     onAction = { onNavigate(V2Route.NewAccount) },
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -250,48 +252,69 @@ private fun HomeContent(
         verticalArrangement = Arrangement.spacedBy(MzSpacing.gutter),
     ) {
         item { NetWorthHero(data.summary, hideAmounts, today) }
-        item { MzButton("Mic · Voice entry", { onNavigate(V2Route.VoiceReview) }, Modifier.fillMaxWidth(), MzButtonStyle.SECONDARY) }
+        item {
+            MzButton(stringResource(R.string.entry_mic_voice_entry), {
+                onNavigate(V2Route.VoiceReview)
+            }, Modifier.fillMaxWidth(), MzButtonStyle.SECONDARY)
+        }
         if (inboxDraftCount > 0) {
             item {
                 MzBanner(
-                    "$inboxDraftCount draft${if (inboxDraftCount == 1) "" else "s"} need review",
+                    pluralStringResource(R.plurals.home_drafts_need_review, inboxDraftCount, inboxDraftCount),
                     onClick = { onNavigate(V2Route.Inbox) },
                 )
             }
         }
         if (HomeBanners.showUncategorized(data.summary.uncategorizedExpenseCount)) {
             item {
-                MzBanner("${data.summary.uncategorizedExpenseCount} records need a category", onClick = { onNavigate(V2Route.Records) })
+                MzBanner(stringResource(R.string.home_records_need_a_category, data.summary.uncategorizedExpenseCount), onClick = {
+                    onNavigate(V2Route.Records)
+                })
             }
         }
         if (HomeBanners.showStaleGold(data.goldAgeHours)) {
-            item { MzBanner("Gold prices are ${data.goldAgeHours} h old", onClick = { onNavigate(V2Route.Prices) }) }
+            item {
+                MzBanner(
+                    stringResource(R.string.home_gold_prices_are_h_old, data.goldAgeHours ?: 0L),
+                    onClick = { onNavigate(V2Route.Prices) },
+                )
+            }
         }
-        item { SectionTitle("Accounts", "Add account") { onNavigate(V2Route.NewAccount) } }
+        item {
+            SectionTitle(
+                stringResource(R.string.account_accounts),
+                stringResource(R.string.setup_add_account),
+            ) { onNavigate(V2Route.NewAccount) }
+        }
         item { AccountsCarousel(data.accounts, data.accountBuckets, hideAmounts, onNavigate) }
         if (data.recent.isEmpty()) {
             item {
                 MzEmptyState(
-                    title = "Ready for your first record?",
-                    description = "Your accounts are set up. Add an expense, income, or transfer when it happens.",
-                    actionLabel = "Add a record",
+                    title = stringResource(R.string.home_ready_for_your_first_record),
+                    description = stringResource(R.string.home_your_accounts_are_set_up_add),
+                    actionLabel = stringResource(R.string.home_add_a_record),
                     onAction = { onNavigate(V2Route.ExpenseEntry) },
                 )
             }
         }
         item { ThisMonthCard(data.summary, hideAmounts) }
         if (data.budgets.isNotEmpty()) {
-            item { SectionTitle("Budgets", "See all") { onNavigate(V2Route.Budgets) } }
+            item {
+                SectionTitle(
+                    stringResource(R.string.home_budgets),
+                    stringResource(R.string.account_see_all),
+                ) { onNavigate(V2Route.Budgets) }
+            }
             items(data.budgets, key = { it.budget.id }) { budget -> BudgetCard(budget, hideAmounts) }
         }
         if (data.upcoming.isNotEmpty()) {
-            item { SectionTitle("Next 7 days") }
+            item { SectionTitle(stringResource(R.string.home_next_7_days)) }
             items(data.upcoming, key = { it.id }) { item ->
                 MzListRow(
                     iconName = item.icon,
                     iconDescription = item.title,
                     title = item.title,
-                    subtitle = item.subtitle,
+                    subtitle = if (item.isDebt) stringResource(R.string.debt_due, item.date) else item.date.toString(),
                     modifier = Modifier.clickable { onNavigate(item.destination) },
                     iconColor = if (item.amountMinor < 0) LocalMzTokens.current.expense else LocalMzTokens.current.income,
                     trailing = {
@@ -314,7 +337,12 @@ private fun HomeContent(
             }
         }
         if (data.recent.isNotEmpty()) {
-            item { SectionTitle("Recent", "See all records") { onNavigate(V2Route.Records) } }
+            item {
+                SectionTitle(
+                    stringResource(R.string.home_recent),
+                    stringResource(R.string.home_see_all_records),
+                ) { onNavigate(V2Route.Records) }
+            }
             items(
                 data.recent,
                 key = { it.entryId },
@@ -421,16 +449,16 @@ private fun ThisMonthCard(
 ) {
     MzCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            androidx.compose.material3.Text("This month", style = MzTypography.title)
+            androidx.compose.material3.Text(stringResource(R.string.home_this_month), style = MzTypography.title)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                HomeAmount("Income", summary.cashFlow.incomeMinor, AmountStyle.INCOME, hideAmounts)
-                HomeAmount("Expenses", summary.cashFlow.expenseMinor, AmountStyle.EXPENSE, hideAmounts)
-                HomeAmount("Net", summary.cashFlow.netMinor, AmountStyle.NEUTRAL, hideAmounts)
+                HomeAmount(stringResource(R.string.home_income), summary.cashFlow.incomeMinor, AmountStyle.INCOME, hideAmounts)
+                HomeAmount(stringResource(R.string.home_expenses), summary.cashFlow.expenseMinor, AmountStyle.EXPENSE, hideAmounts)
+                HomeAmount(stringResource(R.string.home_net), summary.cashFlow.netMinor, AmountStyle.NEUTRAL, hideAmounts)
             }
             MzCompositionBar(
                 listOf(
-                    MzDonutSlice("Income", summary.cashFlow.incomeMinor, LocalMzTokens.current.income),
-                    MzDonutSlice("Expenses", summary.cashFlow.expenseMinor, LocalMzTokens.current.expense),
+                    MzDonutSlice(stringResource(R.string.home_income), summary.cashFlow.incomeMinor, LocalMzTokens.current.income),
+                    MzDonutSlice(stringResource(R.string.home_expenses), summary.cashFlow.expenseMinor, LocalMzTokens.current.expense),
                 ),
                 hideAmounts = hideAmounts,
             )
@@ -440,7 +468,7 @@ private fun ThisMonthCard(
                 style = MzTypography.bodySmall,
             )
             if (summary.investedMinor > 0) {
-                MzChip("Invested", false, {})
+                MzChip(stringResource(R.string.home_invested), false, {})
                 AmountText(summary.investedMinor, "EGP", AmountStyle.INVESTMENT, hideAmounts, textStyle = MzTypography.amountSmall)
             }
         }
@@ -554,6 +582,7 @@ private fun RecentRow(
     )
 }
 
+@Composable
 private fun changeText(
     change: app.mizan.domain.stats.Change,
     hideAmounts: Boolean,
@@ -564,18 +593,18 @@ private fun changeText(
         }
 
         change.absoluteChange -> {
-            "vs same days last month · absolute change"
+            stringResource(R.string.home_vs_same_days_last_month_absolute)
         }
 
         change.percentBasisPoints == null -> {
-            "vs same days last month · —"
+            stringResource(R.string.home_vs_same_days_last_month)
         }
 
         else -> {
             val percentage = requireNotNull(change.percentBasisPoints)
             val sign = if (percentage >= 0) "+" else "−"
             val value = abs(percentage)
-            "vs same days last month · $sign${value / 100}.${(value % 100).toString().padStart(2, '0')}%"
+            stringResource(R.string.home_vs_same_days_last_month_2, sign, value / 100, (value % 100).toString().padStart(2, '0'))
         }
     }
 
@@ -587,7 +616,8 @@ private data class AccountBucket(
 private data class UpcomingHomeItem(
     val id: String,
     val title: String,
-    val subtitle: String,
+    val date: LocalDate,
+    val isDebt: Boolean,
     val amountMinor: Long,
     val icon: String,
     val destination: V2Route,
@@ -699,7 +729,8 @@ private data class HomeUiData(
                             UpcomingHomeItem(
                                 "${item.id}:$date",
                                 item.name,
-                                date.toString(),
+                                date,
+                                false,
                                 if (item.kind ==
                                     "EXPENSE"
                                 ) {
@@ -720,7 +751,8 @@ private data class HomeUiData(
                         ; UpcomingHomeItem(
                             debt.id,
                             debt.person,
-                            "Due $date",
+                            date,
+                            true,
                             if (debt.direction ==
                                 "BORROWED"
                             ) {
@@ -733,7 +765,7 @@ private data class HomeUiData(
                         )
                     }
                 }
-            return (payments + debtRows).sortedBy { it.subtitle }.take(7)
+            return (payments + debtRows).sortedBy { it.date }.take(7)
         }
 
         private fun holdings(

@@ -46,6 +46,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -60,6 +62,7 @@ import androidx.paging.compose.itemContentType
 import androidx.paging.compose.itemKey
 import androidx.paging.insertSeparators
 import androidx.paging.map
+import app.mizan.R
 import app.mizan.data.db.AccountEntity
 import app.mizan.data.db.CategoryEntity
 import app.mizan.data.db.PagedRecordRow
@@ -93,6 +96,7 @@ fun V2RecordsScreen(
     onAccountSelected: (String?) -> Unit,
     initialCategoryId: String? = null,
 ) {
+    val uiResources = LocalContext.current.resources
     val accounts by remember(repository) { repository.observeAccounts() }.collectAsStateWithLifecycle(emptyList())
     val categories by remember(repository, "EXPENSE") { repository.observeCategories("EXPENSE") }.collectAsStateWithLifecycle(emptyList())
     val incomeCategories by remember(
@@ -173,9 +177,9 @@ fun V2RecordsScreen(
             MzChip(periodLabel(period), selected = false, onClick = onOpenPeriod, modifier = Modifier.weight(1f))
             MzChip(
                 when {
-                    selectedAccountId == null -> "All accounts"
+                    selectedAccountId == null -> stringResource(R.string.period_all_accounts)
                     '|' in selectedAccountId -> "${selectedAccountId.split('|').size} accounts"
-                    else -> accounts.firstOrNull { it.id == selectedAccountId }?.name ?: "All accounts"
+                    else -> accounts.firstOrNull { it.id == selectedAccountId }?.name ?: stringResource(R.string.period_all_accounts)
                 },
                 selected = selectedAccountId != null,
                 onClick = { showAccountMenu = !showAccountMenu },
@@ -187,7 +191,7 @@ fun V2RecordsScreen(
                 Modifier.fillMaxWidth().padding(horizontal = MzSpacing.sideMargin).horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                MzChip("All", selectedAccountId == null, { onAccountSelected(null) })
+                MzChip(stringResource(R.string.records_all), selectedAccountId == null, { onAccountSelected(null) })
                 accounts.forEach { account ->
                     MzChip(account.name, selectedAccountId == account.id, { onAccountSelected(account.id) })
                 }
@@ -203,20 +207,22 @@ fun V2RecordsScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            MzChip("Inbox · ${uncategorized + drafts.size}", false, onOpenInbox)
-            MzChip("Kind", query.kind != null, { showFilters = true })
-            MzChip("Account", query.accountId != null, { showFilters = true })
-            MzChip("Category", query.categoryId != null, { showFilters = true })
-            MzChip("Date", query.dateStart != null || query.dateEnd != null, { showFilters = true })
+            MzChip(stringResource(R.string.records_inbox, uncategorized + drafts.size), false, onOpenInbox)
+            MzChip(stringResource(R.string.records_kind), query.kind != null, { showFilters = true })
+            MzChip(stringResource(R.string.p13_account), query.accountId != null, { showFilters = true })
+            MzChip(stringResource(R.string.p13_category), query.categoryId != null, { showFilters = true })
+            MzChip(stringResource(R.string.records_date), query.dateStart != null || query.dateEnd != null, { showFilters = true })
         }
-        MzInput(searchText, { searchText = it }, "Search note or payee", Modifier.padding(horizontal = MzSpacing.sideMargin))
+        MzInput(searchText, {
+            searchText = it
+        }, stringResource(R.string.records_search_note_or_payee), Modifier.padding(horizontal = MzSpacing.sideMargin))
         Row(
             Modifier.fillMaxWidth().padding(horizontal = MzSpacing.sideMargin, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("$resultCount records", color = LocalMzTokens.current.textDim, style = MzTypography.bodySmall)
             Spacer(Modifier.weight(1f))
-            MzChip("Filters", showFilters, { showFilters = true })
+            MzChip(stringResource(R.string.records_filters), showFilters, { showFilters = true })
         }
 
         val netByDate = remember(dailyNet) { dailyNet.associate { it.date to it.baseMinor } }
@@ -272,7 +278,11 @@ fun V2RecordsScreen(
                                 onDelete = {
                                     scope.launch {
                                         repository.deleteRecord(entry.id)
-                                        val result = snackbar.showSnackbar("Record deleted", actionLabel = "Undo")
+                                        val result =
+                                            snackbar.showSnackbar(
+                                                uiResources.getString(R.string.record_record_deleted),
+                                                actionLabel = uiResources.getString(R.string.p13_undo),
+                                            )
                                         if (result ==
                                             androidx.compose.material3.SnackbarResult.ActionPerformed
                                         ) {
@@ -288,7 +298,14 @@ fun V2RecordsScreen(
                     items(5) { MzCard(Modifier.fillMaxWidth()) { MzSkeleton(Modifier.fillMaxWidth().padding(18.dp), 52.dp) } }
                 }
                 if (records.loadState.refresh is androidx.paging.LoadState.Error) {
-                    item { MzEmptyState("Couldn't load records", "Check your data and try again.", "Retry", records::retry) }
+                    item {
+                        MzEmptyState(
+                            stringResource(R.string.records_couldn_t_load_records),
+                            stringResource(R.string.records_check_your_data_and_try_again),
+                            stringResource(R.string.records_retry),
+                            records::retry,
+                        )
+                    }
                 }
                 if (records.loadState.append.endOfPaginationReached && records.itemCount > 0) {
                     item {
@@ -305,7 +322,14 @@ fun V2RecordsScreen(
                     records.loadState.refresh !is androidx.paging.LoadState.Loading &&
                     records.loadState.refresh !is androidx.paging.LoadState.Error
                 ) {
-                    item { MzEmptyState("No records yet", "Records for this period will appear here.", "Add expense", onAddExpense) }
+                    item {
+                        MzEmptyState(
+                            stringResource(R.string.records_no_records_yet),
+                            stringResource(R.string.records_records_for_this_period_will_appear),
+                            stringResource(R.string.shortcut_add_expense),
+                            onAddExpense,
+                        )
+                    }
                 }
             }
         }
@@ -400,7 +424,7 @@ private fun SwipeRecordRow(
         when {
             row.kind == "TRANSFER" -> {
                 if (row.counterAmountMinor == null || row.counterCurrency == null) {
-                    "${row.accountName} · Transfer"
+                    stringResource(R.string.records_transfer, row.accountName)
                 } else {
                     val rate = impliedTransferRate(row)
                     "${row.accountName} → ${row.counterAccountName.orEmpty()} · 1 ${row.currency} = $rate ${row.counterCurrency}"
@@ -409,11 +433,11 @@ private fun SwipeRecordRow(
 
             row.kind == "INCOME" && allocations.size > 1 -> {
                 val names = allocations.mapNotNull { accountNames[it.accountId] }.distinct().joinToString(" · ")
-                "${allocations.size} allocations · $names"
+                stringResource(R.string.records_allocations, allocations.size, names)
             }
 
             else -> {
-                row.accountName + if (row.status == "UNCLEARED") " · Uncleared" else ""
+                if (row.status == "UNCLEARED") stringResource(R.string.records_account_uncleared, row.accountName) else row.accountName
             }
         }
     Box(Modifier.fillMaxWidth().clipToBounds()) {
@@ -425,8 +449,8 @@ private fun SwipeRecordRow(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            MzButton("Edit", onEdit, Modifier.width(96.dp), MzButtonStyle.SECONDARY)
-            MzButton("Delete", onDelete, Modifier.width(104.dp), MzButtonStyle.SECONDARY)
+            MzButton(stringResource(R.string.p13_edit), onEdit, Modifier.width(96.dp), MzButtonStyle.SECONDARY)
+            MzButton(stringResource(R.string.record_delete), onDelete, Modifier.width(104.dp), MzButtonStyle.SECONDARY)
         }
         Row(
             Modifier
@@ -499,7 +523,11 @@ private fun SwipeRecordRow(
                     showCurrency = row.currency != "EGP",
                 )
                 if (row.kind.startsWith("ASSET_") || row.kind == "INVESTMENT") {
-                    Text("INVESTED", color = tokens.investment, style = MzTypography.labelCaps.copy(fontSize = 9.sp))
+                    Text(
+                        stringResource(R.string.records_invested_caps),
+                        color = tokens.investment,
+                        style = MzTypography.labelCaps.copy(fontSize = 9.sp),
+                    )
                 }
             }
         }
@@ -608,8 +636,8 @@ private fun RecordFiltersSheet(
             Modifier.fillMaxWidth().heightIn(max = 640.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("Filter records", style = MzTypography.title)
-            Text("Kind", style = MzTypography.labelCaps)
+            Text(stringResource(R.string.records_filter_records), style = MzTypography.title)
+            Text(stringResource(R.string.records_kind), style = MzTypography.labelCaps)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("INCOME", "EXPENSE", "TRANSFER", "INVESTMENT", "DEBT").forEach { kind ->
                     val selected = query.kindGroup == kind || query.kind?.name == kind
@@ -622,14 +650,18 @@ private fun RecordFiltersSheet(
                     })
                 }
             }
-            Text("Accounts", style = MzTypography.labelCaps)
+            Text(stringResource(R.string.account_accounts), style = MzTypography.labelCaps)
             val activeAccounts =
                 query.accountIds
                     ?.split('|')
                     ?.filter(String::isNotBlank)
                     ?.toSet() ?: query.accountId?.let(::setOf).orEmpty()
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                MzChip("All", activeAccounts.isEmpty(), { onChange(query.copy(accountId = null, accountIds = null)) })
+                MzChip(
+                    stringResource(R.string.records_all),
+                    activeAccounts.isEmpty(),
+                    { onChange(query.copy(accountId = null, accountIds = null)) },
+                )
                 accounts.forEach { account ->
                     val checked = account.id in activeAccounts
                     MzChip(account.name, checked, {
@@ -638,20 +670,20 @@ private fun RecordFiltersSheet(
                     })
                 }
             }
-            Text("Category", style = MzTypography.labelCaps)
+            Text(stringResource(R.string.p13_category), style = MzTypography.labelCaps)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                MzChip("All", query.categoryId == null, { onChange(query.copy(categoryId = null)) })
+                MzChip(stringResource(R.string.records_all), query.categoryId == null, { onChange(query.copy(categoryId = null)) })
                 categories.forEach { category ->
                     MzChip(category.name, query.categoryId == category.id, { onChange(query.copy(categoryId = category.id)) })
                 }
             }
-            Text("Labels", style = MzTypography.labelCaps)
+            Text(stringResource(R.string.entry_labels), style = MzTypography.labelCaps)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                MzChip("All", query.labelId == null, { onChange(query.copy(labelId = null)) })
+                MzChip(stringResource(R.string.records_all), query.labelId == null, { onChange(query.copy(labelId = null)) })
                 labels.forEach { label -> MzChip(label.name, query.labelId == label.id, { onChange(query.copy(labelId = label.id)) }) }
-                MzChip("+ Add label", false, onAddLabel)
+                MzChip(stringResource(R.string.records_add_label), false, onAddLabel)
             }
-            Text("Status", style = MzTypography.labelCaps)
+            Text(stringResource(R.string.entry_status), style = MzTypography.labelCaps)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("CLEARED", "UNCLEARED", "RECONCILED").forEach { status ->
                     MzChip(status, query.status == status, {
@@ -670,7 +702,7 @@ private fun RecordFiltersSheet(
                     })
                 }
             }
-            Text("Currency", style = MzTypography.labelCaps)
+            Text(stringResource(R.string.p13_currency), style = MzTypography.labelCaps)
             MzChipRow {
                 listOf("EGP", "USD", "EUR", "KWD", "JPY").forEach { currency ->
                     MzChip(currency, query.currency == currency, {
@@ -680,7 +712,7 @@ private fun RecordFiltersSheet(
                 }
             }
             val amountCurrency = query.currency ?: "EGP"
-            Text("Amount range · $amountCurrency", style = MzTypography.labelCaps)
+            Text(stringResource(R.string.records_amount_range, amountCurrency), style = MzTypography.labelCaps)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MzInput(
                     minimumText,
@@ -688,7 +720,7 @@ private fun RecordFiltersSheet(
                         minimumText = it
                         onChange(query.copy(amountMin = amountFilterBound(it, amountCurrency).minorOrNull()))
                     },
-                    "Min",
+                    stringResource(R.string.records_min),
                     Modifier.weight(1f),
                     errorText = amountFilterError(minimumText, amountCurrency),
                     masked = hideAmounts,
@@ -699,39 +731,39 @@ private fun RecordFiltersSheet(
                         maximumText = it
                         onChange(query.copy(amountMax = amountFilterBound(it, amountCurrency).minorOrNull()))
                     },
-                    "Max",
+                    stringResource(R.string.records_max),
                     Modifier.weight(1f),
                     errorText = amountFilterError(maximumText, amountCurrency),
                     masked = hideAmounts,
                 )
             }
-            Text("Date range", style = MzTypography.labelCaps)
+            Text(stringResource(R.string.records_date_range), style = MzTypography.labelCaps)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MzInput(startDateText, {
                     startDateText = it
                     it.toLocalDateOrNull()?.let { date -> onChange(query.copy(dateStart = date)) }
-                }, "From · YYYY-MM-DD", Modifier.weight(1f))
+                }, stringResource(R.string.records_from_yyyy_mm_dd), Modifier.weight(1f))
                 MzInput(endDateText, {
                     endDateText = it
                     it.toLocalDateOrNull()?.let { date -> onChange(query.copy(dateEnd = date)) }
-                }, "To · YYYY-MM-DD", Modifier.weight(1f))
+                }, stringResource(R.string.records_to_yyyy_mm_dd), Modifier.weight(1f))
             }
             MzChipRow {
                 listOf(7, 30, 90).forEach { days ->
-                    MzChip("Last $days days", false, {
+                    MzChip(stringResource(R.string.records_last_days, days), false, {
                         val end = LocalDate.now(ZoneId.of("Africa/Cairo"))
                         onChange(query.copy(dateStart = end.minusDays(days.toLong() - 1), dateEnd = end))
                     })
                 }
-                MzChip("Any date", false, { onChange(query.copy(dateStart = null, dateEnd = null)) })
+                MzChip(stringResource(R.string.records_any_date), false, { onChange(query.copy(dateStart = null, dateEnd = null)) })
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                MzButton("Reset", {
+                MzButton(stringResource(R.string.records_reset), {
                     minimumText = ""
                     maximumText = ""
                     onChange(RecordQuery())
                 }, Modifier.weight(1f), MzButtonStyle.SECONDARY)
-                MzButton("Show $count records", onDismiss, Modifier.weight(2f))
+                MzButton(stringResource(R.string.records_show_records, count), onDismiss, Modifier.weight(2f))
             }
         }
     }
@@ -802,6 +834,7 @@ private fun periodBounds(period: PeriodState): Pair<LocalDate?, LocalDate?> {
     }
 }
 
+@Composable
 private fun periodLabel(period: PeriodState): String =
     when (period.kind) {
         PeriodKind.DAY -> {
@@ -827,7 +860,7 @@ private fun periodLabel(period: PeriodState): String =
             val end = period.end
             when {
                 start == null || end == null -> {
-                    "Custom period"
+                    stringResource(R.string.records_custom_period)
                 }
 
                 start.year == end.year && start.dayOfYear == 1 && end.dayOfYear == end.lengthOfYear() -> {
@@ -845,6 +878,6 @@ private fun periodLabel(period: PeriodState): String =
         }
 
         PeriodKind.ALL -> {
-            "All time"
+            stringResource(R.string.records_all_time)
         }
     }

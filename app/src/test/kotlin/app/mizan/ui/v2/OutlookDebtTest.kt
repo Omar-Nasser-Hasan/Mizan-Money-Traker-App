@@ -52,7 +52,7 @@ class OutlookDebtTest {
             data.timeline
                 .single()
                 .items
-                .first { it.name == "Debt · Nadia" }
+                .first { it.name == "Nadia" }
                 .inMinor,
         )
         assertEquals(
@@ -60,7 +60,7 @@ class OutlookDebtTest {
             data.timeline
                 .single()
                 .items
-                .first { it.name == "Debt · Omar" }
+                .first { it.name == "Omar" }
                 .outMinor,
         )
     }

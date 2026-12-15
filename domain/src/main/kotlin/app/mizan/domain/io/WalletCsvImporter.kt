@@ -25,7 +25,7 @@ data class WalletBucket(
 data class WalletImportPreview(
     val records: List<WalletImportRecord>,
     val accountTotalsMinor: Map<String, Long>,
-    val errors: List<String>,
+    val errors: List<ImportIssue>,
     val bucketTotalsMinor: Map<WalletBucket, Long> = emptyMap(),
     val rowsWithErrors: Int = 0,
 )
@@ -52,14 +52,22 @@ object WalletCsvImporter {
     ): WalletImportPreview {
         val rows =
             runCatching { parse(csv) }.getOrElse {
-                return WalletImportPreview(emptyList(), emptyMap(), listOf(it.message ?: "Invalid CSV"))
+                return WalletImportPreview(emptyList(), emptyMap(), listOf(ImportIssue(ImportFault.CSV_UNCLOSED_QUOTE)))
             }
-        if (rows.size < 2) return WalletImportPreview(emptyList(), emptyMap(), listOf("The CSV has no records."))
+        if (rows.size < 2) return WalletImportPreview(emptyList(), emptyMap(), listOf(ImportIssue(ImportFault.NO_RECORDS)))
         val headers = rows.first().map { it.trim().lowercase() }
-        val errors = mutableListOf<String>()
+        val errors = mutableListOf<ImportIssue>()
         val raw =
             rows.drop(1).mapIndexedNotNull { index, row ->
-                runCatching { record(headers, row, mapping) }.onFailure { errors += "Row ${index + 2}: ${it.message}" }.getOrNull()
+                runCatching { record(headers, row, mapping) }
+                    .onFailure {
+                        errors +=
+                            ImportIssue(
+                                (it as? ImportFaultException)?.fault ?: ImportFault.ROW_UNREADABLE,
+                                row = index + 2,
+                                subject = (it as? ImportFaultException)?.subject,
+                            )
+                    }.getOrNull()
             }
         val rowsWithErrors = errors.size
         val consumed = mutableSetOf<Int>()
@@ -75,7 +83,7 @@ object WalletCsvImporter {
                             raw[other].account != record.account && raw[other].amountMinor == -record.amountMinor
                     }
                 if (partner == null) {
-                    errors += "Transfer from ${record.account} needs a destination or matching opposite leg."
+                    errors += ImportIssue(ImportFault.TRANSFER_NO_PARTNER, subject = record.account)
                     null
                 } else {
                     consumed += partner
@@ -111,12 +119,12 @@ object WalletCsvImporter {
             val index = headers.indexOf(selected).takeIf { it >= 0 } ?: headers.indexOf(aliases[name]).takeIf { it >= 0 }
             return index?.let { row.getOrNull(it)?.trim()?.takeIf(String::isNotEmpty) }
         }
-        val date = LocalDate.parse(requireNotNull(value("date")) { "Missing date" })
-        val account = requireNotNull(value("account")) { "Missing account" }
+        val date = LocalDate.parse(value("date") ?: throw ImportFaultException(ImportFault.MISSING_FIELD, "date"))
+        val account = value("account") ?: throw ImportFaultException(ImportFault.MISSING_FIELD, "account")
         val category = value("category") ?: "Uncategorized"
         val currency = (value("currency") ?: "EGP").uppercase()
-        require(currency.matches(Regex("[A-Z]{3}"))) { "Invalid currency" }
-        val amount = requireNotNull(value("amount")) { "Missing amount" }
+        if (!currency.matches(Regex("[A-Z]{3}"))) throw ImportFaultException(ImportFault.INVALID_CURRENCY)
+        val amount = value("amount") ?: throw ImportFaultException(ImportFault.MISSING_FIELD, "amount")
         val negative = amount.startsWith('-') || amount.startsWith('−')
         val magnitude = if (negative || amount.startsWith('+')) amount.drop(1) else amount
         val decimals =
@@ -139,7 +147,7 @@ object WalletCsvImporter {
                 else -> WalletImportKind.INCOME
             }
         val destination = value("destination")
-        require(destination == null || destination != account) { "Transfer destination must differ from source" }
+        if (destination != null && destination == account) throw ImportFaultException(ImportFault.TRANSFER_SAME_ACCOUNT)
         val signed =
             if (kind == WalletImportKind.EXPENSE || destination != null ||
                 (kind == WalletImportKind.TRANSFER && negative)
@@ -198,7 +206,7 @@ object WalletCsvImporter {
             }
             index++
         }
-        require(!quoted) { "Unclosed quoted field" }
+        if (quoted) throw ImportFaultException(ImportFault.CSV_UNCLOSED_QUOTE)
         if (text.isNotEmpty() || fields.isNotEmpty()) row()
         return rows
     }

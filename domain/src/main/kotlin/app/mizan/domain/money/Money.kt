@@ -10,14 +10,6 @@ data class Money(
     val currency: String,
 )
 
-data class CurrencyDefinition(
-    val code: String,
-    val name: String,
-    val symbol: String,
-    val decimals: Int,
-    val enabled: Boolean = true,
-)
-
 object MoneyMath {
     private val egpMinorScale = BigDecimal.valueOf(100L)
 

@@ -4,19 +4,6 @@ package app.mizan.domain.ledger
 /** The persisted value is basis points for [PERCENT] and minor units for [FIXED]. */
 enum class SplitMode { PERCENT, FIXED }
 
-data class IncomeSource(
-    val id: String,
-    val name: String,
-    val defaultTemplateId: String? = null,
-    val defaultCategoryId: String? = null,
-)
-
-data class SplitTemplate(
-    val id: String,
-    val name: String,
-    val remainderAccountId: String? = null,
-)
-
 data class SplitLine(
     val id: String,
     val templateId: String,

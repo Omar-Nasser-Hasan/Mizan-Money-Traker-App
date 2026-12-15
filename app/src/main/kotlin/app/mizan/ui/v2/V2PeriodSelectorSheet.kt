@@ -18,7 +18,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.mizan.R
 import app.mizan.data.db.AccountEntity
 import java.time.LocalDate
 import java.time.YearMonth
@@ -44,7 +46,7 @@ fun V2PeriodSelectorSheet(
 
     MzSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Select period", style = MzTypography.title)
+            Text(stringResource(R.string.period_select_period), style = MzTypography.title)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 PeriodKind.entries.forEach { option ->
                     MzChip(
@@ -61,12 +63,12 @@ fun V2PeriodSelectorSheet(
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                MzChip("This month", false, {
+                MzChip(stringResource(R.string.home_this_month), false, {
                     kind = PeriodKind.MONTH
                     startText = ""
                     endText = ""
                 })
-                MzChip("Last month", false, {
+                MzChip(stringResource(R.string.period_last_month), false, {
                     val last = YearMonth.from(today).minusMonths(1)
                     kind = PeriodKind.CUSTOM
                     selectedMonth =
@@ -74,13 +76,13 @@ fun V2PeriodSelectorSheet(
                     startText = last.atDay(1).toString()
                     endText = last.atEndOfMonth().toString()
                 })
-                MzChip("Last 30 days", false, {
+                MzChip(stringResource(R.string.period_last_30_days), false, {
                     kind = PeriodKind.CUSTOM
                     startText = today.minusDays(29).toString()
                     endText =
                         today.toString()
                 })
-                MzChip("Year to date", false, {
+                MzChip(stringResource(R.string.period_year_to_date), false, {
                     kind = PeriodKind.CUSTOM
                     startText = today.withDayOfYear(1).toString()
                     endText =
@@ -130,26 +132,46 @@ fun V2PeriodSelectorSheet(
                     if (kind ==
                         PeriodKind.CUSTOM
                     ) {
-                        "Custom dates · YYYY-MM-DD"
+                        stringResource(R.string.period_custom_dates_yyyy_mm_dd)
                     } else {
-                        "Anchor date · YYYY-MM-DD"
+                        stringResource(R.string.period_anchor_date_yyyy_mm_dd)
                     },
                     style = MzTypography.labelCaps,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MzInput(startText, {
-                        startText = it
-                    }, if (kind == PeriodKind.CUSTOM) "From" else "Date", Modifier.weight(1f))
+                    MzInput(
+                        startText,
+                        {
+                            startText = it
+                        },
+                        if (kind ==
+                            PeriodKind.CUSTOM
+                        ) {
+                            stringResource(R.string.period_from)
+                        } else {
+                            stringResource(R.string.records_date)
+                        },
+                        Modifier.weight(1f),
+                    )
                     if (kind == PeriodKind.CUSTOM) {
-                        MzInput(endText, { endText = it }, "To", Modifier.weight(1f))
+                        MzInput(endText, { endText = it }, stringResource(R.string.period_to), Modifier.weight(1f))
                     } else {
-                        Text(if (kind == PeriodKind.WEEK) "Saturday-start week" else "Selected day", style = MzTypography.bodySmall)
+                        Text(
+                            if (kind ==
+                                PeriodKind.WEEK
+                            ) {
+                                stringResource(R.string.period_saturday_start_week)
+                            } else {
+                                stringResource(R.string.period_selected_day)
+                            },
+                            style = MzTypography.bodySmall,
+                        )
                     }
                 }
             }
-            Text("Accounts", style = MzTypography.labelCaps)
+            Text(stringResource(R.string.account_accounts), style = MzTypography.labelCaps)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                MzChip("All accounts", checkedAccounts.isEmpty(), { checkedAccounts = emptySet() })
+                MzChip(stringResource(R.string.period_all_accounts), checkedAccounts.isEmpty(), { checkedAccounts = emptySet() })
                 accounts.forEach { account ->
                     val checked = account.id in checkedAccounts
                     MzChip(account.name, checked, {
@@ -158,7 +180,7 @@ fun V2PeriodSelectorSheet(
                 }
             }
             MzButton(
-                "Apply",
+                stringResource(R.string.ui_apply),
                 {
                     val selected =
                         when (kind) {

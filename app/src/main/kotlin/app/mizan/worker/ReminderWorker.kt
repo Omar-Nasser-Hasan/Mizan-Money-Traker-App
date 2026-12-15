@@ -14,6 +14,7 @@ import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import app.mizan.R
 import app.mizan.data.repository.MizanRepository
 import app.mizan.domain.plan.BudgetPeriod
 import app.mizan.domain.plan.Frequency
@@ -22,6 +23,8 @@ import app.mizan.domain.plan.RecurrenceEngine
 import app.mizan.domain.plan.budgetWindow
 import app.mizan.notify.NotificationChannels
 import app.mizan.notify.ReminderActionReceiver
+import app.mizan.ui.v2.AmountStyle
+import app.mizan.ui.v2.formatMizanAmount
 import dagger.hilt.android.EntryPointAccessors
 import java.time.LocalDate
 import java.time.LocalTime
@@ -50,10 +53,10 @@ class ReminderWorker(
             if (debt.status != "ACTIVE" || !repository().claimNotification("debt-manual-${debt.id}-$today")) return Result.success()
             notifySimple(
                 NotificationChannels.DEBTS,
-                "Debt: ${debt.person}",
+                applicationContext.getString(R.string.notif_debt_title, debt.person),
                 debt.dueDate?.let {
-                    "Due $it"
-                } ?: "Reminder to follow up",
+                    applicationContext.getString(R.string.notif_debt_due, it)
+                } ?: applicationContext.getString(R.string.notif_debt_follow_up),
                 "debt-manual-${debt.id}-$today",
             )
             return Result.success()
@@ -104,12 +107,16 @@ class ReminderWorker(
                         NotificationCompat
                             .Builder(applicationContext, NotificationChannels.BUDGETS)
                             .setSmallIcon(android.R.drawable.ic_dialog_alert)
-                            .setContentTitle("${budget.name} is at $threshold%")
+                            .setContentTitle(applicationContext.getString(R.string.notif_budget_title, budget.name, threshold))
                             .setContentText(
                                 if (repository().hideAmountsEnabled()) {
-                                    "Amounts are hidden. Open Mizan to review this budget."
+                                    applicationContext.getString(R.string.notif_budget_hidden)
                                 } else {
-                                    "Spent $spent EGP minor of ${budget.limitMinor} EGP minor"
+                                    applicationContext.getString(
+                                        R.string.notif_budget_spent,
+                                        formatMizanAmount(spent, "EGP", AmountStyle.NEUTRAL, false),
+                                        formatMizanAmount(budget.limitMinor, "EGP", AmountStyle.NEUTRAL, false),
+                                    )
                                 },
                             ).setAutoCancel(true)
                             .build(),
@@ -122,8 +129,18 @@ class ReminderWorker(
             repository().activeDebts().forEach { debt ->
                 val due = debt.dueDate?.let(LocalDate::parse) ?: return@forEach
                 if (today >= due && repository().claimNotification("debt-${debt.id}-$today")) {
-                    val overdue = if (today > due) "Overdue since $due" else "Due today"
-                    notifySimple(NotificationChannels.DEBTS, "Debt: ${debt.person}", overdue, "debt-${debt.id}-$today")
+                    val overdue =
+                        if (today > due) {
+                            applicationContext.getString(R.string.notif_debt_overdue_since, due.toString())
+                        } else {
+                            applicationContext.getString(R.string.notif_debt_due_today)
+                        }
+                    notifySimple(
+                        NotificationChannels.DEBTS,
+                        applicationContext.getString(R.string.notif_debt_title, debt.person),
+                        overdue,
+                        "debt-${debt.id}-$today",
+                    )
                 }
             }
         }
@@ -134,16 +151,16 @@ class ReminderWorker(
                 if (dueDay == today.dayOfMonth && repository().claimNotification("card-due-${card.id}-$today")) {
                     notifySimple(
                         NotificationChannels.CREDIT_CARDS,
-                        "${card.name} payment due",
-                        "Credit-card payment is due today.",
+                        applicationContext.getString(R.string.notif_card_payment_due, card.name),
+                        applicationContext.getString(R.string.notif_card_payment_due_body),
                         "card-due-${card.id}-$today",
                     )
                 }
                 if (statementDay == today.dayOfMonth && repository().claimNotification("card-statement-${card.id}-$today")) {
                     notifySimple(
                         NotificationChannels.CREDIT_CARDS,
-                        "${card.name} statement day",
-                        "Review this month's statement.",
+                        applicationContext.getString(R.string.notif_card_statement_day, card.name),
+                        applicationContext.getString(R.string.notif_card_statement_body),
                         "card-statement-${card.id}-$today",
                     )
                 }
@@ -178,10 +195,10 @@ class ReminderWorker(
                 .Builder(applicationContext, NotificationChannels.REMINDERS)
                 .setSmallIcon(android.R.drawable.ic_popup_reminder)
                 .setContentTitle(name)
-                .setContentText("Due $dueDate")
-                .addAction(0, "Mark paid", paid)
-                .addAction(0, "Skip", skip)
-                .addAction(0, "Snooze 1 hour", snooze)
+                .setContentText(applicationContext.getString(R.string.notif_planned_due, dueDate))
+                .addAction(0, applicationContext.getString(R.string.notif_action_mark_paid), paid)
+                .addAction(0, applicationContext.getString(R.string.notif_action_skip), skip)
+                .addAction(0, applicationContext.getString(R.string.notif_action_snooze), snooze)
                 .setAutoCancel(true)
                 .build(),
         )
@@ -227,7 +244,12 @@ class ReminderWorker(
             repository().activeTransactionCount(today) == 0 &&
             repository().claimNotification("daily-log-$today")
         ) {
-            notifySimple(NotificationChannels.DAILY_LOG, "Log today's expenses", "No records have been added today.", "daily-log-$today")
+            notifySimple(
+                NotificationChannels.DAILY_LOG,
+                applicationContext.getString(R.string.notif_daily_log_title),
+                applicationContext.getString(R.string.notif_daily_log_body),
+                "daily-log-$today",
+            )
         }
     }
 

@@ -931,9 +931,6 @@ interface PlanningDao {
         status: String,
     )
 
-    @Query("UPDATE budgets SET archived = 1 WHERE id = :id")
-    suspend fun archiveBudget(id: String)
-
     @Query("UPDATE budgets SET archived = :archived WHERE id = :id")
     suspend fun setBudgetArchived(
         id: String,
@@ -1139,9 +1136,6 @@ interface LedgerDao {
 
     @Query("SELECT id, kind, bookedDate, note, deletedAt FROM transactions WHERE deletedAt IS NOT NULL ORDER BY deletedAt DESC")
     fun observeTrash(): Flow<List<TrashRow>>
-
-    @Query("SELECT COUNT(*) FROM transactions WHERE deletedAt IS NULL")
-    suspend fun countActive(): Int
 
     @Query("SELECT COUNT(*) FROM transactions WHERE deletedAt IS NULL AND bookedDate = :date")
     suspend fun countActiveOn(date: String): Int

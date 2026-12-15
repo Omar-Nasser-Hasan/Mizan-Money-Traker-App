@@ -5,17 +5,11 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 
-enum class BudgetScope { ACCOUNT, CATEGORY, ALL }
-
 enum class BudgetPeriod { WEEKLY, MONTHLY, YEARLY, ONE_TIME }
 
 enum class Rollover { NONE, UNDER, BOTH }
 
-enum class PlannedKind { EXPENSE, INCOME, TRANSFER }
-
 enum class Frequency { ONCE, DAILY, WEEKLY, MONTHLY, YEARLY }
-
-enum class DebtDirection { LENT, BORROWED }
 
 data class BudgetMathInput(
     val limitMinor: Long,

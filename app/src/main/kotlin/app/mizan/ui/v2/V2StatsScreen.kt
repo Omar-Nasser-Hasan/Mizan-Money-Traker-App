@@ -4,6 +4,7 @@ package app.mizan.ui.v2
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -92,12 +93,13 @@ import java.time.temporal.ChronoUnit
 
 private enum class StatsPage(
     val title: String,
+    @StringRes val labelRes: Int,
 ) {
-    CASH_FLOW("Cash flow"),
-    SPENDING("Spending"),
-    BALANCE("Balance"),
-    OUTLOOK("Outlook"),
-    REPORTS("Reports"),
+    CASH_FLOW("Cash flow", R.string.stats_cash_flow),
+    SPENDING("Spending", R.string.stats_spending),
+    BALANCE("Balance", R.string.stats_balance),
+    OUTLOOK("Outlook", R.string.stats_outlook),
+    REPORTS("Reports", R.string.stats_reports),
 }
 
 @Composable
@@ -302,16 +304,17 @@ fun V2StatsScreen(
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             StatsPage.entries.forEach { item ->
+                val pageLabel = stringResource(item.labelRes)
                 Column(
                     Modifier
                         .weight(1f)
                         .height(48.dp)
                         .clickable(role = Role.Tab) { onPageSelected(item.title) }
-                        .semantics { contentDescription = item.title },
+                        .semantics { contentDescription = pageLabel },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Text(item.title, color = if (page == item) tokens.champagne else tokens.textDim, style = MzTypography.bodySmall)
+                    Text(pageLabel, color = if (page == item) tokens.champagne else tokens.textDim, style = MzTypography.bodySmall)
                     if (page == item) Spacer(Modifier.padding(top = 4.dp).size(width = 28.dp, height = 2.dp).background(tokens.champagne))
                 }
             }
@@ -345,12 +348,12 @@ fun V2StatsScreen(
             StatsPage.OUTLOOK -> {
                 outlook?.let { data ->
                     V2StatsOutlookPage(data, hideAmounts, includeTypicalIncome, { includeTypicalIncome = it }, share)
-                } ?: StatsLoadingPage("Loading forecast")
+                } ?: StatsLoadingPage(stringResource(R.string.stats_loading_forecast))
             }
 
             StatsPage.REPORTS -> {
                 reports?.let { data -> V2StatsReportsPage(data, selectedPeriod, investmentRateTargetBps, hideAmounts, onGoDeeper, share) }
-                    ?: StatsLoadingPage("Loading reports")
+                    ?: StatsLoadingPage(stringResource(R.string.stats_loading_reports))
             }
         }
     }
@@ -365,11 +368,11 @@ private fun AccountFilter(
     modifier: Modifier = Modifier,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val label = accounts.firstOrNull { it.id == selected }?.name ?: "All accounts"
+    val label = accounts.firstOrNull { it.id == selected }?.name ?: stringResource(R.string.period_all_accounts)
     Box(modifier) {
         MzChip(label = label, selected = false, onClick = { expanded = true })
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(text = { Text("All accounts") }, onClick = {
+            DropdownMenuItem(text = { Text(stringResource(R.string.period_all_accounts)) }, onClick = {
                 onSelected(null)
                 expanded = false
             })
@@ -415,13 +418,13 @@ internal fun PaymentSourceBalancesCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Cash, bank & card", style = MzTypography.body)
-                    MzButton("Edit", { editing = true }, style = MzButtonStyle.GHOST)
+                    Text(stringResource(R.string.stats_cash_bank_card), style = MzTypography.body)
+                    MzButton(stringResource(R.string.p13_edit), { editing = true }, style = MzButtonStyle.GHOST)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    SourceBalanceCell("Cash", balances.cashMinor, hideAmounts, Modifier.weight(1f))
-                    SourceBalanceCell("Bank", balances.bankMinor, hideAmounts, Modifier.weight(1f))
-                    SourceBalanceCell("Card owed", balances.creditOwedMinor, hideAmounts, Modifier.weight(1f))
+                    SourceBalanceCell(stringResource(R.string.trade_method_cash), balances.cashMinor, hideAmounts, Modifier.weight(1f))
+                    SourceBalanceCell(stringResource(R.string.trade_method_bank), balances.bankMinor, hideAmounts, Modifier.weight(1f))
+                    SourceBalanceCell(stringResource(R.string.stats_card_owed), balances.creditOwedMinor, hideAmounts, Modifier.weight(1f))
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(
@@ -444,7 +447,7 @@ internal fun PaymentSourceBalancesCard(
     if (moving) MoveMoneySheet(repository, balances, hideAmounts) { moving = false }
     if (editing) {
         MzSheet(onDismissRequest = { editing = false }) {
-            Text("Edit cash, bank & card", style = MzTypography.title)
+            Text(stringResource(R.string.stats_edit_cash_bank_card), style = MzTypography.title)
             Text(
                 stringResource(R.string.payment_source_edit_help),
                 style = MzTypography.bodySmall,
@@ -452,26 +455,26 @@ internal fun PaymentSourceBalancesCard(
             MzInput(
                 cash,
                 { cash = it },
-                "Cash on hand · EGP",
+                stringResource(R.string.stats_cash_on_hand_egp),
                 errorText = amountInputError(cashOrBankAmount(cash), "EGP", 2, numberOnly = true),
                 masked = hideAmounts,
             )
             MzInput(
                 bank,
                 { bank = it },
-                "Bank balance · EGP",
+                stringResource(R.string.stats_bank_balance_egp),
                 errorText = amountInputError(cashOrBankAmount(bank), "EGP", 2, numberOnly = true),
                 masked = hideAmounts,
             )
             MzInput(
                 credit,
                 { credit = it },
-                "Credit card owed · EGP",
+                stringResource(R.string.stats_credit_card_owed_egp),
                 errorText = amountInputError(cardOwedAmount(credit), "EGP", 2, numberOnly = true),
                 masked = hideAmounts,
             )
             MzButton(
-                "Save balances",
+                stringResource(R.string.stats_save_balances),
                 {
                     val cashValue = cashMinor ?: return@MzButton
                     val bankValue = bankMinor ?: return@MzButton
@@ -602,8 +605,8 @@ internal fun CashFlowPage(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            ShareableCard("Cash flow", share) {
-                Text("Am I spending less than I make?", color = tokens.textDim, style = MzTypography.bodySmall)
+            ShareableCard(stringResource(R.string.stats_cash_flow), share) {
+                Text(stringResource(R.string.stats_am_i_spending_less_than_i), color = tokens.textDim, style = MzTypography.bodySmall)
                 Spacer(Modifier.height(10.dp))
                 Text(
                     if (hide) "••••••" else signedAmount(snapshot.current.netMinor),
@@ -612,19 +615,37 @@ internal fun CashFlowPage(
                 )
                 Text(changeText(snapshot.cashFlowChange, hide), color = tokens.income, style = MzTypography.bodySmall)
                 Spacer(Modifier.height(14.dp))
-                MetricBar("Income", snapshot.current.incomeMinor, snapshot.current.expenseMinor, tokens.income, hide)
-                MetricBar("Expenses", snapshot.current.expenseMinor, snapshot.current.incomeMinor, tokens.expense, hide)
+                MetricBar(
+                    stringResource(R.string.home_income),
+                    snapshot.current.incomeMinor,
+                    snapshot.current.expenseMinor,
+                    tokens.income,
+                    hide,
+                )
+                MetricBar(
+                    stringResource(R.string.home_expenses),
+                    snapshot.current.expenseMinor,
+                    snapshot.current.incomeMinor,
+                    tokens.expense,
+                    hide,
+                )
             }
         }
         item {
-            ShareableCard("Cash flow trend", share) {
+            ShareableCard(stringResource(R.string.stats_cash_flow_trend), share) {
                 MzChipRow {
-                    MzChip("Trend", !cumulative, { cumulative = false })
-                    MzChip("Cumulative", cumulative, { cumulative = true })
+                    MzChip(stringResource(R.string.stats_trend), !cumulative, { cumulative = false })
+                    MzChip(stringResource(R.string.stats_cumulative), cumulative, { cumulative = true })
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    if (cumulative) "Running net cash flow" else "Net cash flow by day",
+                    if (cumulative) {
+                        stringResource(
+                            R.string.stats_running_net_cash_flow,
+                        )
+                    } else {
+                        stringResource(R.string.stats_net_cash_flow_by_day)
+                    },
                     color = tokens.textDim,
                     style = MzTypography.bodySmall,
                 )
@@ -652,21 +673,27 @@ internal fun CashFlowPage(
             }
         }
         item {
-            ShareableCard("Period comparison", share) {
+            ShareableCard(stringResource(R.string.stats_period_comparison), share) {
                 val comparisonAmount =
                     when (metric) {
                         "Income" -> snapshot.current.incomeMinor
                         "Expenses" -> snapshot.current.expenseMinor
                         else -> snapshot.current.netMinor
                     }
-                Text("THIS PERIOD", color = tokens.textDim, style = MzTypography.labelCaps)
+                Text(stringResource(R.string.stats_this_period), color = tokens.textDim, style = MzTypography.labelCaps)
                 Text(
                     if (hide) "••••••" else amount(comparisonAmount),
                     color = tokens.text,
                     style = MzTypography.amountLarge,
                 )
                 MzChipRow {
-                    listOf("Cash flow", "Expenses", "Income").forEach { MzChip(it, metric == it, { metric = it }) }
+                    listOf(
+                        "Cash flow" to R.string.stats_cash_flow,
+                        "Expenses" to R.string.home_expenses,
+                        "Income" to R.string.home_income,
+                    ).forEach { (key, label) ->
+                        MzChip(stringResource(label), metric == key, { metric = key })
+                    }
                 }
                 MzMultiLine(
                     current = snapshot.series(metric)[0],
@@ -679,7 +706,7 @@ internal fun CashFlowPage(
                     pointLabels = chartPointDateLabels((0 until chartPeriod.days).map { chartPeriod.start.plusDays(it.toLong()) }),
                     chartSlotCount = chartPeriod.days,
                 )
-                MzToggle(compareLastYear, { compareLastYear = it }, "Compare with last year")
+                MzToggle(compareLastYear, { compareLastYear = it }, stringResource(R.string.stats_compare_with_last_year))
             }
         }
     }
@@ -695,6 +722,7 @@ internal fun SpendingPage(
 ) {
     var labelsMode by remember { mutableStateOf(false) }
     var selectedSlice by remember { mutableStateOf<String?>(null) }
+    val uncategorizedLabel = stringResource(R.string.plan_uncategorized)
     val tokens = LocalMzTokens.current
     val values = if (labelsMode) snapshot.labels else snapshot.categories
     val visible = selectedSlice?.let { selected -> values.filter { it.first == selected } } ?: values
@@ -707,16 +735,16 @@ internal fun SpendingPage(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            ShareableCard("Spending", share) {
-                Text("Where does my money go?", color = tokens.textDim, style = MzTypography.bodySmall)
+            ShareableCard(stringResource(R.string.stats_spending), share) {
+                Text(stringResource(R.string.stats_where_does_my_money_go), color = tokens.textDim, style = MzTypography.bodySmall)
                 Text(if (hide) "••••••" else amount(snapshot.current.expenseMinor), color = tokens.text, style = MzTypography.amountLarge)
                 Text(changeText(snapshot.expenseChange, hide), color = tokens.expense, style = MzTypography.bodySmall)
                 MzChipRow {
-                    MzChip("Categories", !labelsMode, {
+                    MzChip(stringResource(R.string.plan_categories), !labelsMode, {
                         labelsMode = false
                         selectedSlice = null
                     })
-                    MzChip("Labels", labelsMode, {
+                    MzChip(stringResource(R.string.entry_labels), labelsMode, {
                         labelsMode = true
                         selectedSlice = null
                     })
@@ -724,7 +752,15 @@ internal fun SpendingPage(
                 val slices =
                     visible.mapIndexed { index, row ->
                         MzDonutSlice(
-                            if (labelsMode) snapshot.labelNames[row.first] ?: row.first else categoryDisplayName(snapshot, row.first),
+                            if (labelsMode) {
+                                snapshot.labelNames[row.first] ?: row.first
+                            } else {
+                                categoryDisplayName(
+                                    snapshot,
+                                    row.first,
+                                    uncategorizedLabel,
+                                )
+                            },
                             row.second,
                             listOf(tokens.champagne, tokens.income, tokens.transfer, Color(0xffA67BD8), tokens.expense, Color(0xffd17842))[
                                 index %
@@ -736,7 +772,7 @@ internal fun SpendingPage(
                     slices,
                     centerText = if (hide) "••••" else amount(total),
                     hideAmounts = hide,
-                    changeText = "EGP TOTAL",
+                    changeText = stringResource(R.string.stats_egp_total_caps),
                     selectedIndex =
                         selectedSlice?.let { key ->
                             visible
@@ -753,7 +789,7 @@ internal fun SpendingPage(
                 )
                 if (labelsMode) {
                     Text(
-                        "Labels overlap: records with multiple labels count fully in each.",
+                        stringResource(R.string.stats_labels_overlap_records_with_multiple_labels),
                         color = tokens.textDim,
                         style = MzTypography.bodySmall,
                     )
@@ -777,7 +813,7 @@ internal fun SpendingPage(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        if (labelsMode) snapshot.labelNames[name] ?: name else categoryDisplayName(snapshot, name),
+                        if (labelsMode) snapshot.labelNames[name] ?: name else categoryDisplayName(snapshot, name, uncategorizedLabel),
                         Modifier.weight(1f),
                         style = MzTypography.body,
                     )
@@ -789,14 +825,20 @@ internal fun SpendingPage(
                     )
                 }
                 Text(
-                    if (hide) "••• of spending" else "${sharePercent(value, snapshot.current.expenseMinor)}% of spending",
+                    if (hide) {
+                        stringResource(
+                            R.string.stats_of_spending,
+                        )
+                    } else {
+                        stringResource(R.string.stats_of_spending_2, sharePercent(value, snapshot.current.expenseMinor))
+                    },
                     color = tokens.textDim,
                     style = MzTypography.bodySmall,
                 )
             }
         }
         item {
-            ShareableCard("Top payees", share) {
+            ShareableCard(stringResource(R.string.stats_top_payees), share) {
                 snapshot.payees.forEach {
                     Text(
                         "${snapshot.payeeNames[it.first] ?: it.first} · ${if (hide) "••••" else amount(it.second)}",
@@ -806,7 +848,7 @@ internal fun SpendingPage(
             }
         }
         item {
-            ShareableCard("Weekday profile", share) {
+            ShareableCard(stringResource(R.string.stats_weekday_profile), share) {
                 val max = snapshot.weekdays.maxOfOrNull { it.second } ?: 0L
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
                     snapshot.weekdays.forEach { (day, value) ->
@@ -827,20 +869,24 @@ internal fun SpendingPage(
                     }
                 }
                 Text(
-                    "Peak: ${snapshot.weekdays.maxByOrNull { it.second }?.first?.name?.lowercase()?.replaceFirstChar(
-                        Char::uppercase,
-                    ) ?: "—"}",
+                    stringResource(
+                        R.string.stats_peak,
+                        snapshot.weekdays.maxByOrNull { it.second }?.first?.name?.lowercase()?.replaceFirstChar(
+                            Char::uppercase,
+                        ) ?: "—",
+                    ),
                     color = tokens.accentText,
                     style = MzTypography.bodySmall,
                 )
             }
         }
-        item { Text("Largest expenses", style = MzTypography.title) }
+        item { Text(stringResource(R.string.stats_largest_expenses), style = MzTypography.title) }
         items(snapshot.largest, key = { it.id }) { record ->
             MzListRow(
                 "receipt_long",
-                "Expense",
-                record.categoryId?.let { categoryDisplayName(snapshot, it) } ?: "Uncategorized",
+                stringResource(R.string.stats_expense),
+                record.categoryId?.let { categoryDisplayName(snapshot, it, uncategorizedLabel) }
+                    ?: stringResource(R.string.plan_uncategorized),
                 record.date.toString(),
                 trailing = {
                     Text(
@@ -857,7 +903,7 @@ internal fun SpendingPage(
         }
         item {
             MzButton(
-                "Go deeper",
+                stringResource(R.string.stats_go_deeper),
                 {
                     goDeeper(
                         if (!labelsMode) {
@@ -907,16 +953,20 @@ internal fun BalancePage(
             }
         }
         item {
-            ShareableCard("Balance trend", share) {
-                Text("Do I have more money than before?", color = tokens.textDim, style = MzTypography.bodySmall)
+            ShareableCard(stringResource(R.string.stats_balance_trend), share) {
+                Text(stringResource(R.string.stats_do_i_have_more_money_than), color = tokens.textDim, style = MzTypography.bodySmall)
                 MzChipRow {
-                    MzChip("Cash only", !netWorth, { netWorth = false })
-                    MzChip("Net worth", netWorth, { netWorth = true })
+                    MzChip(stringResource(R.string.stats_cash_only), !netWorth, { netWorth = false })
+                    MzChip(stringResource(R.string.home_net_worth), netWorth, { netWorth = true })
                 }
                 val shownTrend = if (netWorth) snapshot.netWorthTrend else snapshot.balanceTrend
                 val shownChange = if (netWorth) snapshot.netWorthChange else snapshot.balanceChange
                 Text(if (hide) "••••••" else amount(shownTrend.lastOrNull() ?: 0L), style = MzTypography.amountLarge)
-                Text("${changeText(shownChange, hide)} vs same day last month", color = tokens.income, style = MzTypography.bodySmall)
+                Text(
+                    stringResource(R.string.stats_vs_same_day_last_month, changeText(shownChange, hide)),
+                    color = tokens.income,
+                    style = MzTypography.bodySmall,
+                )
                 val trendDates = (0 until shownTrend.size).map { period.start.plusDays(it.toLong()) }
                 MzAreaChart(
                     shownTrend,
@@ -928,22 +978,26 @@ internal fun BalancePage(
                     chartSlotCount = chartPeriod.days,
                 )
                 Text(
-                    "Unrealized exchange gain or loss is shown in wealth, not income.",
+                    stringResource(R.string.stats_unrealized_exchange_gain_or_loss_is),
                     color = tokens.textDim,
                     style = MzTypography.bodySmall,
                 )
             }
         }
         item {
-            ShareableCard("Balance by account", share) {
+            ShareableCard(stringResource(R.string.stats_balance_by_account), share) {
                 val total = snapshot.accountBalances.sumOf { it.amount }
                 Text(
                     snapshot.rateUpdatedAt?.let {
-                        "Rates updated ${java.time.Instant.ofEpochMilli(
-                            it,
-                        ).atZone(ZoneId.of("Africa/Cairo")).toLocalDate()}"
+                        stringResource(
+                            R.string.stats_rates_updated,
+                            java.time.Instant
+                                .ofEpochMilli(it)
+                                .atZone(ZoneId.of("Africa/Cairo"))
+                                .toLocalDate(),
+                        )
                     }
-                        ?: "Rates update pending",
+                        ?: stringResource(R.string.stats_rates_update_pending),
                     color = tokens.textDim,
                     style = MzTypography.bodySmall,
                 )
@@ -1021,7 +1075,7 @@ internal fun ShareableCard(
             Text(title, Modifier.weight(1f), style = MzTypography.title)
             androidx.compose.material3.IconButton(onClick = {
                 share(title, bounds)
-            }) { MzIcon("ios_share", "Share $title as image", tint = LocalMzTokens.current.textDim) }
+            }) { MzIcon("ios_share", stringResource(R.string.stats_share_as_image, title), tint = LocalMzTokens.current.textDim) }
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), content = content)
     }
@@ -1077,7 +1131,7 @@ private suspend fun shareCard(
             Intent(
                 Intent.ACTION_SEND,
             ).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
-            "Share $title",
+            context.getString(R.string.stats_share_title, title),
         ),
     )
 }
@@ -1117,7 +1171,8 @@ internal fun amount(minor: Long): String =
 private fun categoryDisplayName(
     snapshot: StatsSnapshot,
     id: String,
-): String = snapshot.categoryNames[id] ?: "Uncategorized"
+    uncategorized: String,
+): String = snapshot.categoryNames[id] ?: uncategorized
 
 private fun signedAmount(minor: Long): String = (if (minor >= 0) "+" else "−") + amount(kotlin.math.abs(minor))
 
@@ -1126,9 +1181,20 @@ private fun sharePercent(
     total: Long,
 ): Long = if (total == 0L) 0L else (value * 100 / total).coerceAtLeast(0L)
 
+@Composable
 internal fun changeText(
     change: app.mizan.domain.stats.Change?,
     hideAmounts: Boolean,
+): String {
+    val resources = LocalContext.current.resources
+    return changeText(change, hideAmounts) { id, args -> resources.getString(id, *args) }
+}
+
+/** The caption under a Stats figure. [text] resolves a string resource, so the choice of caption is testable without Android. */
+internal fun changeText(
+    change: app.mizan.domain.stats.Change?,
+    hideAmounts: Boolean,
+    text: (Int, Array<out Any>) -> String,
 ): String =
     when {
         hideAmounts -> {
@@ -1136,22 +1202,27 @@ internal fun changeText(
         }
 
         change == null -> {
-            "— vs previous period"
+            text(R.string.stats_vs_previous_period, emptyArray())
         }
 
         change.absoluteChange -> {
-            "${amount(kotlin.math.abs(change.currentMinor - change.previousMinor))} absolute change"
+            text(R.string.stats_absolute_change, arrayOf(amount(kotlin.math.abs(change.currentMinor - change.previousMinor))))
         }
 
         change.percentBasisPoints == null -> {
-            "— vs previous period"
+            text(R.string.stats_vs_previous_period, emptyArray())
         }
 
         else -> {
             val percent = requireNotNull(change.percentBasisPoints)
-            "${if (percent >= 0) "↑" else "↓"} ${kotlin.math.abs(
-                percent,
-            ) / 100}.${(kotlin.math.abs(percent) % 100).toString().padStart(2, '0')}% vs previous period"
+            text(
+                R.string.stats_percent_change,
+                arrayOf<Any>(
+                    if (percent >= 0) "↑" else "↓",
+                    kotlin.math.abs(percent) / 100,
+                    (kotlin.math.abs(percent) % 100).toString().padStart(2, '0'),
+                ),
+            )
         }
     }
 
@@ -1186,7 +1257,6 @@ internal data class StatsSnapshot(
     val largest: List<StatRecord>,
     val balanceTrend: List<Long>,
     val balanceChange: app.mizan.domain.stats.Change,
-    val balanceSeries: List<Long>,
     val accountBalances: List<AccountBalancePresentation>,
     val rateUpdatedAt: Long?,
     val netWorthTrend: List<Long> = emptyList(),
@@ -1226,7 +1296,6 @@ internal data class StatsSnapshot(
                     0,
                     0,
                 ),
-                emptyList(),
                 emptyList(),
                 null,
             )
@@ -1473,7 +1542,6 @@ internal data class StatsSnapshot(
                 StatsEngine.largestExpenses(records, period),
                 dailyBalance,
                 compare(dailyBalance.lastOrNull() ?: 0L, priorBalanceIndex),
-                dailyBalance,
                 byAccount,
                 rates.maxOfOrNull {
                     it.fetchedAt

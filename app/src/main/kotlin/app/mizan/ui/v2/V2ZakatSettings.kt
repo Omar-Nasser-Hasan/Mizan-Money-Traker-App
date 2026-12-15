@@ -174,6 +174,7 @@ fun V2ZakatContent(
     onReminder: (Int, Int) -> Unit,
     onPay: () -> Unit,
 ) {
+    val uiResources = LocalContext.current.resources
     var excluded by remember { mutableStateOf(emptySet<String>()) }
     var receivables by remember { mutableStateOf(false) }
     var cashEdit by remember { mutableStateOf<String?>(null) }
@@ -198,7 +199,7 @@ fun V2ZakatContent(
                             ?.setScale(0, RoundingMode.HALF_UP)
                             ?.longValueExact() ?: fallback
                     val included = value.holdings.filter { it.asset.id !in excluded }
-                    require(minor(priceEdit, value.gold24) > 0) { "Enter a dealer gold price" }
+                    require(minor(priceEdit, value.gold24) > 0) { uiResources.getString(R.string.zakat_enter_a_dealer_gold_price) }
                     ZakatCalculator.calculate(
                         ZakatInput(
                             minor(cashEdit, value.cash),

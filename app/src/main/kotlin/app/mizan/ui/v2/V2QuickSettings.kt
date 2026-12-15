@@ -113,19 +113,19 @@ fun V2QuickSettingsScreen(
     if (showSmsRationale) {
         AlertDialog(
             onDismissRequest = { showSmsRationale = false },
-            title = { Text("Allow bank message drafts?") },
+            title = { Text(stringResource(R.string.v2quickset_allow_bank_message_drafts)) },
             text = {
                 Text(
-                    "Mizan reads incoming SMS only after you opt in. Matching messages become drafts in Inbox; nothing posts without your confirmation. Android may require enabling restricted access in phone settings.",
+                    stringResource(R.string.v2quickset_mizan_reads_incoming_sms_only_after),
                 )
             },
             confirmButton = {
-                MzButton("Continue", {
+                MzButton(stringResource(R.string.setup_continue), {
                     showSmsRationale = false
                     permission.launch(Manifest.permission.RECEIVE_SMS)
                 })
             },
-            dismissButton = { MzButton("Cancel", { showSmsRationale = false }, style = MzButtonStyle.GHOST) },
+            dismissButton = { MzButton(stringResource(R.string.p13_cancel), { showSmsRationale = false }, style = MzButtonStyle.GHOST) },
         )
     }
 }

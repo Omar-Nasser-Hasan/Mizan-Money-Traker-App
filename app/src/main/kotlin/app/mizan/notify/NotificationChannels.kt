@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
+import app.mizan.R
 
 object NotificationChannels {
     const val WEEKLY = "weekly_summary"
@@ -17,13 +18,27 @@ object NotificationChannels {
     fun create(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = context.getSystemService(NotificationManager::class.java)
-            manager.createNotificationChannel(NotificationChannel(WEEKLY, "Weekly summary", NotificationManager.IMPORTANCE_DEFAULT))
-            manager.createNotificationChannel(NotificationChannel(REMINDERS, "Mizan reminders", NotificationManager.IMPORTANCE_DEFAULT))
-            manager.createNotificationChannel(NotificationChannel(BUDGETS, "Mizan budget alerts", NotificationManager.IMPORTANCE_DEFAULT))
-            manager.createNotificationChannel(NotificationChannel(DAILY_LOG, "Daily expense log", NotificationManager.IMPORTANCE_DEFAULT))
-            manager.createNotificationChannel(NotificationChannel(DEBTS, "Debt reminders", NotificationManager.IMPORTANCE_DEFAULT))
             manager.createNotificationChannel(
-                NotificationChannel(CREDIT_CARDS, "Credit card reminders", NotificationManager.IMPORTANCE_DEFAULT),
+                NotificationChannel(WEEKLY, context.getString(R.string.notif_channel_weekly), NotificationManager.IMPORTANCE_DEFAULT),
+            )
+            manager.createNotificationChannel(
+                NotificationChannel(REMINDERS, context.getString(R.string.notif_channel_reminders), NotificationManager.IMPORTANCE_DEFAULT),
+            )
+            manager.createNotificationChannel(
+                NotificationChannel(BUDGETS, context.getString(R.string.notif_channel_budgets), NotificationManager.IMPORTANCE_DEFAULT),
+            )
+            manager.createNotificationChannel(
+                NotificationChannel(DAILY_LOG, context.getString(R.string.notif_channel_daily_log), NotificationManager.IMPORTANCE_DEFAULT),
+            )
+            manager.createNotificationChannel(
+                NotificationChannel(DEBTS, context.getString(R.string.notif_channel_debts), NotificationManager.IMPORTANCE_DEFAULT),
+            )
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    CREDIT_CARDS,
+                    context.getString(R.string.notif_channel_credit_cards),
+                    NotificationManager.IMPORTANCE_DEFAULT,
+                ),
             )
         }
     }

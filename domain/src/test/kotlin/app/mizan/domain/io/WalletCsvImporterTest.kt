@@ -13,7 +13,7 @@ class WalletCsvImporterTest {
                     "2026-10-01,Wallet,Food,-12.50,EGP,Expense,\"Coffee, morning\"\n" +
                     "2026-10-02,Wallet,Investments,100.00,EGP,Income,Gold",
             )
-        assertEquals(emptyList<String>(), preview.errors)
+        assertEquals(emptyList<ImportIssue>(), preview.errors)
         assertEquals(-1_250L, preview.records[0].amountMinor)
         assertEquals(WalletImportKind.INCOME, preview.records[1].kind)
         assertEquals(8_750L, preview.accountTotalsMinor["Wallet"])
@@ -36,7 +36,7 @@ class WalletCsvImporterTest {
                     rows.joinToString("\n"),
             )
 
-        assertEquals(emptyList<String>(), preview.errors)
+        assertEquals(emptyList<ImportIssue>(), preview.errors)
         assertEquals(7, preview.records.size)
         assertEquals(setOf(WalletImportKind.EXPENSE), preview.records.map { it.kind }.toSet())
         assertEquals(setOf(null), preview.records.map { it.destination }.toSet())
@@ -50,7 +50,7 @@ class WalletCsvImporterTest {
                 "2026-10-01,Cash,120,JPY,Income,,\n" +
                 "2026-10-02,Cash,-10,EGP,Transfer,Bank,"
         val result = WalletCsvImporter.preview(csv, mapOf("date" to "When", "account" to "Wallet"))
-        assertEquals(emptyList<String>(), result.errors)
+        assertEquals(emptyList<ImportIssue>(), result.errors)
         assertEquals(-1234L, result.bucketTotalsMinor[WalletBucket("Cash", "KWD")])
         assertEquals(120L, result.bucketTotalsMinor[WalletBucket("Cash", "JPY")])
         assertEquals(-1000L, result.bucketTotalsMinor[WalletBucket("Cash", "EGP")])
@@ -65,7 +65,7 @@ class WalletCsvImporterTest {
                 header +
                     "2026-10-01,Cash,-10,,TRUE\n2026-10-01,Bank,10,,TRUE",
             )
-        assertEquals(emptyList<String>(), result.errors)
+        assertEquals(emptyList<ImportIssue>(), result.errors)
         assertEquals(1, result.records.size)
         assertEquals("Bank", result.records.single().destination)
         org.junit.Assert.assertTrue(WalletCsvImporter.preview(header + "2026-10-01,Cash,-10,,TRUE").errors.isNotEmpty())
@@ -81,7 +81,7 @@ class WalletCsvImporterTest {
 
         val preview = WalletCsvImporter.preview(csv)
 
-        assertEquals(emptyList<String>(), preview.errors)
+        assertEquals(emptyList<ImportIssue>(), preview.errors)
         assertEquals(listOf(-500L, -600L, 700L, 800L), preview.records.map { it.amountMinor })
         assertEquals(
             listOf(WalletImportKind.EXPENSE, WalletImportKind.EXPENSE, WalletImportKind.INCOME, WalletImportKind.INCOME),
@@ -114,8 +114,8 @@ class WalletCsvImporterTest {
         assertEquals(2, preview.rowsWithErrors)
         assertEquals(
             listOf(
-                "Row 3: amount uses commas other than as thousands separators",
-                "Row 4: amount has more decimals than the currency allows",
+                ImportIssue(ImportFault.AMOUNT_BAD_GROUPING, row = 3, subject = "amount"),
+                ImportIssue(ImportFault.AMOUNT_TOO_MANY_DECIMALS, row = 4, subject = "amount"),
             ),
             preview.errors,
         )

@@ -12,6 +12,8 @@ import app.mizan.data.db.DebtEntity
 import app.mizan.data.db.EntryEntity
 import app.mizan.data.db.PayeeEntity
 import app.mizan.data.db.TxnEntity
+import app.mizan.domain.io.ImportFault
+import app.mizan.domain.io.ImportIssue
 import app.mizan.domain.io.MizanImportEvent
 import app.mizan.domain.io.MizanImportKind
 import app.mizan.domain.io.MizanImportParser
@@ -58,7 +60,7 @@ class MizanImportWriter(
             val existingDebts = database.planningDao().allDebts().associateBy { it.id }
             val originEvents = parsed.events.filter { it.kind in debtOriginKinds }
             originEvents.groupBy { it.debtId }.filterValues { it.size > 1 }.keys.forEach { debtId ->
-                errors += "The file has more than one opening event for debt $debtId."
+                errors += ImportIssue(ImportFault.DEBT_DUPLICATE_OPENING, subject = debtId)
             }
             val borrowEvents = originEvents.associateBy { it.debtId }
             val assets =
@@ -71,19 +73,30 @@ class MizanImportWriter(
             parsed.events.forEach { event ->
                 val currency = currencies[event.currency]
                 if (currency == null) {
-                    errors += "${event.sourceRef}: currency ${event.currency} is not enabled."
+                    errors += ImportIssue(ImportFault.CURRENCY_NOT_ENABLED, ref = event.sourceRef, subject = event.currency)
                 } else if (rate(event.currency, event.date) == null) {
-                    errors += "${event.sourceRef}: no booking rate for ${event.currency} on ${event.date}."
+                    errors +=
+                        ImportIssue(
+                            ImportFault.RATE_MISSING,
+                            ref = event.sourceRef,
+                            subject = event.currency,
+                            extra = event.date.toString(),
+                        )
                 }
                 val existingAccount = activeAccounts[event.account]
                 if (existingAccount != null && existingAccount.type != event.accountType.name) {
                     errors +=
-                        "${event.sourceRef}: account '${event.account}' is ${existingAccount.type}, but the file says ${event.accountType.name}."
+                        ImportIssue(
+                            ImportFault.ACCOUNT_TYPE_MISMATCH,
+                            ref = event.sourceRef,
+                            subject = event.account,
+                            extra = existingAccount.type,
+                        )
                 }
                 event.destination?.let { destination ->
                     val existingDestination = activeAccounts[destination]
                     if (existingDestination != null && existingDestination.name == event.account) {
-                        errors += "${event.sourceRef}: transfer destination must differ from its source."
+                        errors += ImportIssue(ImportFault.TRANSFER_SAME_ACCOUNT, ref = event.sourceRef)
                     }
                 }
                 if (event.kind == MizanImportKind.ASSET_BUY) {
@@ -95,7 +108,7 @@ class MizanImportWriter(
                             .setScale(0, RoundingMode.HALF_UP)
                             .longValueExact() + event.feeMinor
                     if (calculated != event.amountMinor) {
-                        errors += "${event.sourceRef}: quantity × unit price + fee does not equal the cash cost."
+                        errors += ImportIssue(ImportFault.ASSET_COST_MISMATCH, ref = event.sourceRef)
                     }
                     val existingAsset = assets[event.assetId]
                     if (existingAsset != null &&
@@ -104,11 +117,11 @@ class MizanImportWriter(
                                 existingAsset.quoteCurrency != event.currency
                         )
                     ) {
-                        errors += "${event.sourceRef}: asset id ${event.assetId} already belongs to a different holding."
+                        errors += ImportIssue(ImportFault.ASSET_ID_CONFLICT, ref = event.sourceRef, subject = event.assetId)
                     }
                 }
                 if (event.kind == MizanImportKind.EXPENSE && event.category.isNullOrBlank()) {
-                    errors += "${event.sourceRef}: expense category is required."
+                    errors += ImportIssue(ImportFault.EXPENSE_CATEGORY_REQUIRED, ref = event.sourceRef)
                 }
             }
 
@@ -125,22 +138,22 @@ class MizanImportWriter(
                 val importedDraw = borrowEvents[debtId]
                 val debt = existingDebts[debtId]
                 if (importedDraw == null && debt == null) {
-                    errors += "${repayments.first().sourceRef}: repayment refers to unknown debt $debtId."
+                    errors += ImportIssue(ImportFault.REPAYMENT_UNKNOWN_DEBT, ref = repayments.first().sourceRef, subject = debtId)
                 } else {
                     val direction = debt?.direction ?: requireNotNull(importedDraw).debtDirection
                     val currency = debt?.currency ?: importedDraw?.currency
                     if (currency != null && repayments.any { it.currency != currency }) {
-                        errors += "${repayments.first().sourceRef}: repayment currency does not match debt $debtId."
+                        errors += ImportIssue(ImportFault.REPAYMENT_CURRENCY_MISMATCH, ref = repayments.first().sourceRef, subject = debtId)
                     }
                     val expectedKind = if (direction == "LENT") MizanImportKind.DEBT_REPAY_IN else MizanImportKind.DEBT_REPAY_OUT
                     if (repayments.any { it.kind != expectedKind }) {
-                        errors += "${repayments.first().sourceRef}: repayment kind does not match debt direction for $debtId."
+                        errors += ImportIssue(ImportFault.REPAYMENT_KIND_MISMATCH, ref = repayments.first().sourceRef, subject = debtId)
                     }
                     val principal = debt?.principalMinor ?: requireNotNull(importedDraw).let { it.debtPrincipalMinor ?: it.amountMinor }
                     val existingRepaid = if (debt == null) 0L else database.planningDao().repayments(debtId.orEmpty())
                     val adding = repayments.fold(0L) { total, event -> Math.addExact(total, event.amountMinor) }
                     if (Math.addExact(existingRepaid, adding) > principal) {
-                        errors += "${repayments.first().sourceRef}: repayments exceed principal for debt $debtId."
+                        errors += ImportIssue(ImportFault.REPAYMENT_EXCEEDS_PRINCIPAL, ref = repayments.first().sourceRef, subject = debtId)
                     }
                 }
             }

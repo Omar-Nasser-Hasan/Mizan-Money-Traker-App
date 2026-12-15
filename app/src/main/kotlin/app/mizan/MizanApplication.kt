@@ -34,16 +34,18 @@ class MizanApplication : Application() {
         super.onCreate()
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-            val writer =
-                Thread {
-                    runCatching {
-                        app.mizan.data.backup.LocalCrashLog
-                            .write(java.io.File(filesDir, "logs"), error)
-                    }
-                }
-            writer.start()
-            runCatching { writer.join(1500) }
-            previous?.uncaughtException(thread, error)
+            // Persist on the crashing thread. A background writer can be killed together with
+            // the process before its write reaches disk, leaving About with an empty log.
+            runCatching {
+                app.mizan.data.backup.LocalCrashLog
+                    .write(java.io.File(filesDir, "logs"), error)
+            }
+            if (previous != null) {
+                previous.uncaughtException(thread, error)
+            } else {
+                android.os.Process.killProcess(android.os.Process.myPid())
+                kotlin.system.exitProcess(10)
+            }
         }
         NotificationChannels.create(this)
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {

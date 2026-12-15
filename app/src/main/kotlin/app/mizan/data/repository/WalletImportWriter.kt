@@ -8,6 +8,8 @@ import app.mizan.data.db.AppDatabase
 import app.mizan.data.db.CategoryEntity
 import app.mizan.data.db.EntryEntity
 import app.mizan.data.db.TxnEntity
+import app.mizan.domain.io.ImportFault
+import app.mizan.domain.io.ImportIssue
 import app.mizan.domain.io.WalletCsvImporter
 import app.mizan.domain.io.WalletImportKind
 import app.mizan.domain.io.WalletImportPreview
@@ -46,13 +48,13 @@ class WalletImportWriter(
             val errors = parsed.errors.toMutableList()
             parsed.records.distinctBy { it.currency to it.date }.forEach {
                 if (it.currency !in currencies) {
-                    errors += "Currency ${it.currency} is not supported."
+                    errors += ImportIssue(ImportFault.CURRENCY_NOT_SUPPORTED, subject = it.currency)
                 } else if (rate(
                         it.currency,
                         it.date,
                     ) == null
                 ) {
-                    errors += "Missing ${it.currency} rate for ${it.date}; pin a rate first."
+                    errors += ImportIssue(ImportFault.RATE_MISSING, subject = it.currency, extra = it.date.toString())
                 }
             }
             parsed.copy(errors = errors)

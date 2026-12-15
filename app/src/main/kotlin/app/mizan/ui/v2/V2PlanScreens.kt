@@ -24,8 +24,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.mizan.R
 import app.mizan.data.db.BudgetEntity
 import app.mizan.data.db.PlannedPaymentEntity
 import app.mizan.data.repository.MizanRepository
@@ -52,6 +54,7 @@ fun V2PlanScreen(
     onNavigate: (V2Route) -> Unit,
     onSelectPlanTab: (V2Route) -> Unit,
 ) {
+    val uiResources = LocalContext.current.resources
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val budgets by remember(repository) { repository.observeBudgets() }.collectAsStateWithLifecycle(emptyList())
@@ -70,6 +73,8 @@ fun V2PlanScreen(
     var budgetPeriod by rememberSaveable { mutableStateOf(BudgetPeriod.MONTHLY.name) }
     var anchor by rememberSaveable { mutableStateOf(LocalDate.now(java.time.ZoneId.of("Africa/Cairo")).toString()) }
     val today = LocalDate.now(java.time.ZoneId.of("Africa/Cairo"))
+    val uncategorizedLabel = stringResource(R.string.plan_uncategorized)
+    val unknownPayeeLabel = stringResource(R.string.plan_unknown_payee)
     val page =
         remember(budgets, rows, entries, payments, occurrences, categories, payees, currencies, rates, budgetPeriod, anchor, today) {
             PlanCalculations.budgets(
@@ -85,6 +90,8 @@ fun V2PlanScreen(
                 BudgetPeriod.valueOf(budgetPeriod),
                 LocalDate.parse(anchor),
                 today,
+                uncategorizedLabel,
+                unknownPayeeLabel,
             )
         }
     val plannedPage =
@@ -107,7 +114,13 @@ fun V2PlanScreen(
 
     Column(Modifier.fillMaxSize()) {
         MzSegmented(
-            options = listOf("Budgets", "Planned", "Goals", "Debts"),
+            options =
+                listOf(
+                    stringResource(R.string.home_budgets),
+                    stringResource(R.string.stats_waterfall_planned),
+                    stringResource(R.string.debt_goals),
+                    stringResource(R.string.debt_debts),
+                ),
             selectedIndex =
                 listOf(
                     V2Route.Budgets,
@@ -139,21 +152,31 @@ fun V2PlanScreen(
                 item {
                     MzCard(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(if (hideAmounts) "••• spent" else "${page.percentBasisPoints / 100}% spent", style = MzTypography.title)
                             Text(
-                                "This tracks expenses against budget limits; cash held in accounts does not affect it.",
+                                if (hideAmounts) {
+                                    stringResource(R.string.plan_spent)
+                                } else {
+                                    stringResource(
+                                        R.string.plan_spent_2,
+                                        page.percentBasisPoints / 100,
+                                    )
+                                },
+                                style = MzTypography.title,
+                            )
+                            Text(
+                                stringResource(R.string.plan_this_tracks_expenses_against_budget_limits),
                                 style = MzTypography.bodySmall,
                                 color = LocalMzTokens.current.textDim,
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                AmountLine("Spent", page.spentMinor, hideAmounts)
-                                AmountLine("Left", page.leftMinor, hideAmounts)
+                                AmountLine(stringResource(R.string.budget_spent), page.spentMinor, hideAmounts)
+                                AmountLine(stringResource(R.string.plan_left), page.leftMinor, hideAmounts)
                             }
                             MzBudgetBar(if (page.limitMinor == 0L) 0f else page.percentBasisPoints / 10_000f)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Pace", style = MzTypography.bodySmall)
+                                Text(stringResource(R.string.plan_pace), style = MzTypography.bodySmall)
                                 AmountText(page.paceMinor, "EGP", hideAmounts = hideAmounts, textStyle = MzTypography.bodySmall)
-                                Text("· ${page.remainingDays} days to go", style = MzTypography.bodySmall)
+                                Text(stringResource(R.string.plan_days_to_go, page.remainingDays), style = MzTypography.bodySmall)
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 MzChip("‹", false, {
@@ -176,8 +199,8 @@ fun V2PlanScreen(
                     item {
                         MzCard(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("No budgets yet", style = MzTypography.title)
-                                Text("Use + to add a limit and track spending.", style = MzTypography.bodySmall)
+                                Text(stringResource(R.string.plan_no_budgets_yet), style = MzTypography.title)
+                                Text(stringResource(R.string.plan_use_to_add_a_limit_and), style = MzTypography.bodySmall)
                             }
                         }
                     }
@@ -190,9 +213,9 @@ fun V2PlanScreen(
                                 Text(card.budget.name, style = MzTypography.title)
                                 Text(statusLabel(card.status), style = MzTypography.labelCaps)
                             }
-                            AmountLine("Spent", card.spentMinor, hideAmounts)
-                            AmountLine("Limit", card.result.effectiveLimitMinor, hideAmounts)
-                            AmountLine("Forecast", card.result.forecastMinor, hideAmounts)
+                            AmountLine(stringResource(R.string.budget_spent), card.spentMinor, hideAmounts)
+                            AmountLine(stringResource(R.string.account_limit), card.result.effectiveLimitMinor, hideAmounts)
+                            AmountLine(stringResource(R.string.plan_forecast), card.result.forecastMinor, hideAmounts)
                             MzBudgetBar(card.result.percentBasisPoints / 10_000f)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 AmountText(
@@ -201,19 +224,40 @@ fun V2PlanScreen(
                                     hideAmounts = hideAmounts,
                                     textStyle = MzTypography.bodySmall,
                                 )
-                                Text("· ${card.remainingDays} days left", style = MzTypography.bodySmall)
+                                Text(stringResource(R.string.plan_days_left, card.remainingDays), style = MzTypography.bodySmall)
                             }
-                            MzButton(if (expanded) "Hide what it was spent on" else "What it was spent on", {
-                                expanded = !expanded
-                            }, Modifier.fillMaxWidth(), MzButtonStyle.GHOST)
+                            MzButton(
+                                if (expanded) {
+                                    stringResource(
+                                        R.string.plan_hide_what_it_was_spent_on,
+                                    )
+                                } else {
+                                    stringResource(R.string.plan_what_it_was_spent_on)
+                                },
+                                {
+                                    expanded = !expanded
+                                },
+                                Modifier.fillMaxWidth(),
+                                MzButtonStyle.GHOST,
+                            )
                             if (expanded) {
-                                Text("Categories", style = MzTypography.labelCaps)
-                                if (card.categories.isEmpty()) Text("No category spending yet", style = MzTypography.bodySmall)
+                                Text(stringResource(R.string.plan_categories), style = MzTypography.labelCaps)
+                                if (card.categories.isEmpty()) {
+                                    Text(
+                                        stringResource(R.string.plan_no_category_spending_yet),
+                                        style = MzTypography.bodySmall,
+                                    )
+                                }
                                 card.categories.forEach {
                                     AmountLine(it.name, it.amountMinor, hideAmounts, MzTypography.bodySmall)
                                 }
-                                Text("Payees", style = MzTypography.labelCaps)
-                                if (card.payees.isEmpty()) Text("No payee spending yet", style = MzTypography.bodySmall)
+                                Text(stringResource(R.string.plan_payees), style = MzTypography.labelCaps)
+                                if (card.payees.isEmpty()) {
+                                    Text(
+                                        stringResource(R.string.plan_no_payee_spending_yet),
+                                        style = MzTypography.bodySmall,
+                                    )
+                                }
                                 card.payees.forEach {
                                     AmountLine(it.name, it.amountMinor, hideAmounts, MzTypography.bodySmall)
                                 }
@@ -233,16 +277,16 @@ fun V2PlanScreen(
                 item {
                     MzCard(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Next 7 days", style = MzTypography.title)
+                            Text(stringResource(R.string.home_next_7_days), style = MzTypography.title)
                             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                AmountLine("Out", plannedPage.next7OutMinor, hideAmounts)
-                                AmountLine("In", plannedPage.next7InMinor, hideAmounts)
+                                AmountLine(stringResource(R.string.plan_out), plannedPage.next7OutMinor, hideAmounts)
+                                AmountLine(stringResource(R.string.plan_in), plannedPage.next7InMinor, hideAmounts)
                             }
                             Text("${plannedPage.overdueCount} overdue", style = MzTypography.bodySmall)
                         }
                     }
                 }
-                item { Text("Forecasted liquidity after scheduled commitments", style = MzTypography.title) }
+                item { Text(stringResource(R.string.plan_forecasted_liquidity_after_scheduled_commitments), style = MzTypography.title) }
                 item {
                     MzCard(
                         Modifier.fillMaxWidth(),
@@ -256,9 +300,20 @@ fun V2PlanScreen(
                         )
                     }
                 }
-                listOf("Overdue" to plannedPage.overdue, "Next 7 days" to plannedPage.next7, "Later" to plannedPage.later).forEach { (title, occurrencesInGroup) ->
+                listOf(
+                    uiResources.getString(R.string.debt_overdue) to plannedPage.overdue,
+                    uiResources.getString(R.string.home_next_7_days) to plannedPage.next7,
+                    uiResources.getString(R.string.plan_later) to plannedPage.later,
+                ).forEach { (title, occurrencesInGroup) ->
                     item { Text(title, style = MzTypography.title) }
-                    if (occurrencesInGroup.isEmpty()) item { Text("Nothing scheduled", style = MzTypography.bodySmall) }
+                    if (occurrencesInGroup.isEmpty()) {
+                        item {
+                            Text(
+                                stringResource(R.string.plan_nothing_scheduled),
+                                style = MzTypography.bodySmall,
+                            )
+                        }
+                    }
                     items(occurrencesInGroup, key = { "${it.payment?.id ?: it.debt?.id}:${it.dueDate}" }) { occurrence ->
                         MzCard(
                             Modifier.fillMaxWidth().clickable(enabled = occurrence.payment != null) {
@@ -267,7 +322,10 @@ fun V2PlanScreen(
                         ) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(occurrence.name, style = MzTypography.body)
+                                    Text(
+                                        if (occurrence.isDebt) stringResource(R.string.stats_debt, occurrence.name) else occurrence.name,
+                                        style = MzTypography.body,
+                                    )
                                     AmountText(occurrence.amountMinor, "EGP", hideAmounts = hideAmounts, textStyle = MzTypography.body)
                                 }
                                 Text(
@@ -277,11 +335,11 @@ fun V2PlanScreen(
                                 if (!occurrence.isReadOnly && occurrence.payment != null) {
                                     MzChipRow {
                                         MzChip(
-                                            "Mark paid",
+                                            stringResource(R.string.plan_mark_paid),
                                             false,
                                             { onNavigate(V2Route.PlannedEntry(occurrence.payment.id, occurrence.dueDate.toString())) },
                                         )
-                                        MzChip("Skip", false, {
+                                        MzChip(stringResource(R.string.plan_skip), false, {
                                             scope.launch {
                                                 repository.markPlannedOccurrence(
                                                     occurrence.payment.id,
@@ -290,7 +348,7 @@ fun V2PlanScreen(
                                                 )
                                             }
                                         })
-                                        MzChip("Snooze 1h", false, {
+                                        MzChip(stringResource(R.string.plan_snooze_1h), false, {
                                             val plannedId = occurrence.payment.id
                                             val dueDate = occurrence.dueDate.toString()
                                             val intent =
@@ -314,20 +372,6 @@ fun V2PlanScreen(
                     }
                 }
             }
-        } else {
-            MzEmptyState(
-                if (section ==
-                    V2Route.Goals
-                ) {
-                    "Goals arrive in P10"
-                } else {
-                    "Debts arrive in P10"
-                },
-                "This Plan tab is ready for the next planning screen.",
-                "Budgets",
-                { onSelectPlanTab(V2Route.Budgets) },
-                Modifier.weight(1f),
-            )
         }
     }
 }
@@ -420,11 +464,15 @@ fun V2BudgetForm(
                 androidx.compose.foundation.layout
                     .PaddingValues(vertical = 12.dp),
         ) {
-            item { MzInput(name, { name = it }, "Name") }
+            item { MzInput(name, { name = it }, stringResource(R.string.p13_name)) }
             item {
-                Text("Applies to", style = MzTypography.labelCaps)
+                Text(stringResource(R.string.plan_applies_to), style = MzTypography.labelCaps)
                 MzChipRow {
-                    listOf("CATEGORY" to "Categories", "ACCOUNT" to "Accounts", "ALL" to "Everything").forEach { (value, title) ->
+                    listOf(
+                        "CATEGORY" to stringResource(R.string.plan_categories),
+                        "ACCOUNT" to stringResource(R.string.account_accounts),
+                        "ALL" to stringResource(R.string.plan_everything),
+                    ).forEach { (value, title) ->
                         MzChip(
                             title,
                             budgetScope == value,
@@ -457,7 +505,7 @@ fun V2BudgetForm(
                 }
             }
             item {
-                Text("Period", style = MzTypography.labelCaps)
+                Text(stringResource(R.string.plan_period), style = MzTypography.labelCaps)
                 MzChipRow {
                     BudgetPeriod.entries.forEach { candidate ->
                         MzChip(
@@ -472,24 +520,39 @@ fun V2BudgetForm(
                 BudgetPeriod.ONE_TIME.name
             ) {
                 item {
-                    MzInput(start, { start = it }, "Start date (YYYY-MM-DD)")
-                    MzInput(end, { end = it }, "End date (YYYY-MM-DD)")
+                    MzInput(start, { start = it }, stringResource(R.string.plan_start_date_yyyy_mm_dd))
+                    MzInput(end, { end = it }, stringResource(R.string.plan_end_date_yyyy_mm_dd))
                 }
             }
             item {
                 MzInput(
                     amount,
                     { amount = it },
-                    "Limit (EGP)",
+                    stringResource(R.string.plan_limit_egp),
                     errorText = amountInputError(limitResult, "EGP", egpDecimals ?: 0),
                     masked = hideAmounts,
                 )
-                AmountLine("Daily allowance", if (days > 0) cents / days else 0, hideAmounts, MzTypography.bodySmall)
+                AmountLine(
+                    stringResource(R.string.plan_daily_allowance),
+                    if (days >
+                        0
+                    ) {
+                        cents / days
+                    } else {
+                        0
+                    },
+                    hideAmounts,
+                    MzTypography.bodySmall,
+                )
             }
             item {
-                Text("Rollover", style = MzTypography.labelCaps)
+                Text(stringResource(R.string.plan_rollover), style = MzTypography.labelCaps)
                 MzChipRow {
-                    listOf(Rollover.NONE to "None", Rollover.UNDER to "Unused only", Rollover.BOTH to "Over and under").forEach { (value, label) ->
+                    listOf(
+                        Rollover.NONE to stringResource(R.string.p13_none),
+                        Rollover.UNDER to stringResource(R.string.plan_unused_only),
+                        Rollover.BOTH to stringResource(R.string.plan_over_and_under),
+                    ).forEach { (value, label) ->
                         MzChip(
                             label,
                             rollover == value.name,
@@ -499,22 +562,22 @@ fun V2BudgetForm(
                 }
                 Text(
                     when (rollover) {
-                        "NONE" -> "The budget resets to its limit each period."
-                        "UNDER" -> "Unused budget carries forward; overspending does not."
-                        else -> "Both unused budget and overspending carry forward."
+                        "NONE" -> stringResource(R.string.plan_the_budget_resets_to_its_limit)
+                        "UNDER" -> stringResource(R.string.plan_unused_budget_carries_forward_overspending_does)
+                        else -> stringResource(R.string.plan_both_unused_budget_and_overspending_carry)
                     },
                     style = MzTypography.bodySmall,
                 )
             }
             item {
-                MzToggle(alert80, { alert80 = it }, "Alert at 80%")
-                AmountLine("Amount", cents * 80 / 100, hideAmounts, MzTypography.bodySmall)
-                MzToggle(alert100, { alert100 = it }, "Alert at 100%")
-                AmountLine("Amount", cents, hideAmounts, MzTypography.bodySmall)
+                MzToggle(alert80, { alert80 = it }, stringResource(R.string.plan_alert_at_80))
+                AmountLine(stringResource(R.string.p13_amount), cents * 80 / 100, hideAmounts, MzTypography.bodySmall)
+                MzToggle(alert100, { alert100 = it }, stringResource(R.string.plan_alert_at_100))
+                AmountLine(stringResource(R.string.p13_amount), cents, hideAmounts, MzTypography.bodySmall)
             }
         }
         MzActionBar {
-            MzButton("Save budget", {
+            MzButton(stringResource(R.string.plan_save_budget), {
                 if (name.isBlank() || cents <= 0 || (budgetScope != "ALL" && scopeIds.isEmpty())) return@MzButton
                 val id = budgetId ?: UUID.randomUUID().toString()
                 val entity =
@@ -544,7 +607,7 @@ fun V2BudgetForm(
             if (budgetId !=
                 null
             ) {
-                MzButton("Delete budget", {
+                MzButton(stringResource(R.string.plan_delete_budget), {
                     scope.launch {
                         repository.setBudgetArchived(budgetId, true)
                         archived = true
@@ -557,8 +620,8 @@ fun V2BudgetForm(
         budgetId != null
     ) {
         MzSheet(onDismissRequest = { onBack() }) {
-            Text("Budget deleted", style = MzTypography.title)
-            MzButton("Undo", {
+            Text(stringResource(R.string.plan_budget_deleted), style = MzTypography.title)
+            MzButton(stringResource(R.string.p13_undo), {
                 scope.launch {
                     repository.setBudgetArchived(budgetId, false)
                     archived =
@@ -566,7 +629,7 @@ fun V2BudgetForm(
                     onBack()
                 }
             }, Modifier.fillMaxWidth())
-            MzButton("Done", onBack, Modifier.fillMaxWidth(), MzButtonStyle.GHOST)
+            MzButton(stringResource(R.string.entry_done), onBack, Modifier.fillMaxWidth(), MzButtonStyle.GHOST)
         }
     }
 }
@@ -648,23 +711,31 @@ fun V2PlannedPaymentForm(
                     .PaddingValues(vertical = 12.dp),
         ) {
             item {
-                MzSegmented(listOf("Income", "Expense", "Transfer"), listOf("INCOME", "EXPENSE", "TRANSFER").indexOf(kind), {
-                    kind =
-                        listOf("INCOME", "EXPENSE", "TRANSFER")[it]
-                })
+                MzSegmented(
+                    listOf(
+                        stringResource(R.string.home_income),
+                        stringResource(R.string.stats_expense),
+                        stringResource(R.string.record_transfer),
+                    ),
+                    listOf("INCOME", "EXPENSE", "TRANSFER").indexOf(kind),
+                    {
+                        kind =
+                            listOf("INCOME", "EXPENSE", "TRANSFER")[it]
+                    },
+                )
             }
             item {
-                MzInput(name, { name = it }, "Name")
+                MzInput(name, { name = it }, stringResource(R.string.p13_name))
                 MzInput(
                     amount,
                     { amount = it },
-                    "Amount",
+                    stringResource(R.string.p13_amount),
                     errorText = amountInputError(amountResult, currency, decimals ?: 0),
                     masked = hideAmounts,
                 )
             }
             item {
-                Text("Currency", style = MzTypography.labelCaps)
+                Text(stringResource(R.string.p13_currency), style = MzTypography.labelCaps)
                 MzChipRow {
                     currencies.filter { it.enabled }.forEach { candidate ->
                         MzChip(
@@ -676,7 +747,7 @@ fun V2PlannedPaymentForm(
                 }
             }
             item {
-                Text("Account", style = MzTypography.labelCaps)
+                Text(stringResource(R.string.p13_account), style = MzTypography.labelCaps)
                 MzChipRow {
                     accounts.forEach { candidate ->
                         MzChip(
@@ -691,7 +762,7 @@ fun V2PlannedPaymentForm(
                 "TRANSFER"
             ) {
                 item {
-                    Text("To account", style = MzTypography.labelCaps)
+                    Text(stringResource(R.string.asset_to_account), style = MzTypography.labelCaps)
                     MzChipRow {
                         accounts
                             .filter {
@@ -705,7 +776,7 @@ fun V2PlannedPaymentForm(
                 "TRANSFER"
             ) {
                 item {
-                    Text("Category", style = MzTypography.labelCaps)
+                    Text(stringResource(R.string.p13_category), style = MzTypography.labelCaps)
                     MzChipRow {
                         (
                             if (kind ==
@@ -725,10 +796,10 @@ fun V2PlannedPaymentForm(
                 }
             }
             item {
-                Text("Payee", style = MzTypography.labelCaps)
+                Text(stringResource(R.string.p13_payee), style = MzTypography.labelCaps)
                 MzChipRow {
                     MzChip(
-                        "None",
+                        stringResource(R.string.p13_none),
                         payeeId == null,
                         { payeeId = null },
                     )
@@ -741,7 +812,7 @@ fun V2PlannedPaymentForm(
                 }
             }
             item {
-                Text("Payment method", style = MzTypography.labelCaps)
+                Text(stringResource(R.string.plan_payment_method), style = MzTypography.labelCaps)
                 MzChipRow {
                     listOf("CASH", "CARD", "BANK_TRANSFER", "OTHER").forEach { candidate ->
                         MzChip(
@@ -753,7 +824,7 @@ fun V2PlannedPaymentForm(
                 }
             }
             item {
-                Text("Recurrence", style = MzTypography.labelCaps)
+                Text(stringResource(R.string.plan_recurrence), style = MzTypography.labelCaps)
                 MzChipRow {
                     Frequency.entries.forEach { candidate ->
                         MzChip(
@@ -766,20 +837,20 @@ fun V2PlannedPaymentForm(
                 MzInput(interval, {
                     interval =
                         it.filter(Char::isDigit).ifEmpty { "1" }
-                }, "Every (interval)")
+                }, stringResource(R.string.plan_every_interval))
             }
             item {
-                MzInput(firstDate, { firstDate = it }, "First date (YYYY-MM-DD)")
-                MzInput(endDate, { endDate = it }, "End date (optional)")
+                MzInput(firstDate, { firstDate = it }, stringResource(R.string.plan_first_date_yyyy_mm_dd))
+                MzInput(endDate, { endDate = it }, stringResource(R.string.plan_end_date_optional))
                 MzInput(lead, {
                     lead =
                         it.filter(Char::isDigit)
-                }, "Notify days before")
+                }, stringResource(R.string.plan_notify_days_before))
             }
         }
         MzActionBar {
-            Text("Planned payments never post automatically", style = MzTypography.bodySmall)
-            MzButton("Save planned payment", {
+            Text(stringResource(R.string.plan_planned_payments_never_post_automatically), style = MzTypography.bodySmall)
+            MzButton(stringResource(R.string.plan_save_planned_payment), {
                 if (name.isBlank() || minor <= 0L || accountId.isBlank()) return@MzButton
                 val entity =
                     PlannedPaymentEntity(
@@ -813,7 +884,7 @@ fun V2PlannedPaymentForm(
             if (paymentId !=
                 null
             ) {
-                MzButton("Delete planned payment", {
+                MzButton(stringResource(R.string.plan_delete_planned_payment), {
                     scope.launch {
                         repository.setPlannedActive(paymentId, false)
                         archived = true
@@ -826,8 +897,8 @@ fun V2PlannedPaymentForm(
         paymentId != null
     ) {
         MzSheet(onDismissRequest = onBack) {
-            Text("Planned payment deleted", style = MzTypography.title)
-            MzButton("Undo", {
+            Text(stringResource(R.string.plan_planned_payment_deleted), style = MzTypography.title)
+            MzButton(stringResource(R.string.p13_undo), {
                 scope.launch {
                     repository.setPlannedActive(paymentId, true)
                     archived =
@@ -835,7 +906,7 @@ fun V2PlannedPaymentForm(
                     onBack()
                 }
             }, Modifier.fillMaxWidth())
-            MzButton("Done", onBack, Modifier.fillMaxWidth(), MzButtonStyle.GHOST)
+            MzButton(stringResource(R.string.entry_done), onBack, Modifier.fillMaxWidth(), MzButtonStyle.GHOST)
         }
     }
 }
@@ -864,11 +935,12 @@ private fun AmountLine(
     }
 }
 
+@Composable
 private fun statusLabel(status: BudgetStatus): String =
     when (status) {
-        BudgetStatus.ON_PACE -> "On pace"
-        BudgetStatus.TRENDING_OVER -> "Trending over"
-        BudgetStatus.OVER -> "Over"
+        BudgetStatus.ON_PACE -> stringResource(R.string.budget_on_pace)
+        BudgetStatus.TRENDING_OVER -> stringResource(R.string.budget_trending_over)
+        BudgetStatus.OVER -> stringResource(R.string.budget_over)
     }
 
 private fun stepAnchor(
@@ -883,13 +955,14 @@ private fun stepAnchor(
         BudgetPeriod.ONE_TIME -> date.plusMonths(amount)
     }
 
+@Composable
 private fun anchorCaption(
     date: LocalDate,
     period: BudgetPeriod,
 ): String =
     when (period) {
         BudgetPeriod.WEEKLY -> {
-            "Week of ${date.minusDays((date.dayOfWeek.value % 7).toLong())}"
+            stringResource(R.string.plan_week_of, date.minusDays((date.dayOfWeek.value % 7).toLong()))
         }
 
         BudgetPeriod.MONTHLY -> {

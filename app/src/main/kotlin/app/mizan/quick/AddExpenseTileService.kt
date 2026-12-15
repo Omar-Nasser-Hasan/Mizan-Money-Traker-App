@@ -6,13 +6,15 @@ import android.content.Intent
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import androidx.compose.ui.platform.LocalContext
 import app.mizan.MainActivity
+import app.mizan.R
 
 class AddExpenseTileService : TileService() {
     override fun onStartListening() {
         qsTile?.apply {
             state = Tile.STATE_ACTIVE
-            label = "Add expense"
+            label = getString(R.string.shortcut_add_expense)
             updateTile()
         }
     }

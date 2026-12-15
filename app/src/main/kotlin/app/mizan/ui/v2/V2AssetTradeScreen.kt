@@ -26,6 +26,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -54,6 +55,7 @@ fun V2AssetTradeScreen(
     hideAmounts: Boolean,
     onSaved: (String) -> Unit,
 ) {
+    val uiResources = LocalContext.current.resources
     val accounts by remember(repository) { repository.observeAccounts() }.collectAsStateWithLifecycle(emptyList())
     val assets by remember(repository) { repository.observeAssets() }.collectAsStateWithLifecycle(emptyList())
     val trades by remember(repository) { repository.observeAllAssetTransactions() }.collectAsStateWithLifecycle(emptyList())
@@ -116,7 +118,15 @@ fun V2AssetTradeScreen(
                 else -> PaymentType.BANK_TRANSFER
             }
     if (asset == null) {
-        MzEmptyState("No holdings", "Add a holding before recording a buy or sale.", "Back", {})
+        MzEmptyState(
+            stringResource(
+                R.string.asset_no_holdings,
+            ),
+            stringResource(R.string.asset_add_a_holding_before_recording_a),
+            stringResource(R.string.setup_back),
+            {
+            },
+        )
         return
     }
     val currency = asset.quoteCurrency
@@ -149,15 +159,15 @@ fun V2AssetTradeScreen(
     val quoteAgeHours = savedPrice?.let { priceAgeHours(Instant.now(), Instant.ofEpochMilli(it.asOf)) }
     val quoteDescription =
         if (quoteAgeHours == null) {
-            "No saved market quote · use your trade price"
+            stringResource(R.string.asset_no_saved_market_quote_use_your)
         } else {
             "${savedPrice?.source ?: "Last known price"} · ${priceAgeLabel(quoteAgeHours)}${if (quoteAgeHours >= 24L) " · stale" else ""}"
         }
     val tradeKindNote =
         if (selling) {
-            "Selling records an asset sale; it is not income."
+            stringResource(R.string.asset_selling_records_an_asset_sale_it)
         } else {
-            "Buying moves cash into a holding. It is not an expense."
+            stringResource(R.string.asset_buying_moves_cash_into_a_holding)
         }
     Column(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -166,7 +176,10 @@ fun V2AssetTradeScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                MzSegmented(listOf("Buy", "Sell"), if (selling) 1 else 0, { selling = it == 1 })
+                MzSegmented(listOf(stringResource(R.string.asset_buy), stringResource(R.string.asset_sell)), if (selling) 1 else 0, {
+                    selling =
+                        it == 1
+                })
             }
             item {
                 Column {
@@ -191,7 +204,7 @@ fun V2AssetTradeScreen(
                                     )
                                 }
                             }
-                            MzIcon("expand_more", "Choose asset", tint = LocalMzTokens.current.textDim)
+                            MzIcon("expand_more", stringResource(R.string.asset_choose_asset), tint = LocalMzTokens.current.textDim)
                         }
                     }
                     DropdownMenu(expanded = assetMenu, onDismissRequest = { assetMenu = false }) {
@@ -258,16 +271,22 @@ fun V2AssetTradeScreen(
                         ) {
                             Column {
                                 Text(
-                                    if (selling) "To account" else "From account or credit card",
+                                    if (selling) {
+                                        stringResource(
+                                            R.string.asset_to_account,
+                                        )
+                                    } else {
+                                        stringResource(R.string.asset_from_account_or_credit_card)
+                                    },
                                     style = MzTypography.bodySmall,
                                     color = LocalMzTokens.current.textDim,
                                 )
                                 Text(
-                                    selectedAccount?.name ?: "Choose an account",
+                                    selectedAccount?.name ?: stringResource(R.string.asset_choose_an_account),
                                     style = MzTypography.body.copy(fontWeight = FontWeight.SemiBold),
                                 )
                             }
-                            MzIcon("expand_more", "Choose account", tint = LocalMzTokens.current.textDim)
+                            MzIcon("expand_more", stringResource(R.string.asset_choose_account), tint = LocalMzTokens.current.textDim)
                         }
                     }
                     DropdownMenu(expanded = accountMenu, onDismissRequest = { accountMenu = false }) {
@@ -308,18 +327,24 @@ fun V2AssetTradeScreen(
                 MzCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(
-                            if (selling) "Sale proceeds" else "Price impact",
+                            if (selling) stringResource(R.string.asset_sale_proceeds) else stringResource(R.string.asset_price_impact),
                             style = MzTypography.body.copy(fontWeight = FontWeight.SemiBold),
                         )
                         val dealerValue = preview?.currentDealerValueMinor
                         if (dealerValue != null && preview?.marketImpactMinor != null) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Today's dealer buy value", style = MzTypography.bodySmall, color = LocalMzTokens.current.textDim)
+                                Text(
+                                    stringResource(R.string.asset_today_s_dealer_buy_value),
+                                    style = MzTypography.bodySmall,
+                                    color = LocalMzTokens.current.textDim,
+                                )
                                 AmountText(dealerValue, currency, hideAmounts = hideAmounts, textStyle = MzTypography.bodySmall)
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(
-                                    "Compared with ${if (selling) "proceeds" else "price paid"}",
+                                    stringResource(
+                                        if (selling) R.string.asset_compared_with_proceeds else R.string.asset_compared_with_price_paid,
+                                    ),
                                     style = MzTypography.bodySmall,
                                     color = LocalMzTokens.current.textDim,
                                 )
@@ -333,7 +358,7 @@ fun V2AssetTradeScreen(
                             }
                         } else {
                             Text(
-                                "Save a market price to compare this trade with today's dealer buy value.",
+                                stringResource(R.string.asset_save_a_market_price_to_compare),
                                 style = MzTypography.bodySmall,
                                 color = LocalMzTokens.current.textDim,
                             )
@@ -341,7 +366,7 @@ fun V2AssetTradeScreen(
                         Text(tradeKindNote, style = MzTypography.bodySmall, color = LocalMzTokens.current.textDim)
                         if (!selling && selectedAccount?.type == "CREDIT_CARD") {
                             Text(
-                                "This adds the purchase to the card balance. It is not an expense; pay the card separately when you choose.",
+                                stringResource(R.string.asset_this_adds_the_purchase_to_the),
                                 style = MzTypography.bodySmall,
                                 color = LocalMzTokens.current.warning,
                             )
@@ -352,7 +377,11 @@ fun V2AssetTradeScreen(
             if (selling && parsedQuantity != null && parsedQuantity > position.quantity) {
                 item {
                     Text(
-                        "You cannot sell more than ${position.quantity.stripTrailingZeros().toPlainString()} ${asset.unit}.",
+                        stringResource(
+                            R.string.asset_you_cannot_sell_more_than,
+                            position.quantity.stripTrailingZeros().toPlainString(),
+                            asset.unit,
+                        ),
                         color = LocalMzTokens.current.expense,
                         style = MzTypography.bodySmall,
                     )
@@ -361,13 +390,21 @@ fun V2AssetTradeScreen(
             error?.let { message -> item { Text(message, color = LocalMzTokens.current.expense, style = MzTypography.bodySmall) } }
             if (eligibleAccounts.isEmpty()) {
                 item {
-                    MzEmptyState("No matching cash account", "Add an account in $currency to record this trade.", "Add account", {})
+                    MzEmptyState(
+                        stringResource(
+                            R.string.asset_no_matching_cash_account,
+                        ),
+                        stringResource(R.string.asset_add_an_account_in_to_record, currency),
+                        stringResource(R.string.setup_add_account),
+                        {
+                        },
+                    )
                 }
             }
         }
         MzActionBar {
             MzButton(
-                if (selling) "Post sale" else "Save acquisition",
+                if (selling) stringResource(R.string.asset_post_sale) else stringResource(R.string.asset_save_acquisition),
                 onClick = {
                     val q = parsedQuantity
                     val price = parsedUnitPrice
@@ -375,9 +412,9 @@ fun V2AssetTradeScreen(
                     if (
                         q == null || price == null || feeMinor == null || date == null || selectedAccount == null || preview == null
                     ) {
-                        error = "Enter a valid quantity, unit price, fee, date, and account."
+                        error = uiResources.getString(R.string.asset_enter_a_valid_quantity_unit_price)
                     } else if (selling && q > position.quantity) {
-                        error = "You cannot sell more than the holding."
+                        error = uiResources.getString(R.string.asset_you_cannot_sell_more_than_the)
                     } else {
                         saving = true
                         error = null
@@ -405,7 +442,7 @@ fun V2AssetTradeScreen(
                             }.onSuccess {
                                 onSaved(asset.id)
                             }.onFailure { failure ->
-                                error = failure.message ?: "Could not save this trade."
+                                error = uiResources.getString(R.string.asset_could_not_save_this_trade)
                             }
                             saving = false
                         }
@@ -457,6 +494,14 @@ private fun priceAgeHours(
     then: Instant,
 ): Long = (now.toEpochMilli() - then.toEpochMilli()).coerceAtLeast(0L) / 3_600_000L
 
-private fun priceAgeLabel(hours: Long): String = if (hours < 24L) "$hours h ago" else "$hours h old"
+@Composable
+private fun priceAgeLabel(hours: Long): String =
+    if (hours <
+        24L
+    ) {
+        stringResource(R.string.asset_h_ago, hours)
+    } else {
+        stringResource(R.string.asset_h_old, hours)
+    }
 
 private fun java.math.BigDecimal.longValueExactOrNull(): Long? = runCatching { longValueExact() }.getOrNull()
