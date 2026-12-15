@@ -349,7 +349,7 @@ fun V2WealthAccountsScreen(
         item { Text(stringResource(R.string.account_accounts), style = MzTypography.bodySmall, color = LocalMzTokens.current.textDim) }
         items(accounts, key = { it.id }) { account ->
             val accountRows = rows.filter { it.accountId == account.id }
-            val current = accountRows.sumOf { MoneyMath.baseMinor(it.openingMinor + it.entryMinor, it.decimals, BigDecimal(it.egpPerUnit)) }
+            val current = accountRows.sumOf { it.currentEgpMinor ?: 0L }
             MzCard(Modifier.fillMaxWidth().clickable { onOpenAccount(account.id) }) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
@@ -361,12 +361,20 @@ fun V2WealthAccountsScreen(
                         AmountText(current, "EGP", hideAmounts = hideAmounts)
                     }
                     accountRows.forEach { row ->
-                        val amount = row.openingMinor + row.entryMinor
-                        val value = MoneyMath.baseMinor(amount, row.decimals, BigDecimal(row.egpPerUnit))
+                        val amount = row.balanceMinor
+                        val value = row.currentEgpMinor
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(row.currency, style = MzTypography.bodySmall)
                             AmountText(amount, row.currency, hideAmounts = hideAmounts, textStyle = MzTypography.bodySmall)
-                            AmountText(value, "EGP", hideAmounts = hideAmounts, textStyle = MzTypography.bodySmall)
+                            if (value == null) {
+                                Text(
+                                    stringResource(R.string.no_rate),
+                                    style = MzTypography.bodySmall,
+                                    color = LocalMzTokens.current.warning,
+                                )
+                            } else {
+                                AmountText(value, "EGP", hideAmounts = hideAmounts, textStyle = MzTypography.bodySmall)
+                            }
                         }
                     }
                 }

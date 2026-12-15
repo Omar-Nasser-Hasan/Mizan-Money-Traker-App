@@ -224,4 +224,66 @@ class PlanCalculationsTest {
                 .map { it.name to it.amountMinor },
         )
     }
+
+    private fun rolloverCard(
+        createdAt: String,
+        spentLastMonth: Long,
+        rollover: String = "UNDER",
+        weekStart: Int = 6,
+        period: BudgetPeriod = BudgetPeriod.MONTHLY,
+        anchor: LocalDate = LocalDate.of(2026, 10, 15),
+    ): BudgetCardData {
+        val budget = BudgetEntity("b", "Food", "ALL", "", period.name, limitMinor = 100_000, rollover = rollover, createdAt = createdAt)
+        val rows = listOf(StatsRecordRow("e", "2026-09-10", "EXPENSE", -spentLastMonth, "cash", null, null, "", null, null))
+        return PlanCalculations
+            .budgets(
+                listOf(budget),
+                rows,
+                emptyList(),
+                emptyList(),
+                emptyList(),
+                emptyList(),
+                emptyList(),
+                listOf(CurrencyEntity("EGP", "Egyptian pound", "E£", 2, true)),
+                emptyList(),
+                period,
+                anchor,
+                anchor,
+                "Uncategorized",
+                "Unknown payee",
+                weekStart,
+            ).cards
+            .single()
+    }
+
+    @Test
+    fun a_new_rollover_budget_starts_with_its_plain_limit_not_a_full_fake_carry() {
+        val card = rolloverCard(createdAt = "2026-10-12", spentLastMonth = 0)
+
+        assertEquals(100_000L, card.result.effectiveLimitMinor)
+    }
+
+    @Test
+    fun a_rollover_budget_carries_the_leftover_of_a_full_period_after_it_was_created() {
+        val card = rolloverCard(createdAt = "2026-09-01", spentLastMonth = 40_000)
+
+        assertEquals(160_000L, card.result.effectiveLimitMinor)
+    }
+
+    @Test
+    fun a_rollover_budget_created_mid_previous_period_does_not_carry_that_partial_period() {
+        val card = rolloverCard(createdAt = "2026-09-15", spentLastMonth = 40_000)
+
+        assertEquals(100_000L, card.result.effectiveLimitMinor)
+    }
+
+    @Test
+    fun weekly_budget_windows_follow_the_week_start_setting() {
+        val monday = rolloverCard("2026-01-01", 0, "NONE", weekStart = 1, period = BudgetPeriod.WEEKLY, anchor = LocalDate.of(2026, 10, 7))
+        val saturday =
+            rolloverCard("2026-01-01", 0, "NONE", weekStart = 6, period = BudgetPeriod.WEEKLY, anchor = LocalDate.of(2026, 10, 7))
+
+        assertEquals(LocalDate.of(2026, 10, 5), monday.windowStart)
+        assertEquals(LocalDate.of(2026, 10, 3), saturday.windowStart)
+    }
 }

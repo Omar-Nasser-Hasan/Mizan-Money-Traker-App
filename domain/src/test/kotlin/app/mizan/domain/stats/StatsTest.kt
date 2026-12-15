@@ -41,13 +41,13 @@ class StatsTest {
 
     @Test fun labels_overlap_and_previous_period_is_same_elapsed_length() {
         assertEquals(2_500L, StatsEngine.byLabel(rows, april)["home"])
-        assertEquals(Period(LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 30)), StatPeriods.previous(april))
+        assertEquals(Period(LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 30)), StatPeriods.previous(april, PeriodShape.MONTH))
     }
 
     @Test fun month_to_date_previous_starts_at_previous_month_start() {
         val octoberToDate = Period(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 16))
 
-        assertEquals(Period(LocalDate.of(2026, 9, 1), LocalDate.of(2026, 9, 16)), StatPeriods.previous(octoberToDate))
+        assertEquals(Period(LocalDate.of(2026, 9, 1), LocalDate.of(2026, 9, 16)), StatPeriods.previous(octoberToDate, PeriodShape.MONTH))
     }
 
     @Test fun report_uses_elapsed_days_and_record_counts() {
@@ -65,7 +65,7 @@ class StatsTest {
 
     @Test fun one_period_produces_the_same_change_everywhere() {
         val current = StatsEngine.cashFlow(rows, april).netMinor
-        val previous = StatsEngine.cashFlow(rows, StatPeriods.previous(april)).netMinor
+        val previous = StatsEngine.cashFlow(rows, StatPeriods.previous(april, PeriodShape.MONTH)).netMinor
 
         assertEquals(compare(current, previous, cashFlow = true), compare(current, previous, cashFlow = true))
     }
@@ -91,5 +91,31 @@ class StatsTest {
             }
 
         assertTrue("50k stats aggregation took ${elapsed}ms", elapsed < 500L)
+    }
+
+    @Test fun year_to_date_previous_is_the_same_days_of_last_year() {
+        val ytd = Period(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 15))
+
+        assertEquals(Period(LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 15)), StatPeriods.previous(ytd, PeriodShape.YEAR))
+    }
+
+    @Test fun a_day_or_week_starting_on_the_first_is_not_treated_as_a_month() {
+        val day = Period(LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 1))
+        val week = Period(LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 7))
+
+        assertEquals(Period(LocalDate.of(2026, 7, 31), LocalDate.of(2026, 7, 31)), StatPeriods.previous(day, PeriodShape.DAY))
+        assertEquals(Period(LocalDate.of(2026, 7, 25), LocalDate.of(2026, 7, 31)), StatPeriods.previous(week, PeriodShape.WEEK))
+    }
+
+    @Test fun a_custom_range_starting_on_the_first_is_the_same_length_just_before() {
+        val custom = Period(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 3, 31))
+
+        assertEquals(Period(LocalDate.of(2025, 10, 3), LocalDate.of(2025, 12, 31)), StatPeriods.previous(custom, PeriodShape.CUSTOM))
+    }
+
+    @Test fun a_long_month_to_date_is_clamped_to_the_shorter_previous_month() {
+        val march = Period(LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 31))
+
+        assertEquals(Period(LocalDate.of(2026, 2, 1), LocalDate.of(2026, 2, 28)), StatPeriods.previous(march, PeriodShape.MONTH))
     }
 }

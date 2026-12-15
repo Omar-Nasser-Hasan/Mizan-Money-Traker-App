@@ -201,6 +201,15 @@ fun V2WealthScreen(
                 }
             }
         }
+        if (snapshot.noRateCurrencies.isNotEmpty()) {
+            item {
+                Text(
+                    stringResource(R.string.no_rate_excluded_note, snapshot.noRateCurrencies.joinToString(", ")),
+                    style = MzTypography.bodySmall,
+                    color = tokens.warning,
+                )
+            }
+        }
         item {
             if (snapshot.otherCurrencies.isNotEmpty()) {
                 MzCard(Modifier.fillMaxWidth()) {

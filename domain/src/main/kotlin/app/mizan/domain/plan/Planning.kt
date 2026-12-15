@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Mizan contributors
 package app.mizan.domain.plan
 
-import java.time.DayOfWeek
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -34,17 +35,34 @@ object BudgetMath {
     fun calculate(input: BudgetMathInput): BudgetMathResult {
         require(input.limitMinor > 0) { "Budget limit must be positive" }
         require(input.spentMinor >= 0 && input.elapsedDays > 0 && input.remainingDays >= 0) { "Budget input is invalid" }
-        val difference = input.priorLimitMinor - input.priorSpentMinor
+        val effective = effectiveLimit(input.limitMinor, input.rollover, input.priorLimitMinor, input.priorSpentMinor)
+        val percent = if (effective == 0L) 10_000L else input.spentMinor * 10_000L / effective
+        // Multiply first and round HALF_UP once, so the daily run rate is never truncated.
+        val unplanned =
+            BigDecimal
+                .valueOf(input.spentMinor)
+                .multiply(BigDecimal.valueOf(input.remainingDays.toLong()))
+                .divide(BigDecimal.valueOf(input.elapsedDays.toLong()), 0, RoundingMode.HALF_UP)
+                .longValueExact()
+        val forecast = input.spentMinor + input.plannedRemainingMinor + unplanned
+        return BudgetMathResult(effective, percent, forecast)
+    }
+
+    /** The limit a period is measured against: the plain limit plus what the rollover carries from the period before. */
+    fun effectiveLimit(
+        limitMinor: Long,
+        rollover: Rollover,
+        priorLimitMinor: Long,
+        priorSpentMinor: Long,
+    ): Long {
+        val difference = priorLimitMinor - priorSpentMinor
         val carry =
-            when (input.rollover) {
+            when (rollover) {
                 Rollover.NONE -> 0
                 Rollover.UNDER -> difference.coerceAtLeast(0)
                 Rollover.BOTH -> difference
             }
-        val effective = (input.limitMinor + carry).coerceAtLeast(0)
-        val percent = if (effective == 0L) 10_000L else input.spentMinor * 10_000L / effective
-        val forecast = input.spentMinor + input.plannedRemainingMinor + input.spentMinor / input.elapsedDays * input.remainingDays
-        return BudgetMathResult(effective, percent, forecast)
+        return (limitMinor + carry).coerceAtLeast(0)
     }
 
     fun status(
@@ -63,14 +81,16 @@ data class BudgetWindow(
     val end: LocalDate,
 )
 
+/** [weekStart] is a java.time day-of-week number (1 Monday to 7 Sunday); the app default is 6, Saturday. */
 fun budgetWindow(
     period: BudgetPeriod,
     today: LocalDate,
+    weekStart: Int = DEFAULT_WEEK_START,
     oneTimeStart: LocalDate? = null,
     oneTimeEnd: LocalDate? = null,
 ): BudgetWindow =
     when (period) {
-        BudgetPeriod.WEEKLY -> BudgetWindow(today.startOfBudgetWeek(), today.startOfBudgetWeek().plusDays(6))
+        BudgetPeriod.WEEKLY -> BudgetWindow(today.startOfBudgetWeek(weekStart), today.startOfBudgetWeek(weekStart).plusDays(6))
         BudgetPeriod.MONTHLY -> BudgetWindow(today.withDayOfMonth(1), YearMonth.from(today).atEndOfMonth())
         BudgetPeriod.YEARLY -> BudgetWindow(today.withDayOfYear(1), today.withMonth(12).withDayOfMonth(31))
         BudgetPeriod.ONE_TIME -> BudgetWindow(requireNotNull(oneTimeStart), requireNotNull(oneTimeEnd))
@@ -144,7 +164,26 @@ data class DebtBalance(
     val status: String get() = if (isClosed) "CLOSED" else "ACTIVE"
 }
 
-fun LocalDate.startOfBudgetWeek(): LocalDate {
-    val offset = (dayOfWeek.value - DayOfWeek.SATURDAY.value + 7) % 7
+const val DEFAULT_WEEK_START = 6
+
+fun LocalDate.startOfBudgetWeek(weekStart: Int = DEFAULT_WEEK_START): LocalDate {
+    require(weekStart in 1..7) { "Week start must be 1..7" }
+    val offset = (dayOfWeek.value - weekStart + 7) % 7
     return minusDays(offset.toLong())
+}
+
+/**
+ * The full period before [windowStart] whose leftover a rollover budget may carry, or null when there is none:
+ * the budget is not a rollover one, is one-time, or that period began before the budget was created.
+ */
+fun carryWindow(
+    period: BudgetPeriod,
+    rollover: Rollover,
+    windowStart: LocalDate,
+    createdAt: LocalDate,
+    weekStart: Int = DEFAULT_WEEK_START,
+): BudgetWindow? {
+    if (rollover == Rollover.NONE || period == BudgetPeriod.ONE_TIME) return null
+    val prior = budgetWindow(period, windowStart.minusDays(1), weekStart)
+    return prior.takeIf { it.start >= createdAt }
 }

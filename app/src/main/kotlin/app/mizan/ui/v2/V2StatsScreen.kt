@@ -147,9 +147,9 @@ fun V2StatsScreen(
     val incomeCategories by remember(repository) { repository.observeCategories("INCOME") }.collectAsStateWithLifecycle(emptyList())
     val selectedPeriod = period.through(today)
     val outlookEnd = periodState.outlookEnd(today)
-    val previous = StatPeriods.previous(selectedPeriod).through(today)
+    val previous = StatPeriods.previous(selectedPeriod, periodState.shape).through(today)
     val lastYear = StatPeriods.lastYear(selectedPeriod).through(today)
-    val fullPrevious = StatPeriods.previous(period)
+    val fullPrevious = StatPeriods.previous(period, periodState.shape)
     val fullLastYear = StatPeriods.lastYear(period)
     val inputKey = "${rows.size}-${entries.size}-${accounts.size}-${balances.size}"
     var snapshotKey by remember { mutableStateOf<String?>(null) }
@@ -281,7 +281,18 @@ fun V2StatsScreen(
         if (page != StatsPage.REPORTS) return@produceState
         value =
             withContext(Dispatchers.Default) {
-                ReportsStats.create(rows, entries, balances, accounts, categories, incomeCategories, selectedPeriod, today, accountFilterId)
+                ReportsStats.create(
+                    rows,
+                    entries,
+                    balances,
+                    accounts,
+                    categories,
+                    incomeCategories,
+                    selectedPeriod,
+                    today,
+                    accountFilterId,
+                    periodState.shape,
+                )
             }
         reportsKey = inputKey
     }
@@ -580,8 +591,7 @@ internal fun reconciledLedgerNet(
         .asSequence()
         .filter { it.accountId in included }
         .fold(0L) { total, row ->
-            val balanceMinor = Math.addExact(row.openingMinor, row.entryMinor)
-            Math.addExact(total, MoneyMath.baseMinor(balanceMinor, row.decimals, BigDecimal(row.egpPerUnit)))
+            Math.addExact(total, row.currentEgpMinor ?: 0L)
         }
 }
 
@@ -1236,6 +1246,7 @@ internal data class BucketPresentation(
     val currency: String,
     val amountMinor: Long,
     val baseMinor: Long,
+    val hasRate: Boolean = true,
 )
 
 internal data class StatsSnapshot(
@@ -1377,7 +1388,7 @@ internal data class StatsSnapshot(
                         it.accountId in selectedAccounts
                     }
                 }
-            val opening = balance.sumOf { MoneyMath.baseMinor(it.openingMinor, it.decimals, BigDecimal(it.openingEgpPerUnit)) }
+            val opening = balance.sumOf { it.openingEgpMinorOrNull(it.openingMinor) ?: 0L }
             var running = opening + scopedEntries.filter { LocalDate.parse(it.bookedDate) < period.start }.sumOf { it.baseMinor }
             val deltasByDate = scopedEntries.groupBy { it.bookedDate }.mapValues { (_, dayRows) -> dayRows.sumOf { it.baseMinor } }
             val dailyBalance =
@@ -1388,7 +1399,7 @@ internal data class StatsSnapshot(
                 }
             val priorBalanceIndex =
                 (previous.start.plusDays((period.days - 1).coerceAtLeast(0).toLong())).let { date ->
-                    val priorOpening = balance.sumOf { MoneyMath.baseMinor(it.openingMinor, it.decimals, BigDecimal(it.openingEgpPerUnit)) }
+                    val priorOpening = balance.sumOf { it.openingEgpMinorOrNull(it.openingMinor) ?: 0L }
                     priorOpening + scopedEntries.filter { LocalDate.parse(it.bookedDate) <= date }.sumOf { it.baseMinor }
                 }
             val byAccount =
@@ -1398,11 +1409,7 @@ internal data class StatsSnapshot(
                         val name = buckets.firstOrNull()?.accountName ?: return@mapNotNull null
                         val bucketList =
                             buckets.map {
-                                BucketPresentation(
-                                    it.currency,
-                                    it.openingMinor + it.entryMinor,
-                                    MoneyMath.baseMinor(it.openingMinor + it.entryMinor, it.decimals, BigDecimal(it.egpPerUnit)),
-                                )
+                                BucketPresentation(it.currency, it.balanceMinor, it.currentEgpMinor ?: 0L, it.hasRate)
                             }
                         AccountBalancePresentation(name, bucketList.sumOf { it.baseMinor }, bucketList)
                     }.sortedByDescending { it.amount }

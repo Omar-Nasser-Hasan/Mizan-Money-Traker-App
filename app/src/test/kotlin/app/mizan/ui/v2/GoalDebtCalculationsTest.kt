@@ -91,4 +91,74 @@ class GoalDebtCalculationsTest {
         assertFalse(balance.isClosed)
         assertTrue(DebtBalance(25_000, 25_000).isClosed)
     }
+
+    private val egpAndUsd = listOf(CurrencyEntity("EGP", "Egyptian pound", "E£", 2, true), CurrencyEntity("USD", "US dollar", "$", 2, true))
+
+    @Test
+    fun a_balance_with_no_rate_is_left_out_and_the_goal_is_flagged_incomplete() {
+        val goal = GoalEntity("goal", "Trip", 1_000_000, icon = "flight", color = "#D8AF5A", createdAt = 0)
+        val result =
+            GoalDebtCalculations
+                .goals(
+                    listOf(goal),
+                    listOf(GoalLinkEntity("goal", accountId = "usd", allocationPct = 100)),
+                    emptyList(),
+                    listOf(AccountBalanceRow("usd", "USD wallet", "USD", 2, 10_000, 0, null, null)),
+                    listOf(AccountEntity("usd", "USD wallet", "CASH", "#000000", "wallet", "USD", "2026-01-01", true, false, 0)),
+                    emptyList(),
+                    emptyList(),
+                    emptyList(),
+                    egpAndUsd,
+                    emptyList(),
+                    LocalDate.parse("2026-10-01"),
+                ).single()
+
+        assertEquals(0L, result.progress.linkedMinor)
+        assertTrue(result.incomplete)
+    }
+
+    @Test
+    fun an_asset_priced_in_a_currency_with_no_rate_is_zero_and_flagged_instead_of_crashing() {
+        val goal = GoalEntity("gold-goal", "Gold reserve", 1_000_000, icon = "savings", color = "#D8AF5A", createdAt = 0)
+        val result =
+            GoalDebtCalculations
+                .goals(
+                    goals = listOf(goal),
+                    links = listOf(GoalLinkEntity("gold-goal", assetId = "gold", allocationPct = 100)),
+                    contributions = emptyList(),
+                    balances = emptyList(),
+                    accounts = emptyList(),
+                    assets = listOf(AssetEntity("gold", "Gold holdings", "GOLD", "21K", "USD", "g", "10", createdAt = 0, updatedAt = 0)),
+                    trades = listOf(AssetTransactionEntity("buy", "gold", "BUY", "2026-09-01", "2", "100", 0, 20_000)),
+                    prices = listOf(PriceSnapshotEntity("GOLD_21K", "gold", "100", "USD", 0, "manual", true)),
+                    currencies = egpAndUsd,
+                    rates = emptyList(),
+                    today = LocalDate.parse("2026-10-01"),
+                ).single()
+
+        assertEquals(0L, result.progress.linkedMinor)
+        assertTrue(result.incomplete)
+    }
+
+    @Test
+    fun complete_goals_are_not_flagged() {
+        val goal = GoalEntity("goal", "Trip", 1_000_000, icon = "flight", color = "#D8AF5A", createdAt = 0)
+        val result =
+            GoalDebtCalculations
+                .goals(
+                    listOf(goal),
+                    listOf(GoalLinkEntity("goal", accountId = "egp", allocationPct = 100)),
+                    emptyList(),
+                    listOf(AccountBalanceRow("egp", "Cash", "EGP", 2, 100_000, 0, "1", "1")),
+                    listOf(AccountEntity("egp", "Cash", "CASH", "#000000", "wallet", "EGP", "2026-01-01", true, false, 0)),
+                    emptyList(),
+                    emptyList(),
+                    emptyList(),
+                    egpAndUsd,
+                    emptyList(),
+                    LocalDate.parse("2026-10-01"),
+                ).single()
+
+        assertFalse(result.incomplete)
+    }
 }

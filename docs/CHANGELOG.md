@@ -1,5 +1,17 @@
 # Changelog
 
+## Area 1 fixes (a): budgets, periods and rates
+
+- **Previous period follows the period kind** (finding 5). `StatPeriods.previous(period, shape)` takes a `PeriodShape`: a month-to-date compares with the first days of last month (clamped to its length), a year-to-date with the first days of last year, a week with the first days of the week before, a day with the day before, and a custom or All range with the same number of days just before it. Before, any range starting on the 1st was treated as a month, so a year-to-date or a week starting on the 1st compared with a month.
+- **A new rollover budget starts with its plain limit** (finding 6, Room v18). Budgets keep a `createdAt`; a rollover carries only from a full period that began on or after it. Existing budgets get the start of the period of their earliest matching expense, or today when they have none. Editing a budget keeps its `createdAt`.
+- **Budget alerts use the effective limit** (finding 7), the same limit and rollover the budget card shows, and the notification names that limit.
+- **Weekly budgets follow the week-start setting** (finding 14), in the cards, the Entry budget line and alerts. Months are calendar months.
+- **The forecast multiplies before dividing** (finding 16): spent × remaining days ÷ elapsed days, rounded HALF_UP once.
+- **A balance with no rate is never counted 1:1** (finding 13). A non-EGP bucket whose currency has never had a rate has no EGP value and is left out of every EGP total (Home, Wealth, Stats, Goals, Zakat), shown with a "No rate" badge; its own-currency balance still shows. An opening rate uses the latest rate on or before the opening date, else the earliest known rate, else none.
+- **A goal linked to an account or asset with no rate or price no longer crashes** (finding 19). The value counts as 0 and the goal is flagged incomplete.
+- Room v18 (Migration 17→18, schema `18.json`): `budgets.createdAt`, `transactions.replacedById` and `transactions.plannedDueDate` (used by the next fixes) with their backfills; nothing is deleted. The old exported-schema, backup-restore (v13 and v17 archives) and chain tests cover it.
+- Tests: previous-period shapes, forecast, week start, carry window and effective limit (domain); new budget without a fake carry, carry after a full period, week start, no-rate balances and goals (app); 17→18 backfills, the 13→18 chain and restoring v13 and v17 backups (instrumented).
+
 ## Version 0.0.2
 
 - Bumped `versionCode` to 2 and `versionName` to 0.0.2 so the signed release can install as an upgrade; the previous release artifact was versionCode 1. No app code changed.

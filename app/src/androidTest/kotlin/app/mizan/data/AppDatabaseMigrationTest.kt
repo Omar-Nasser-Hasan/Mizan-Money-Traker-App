@@ -1,18 +1,25 @@
 // Copyright (c) 2026 Mizan contributors
+@file:Suppress("ktlint:standard:max-line-length")
+
 package app.mizan.data
 
+import androidx.room.Room
 import androidx.room.migration.Migration
 import androidx.room.testing.MigrationTestHelper
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.mizan.data.backup.BackupArchive
+import app.mizan.data.backup.BackupCrypto
+import app.mizan.data.backup.BackupPayload
 import app.mizan.data.db.AppDatabase
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 
 /** Every production schema upgrade must be executed against its previous exported schema. */
 @RunWith(AndroidJUnit4::class)
@@ -221,26 +228,143 @@ class AppDatabaseMigrationTest {
         assertEquals("0", migrated.text("SELECT COUNT(*) FROM tracker_effects"))
         assertEquals("CASH,CASH", migrated.text("SELECT paymentType FROM debts ORDER BY id"))
         assertMoneyUnchanged(migrated, unreadAmount = "NULL")
-        assertSameSchemaAsFreshInstall(migrated)
+        assertSameSchemaAsFreshInstall(migrated, 17)
         migrated.close()
     }
 
     @Test
-    fun fullChain13To17EndsWithTheFreshInstallSchema() {
+    fun step17To18BackfillsBudgetStartDatesAndHidesReplacedOriginals() {
+        val migrated = migrateWithBackfillRows("step-17-18", 17, 18, AppDatabase.MIGRATION_17_18)
+        assertBackfills(migrated)
+        assertMoneyUnchanged(migrated, unreadAmount = "NULL")
+        assertSameSchemaAsFreshInstall(migrated, 18)
+        migrated.close()
+    }
+
+    @Test
+    fun fullChain13To18EndsWithTheFreshInstallSchema() {
         val migrated =
-            migrate(
-                "chain-13-17",
+            migrateWithBackfillRows(
+                "chain-13-18",
                 13,
-                17,
+                18,
                 AppDatabase.MIGRATION_13_14,
                 AppDatabase.MIGRATION_14_15,
                 AppDatabase.MIGRATION_15_16,
                 AppDatabase.MIGRATION_16_17,
+                AppDatabase.MIGRATION_17_18,
             )
+        assertBackfills(migrated)
         assertEquals("NULL,47000", migrated.text("SELECT IFNULL(amountMinor, 'NULL') FROM inbox_drafts ORDER BY id"))
         assertMoneyUnchanged(migrated, unreadAmount = "NULL")
-        assertSameSchemaAsFreshInstall(migrated)
+        assertSameSchemaAsFreshInstall(migrated, 18)
         migrated.close()
+    }
+
+    /** What 17 to 18 does to the rows [seed] writes. */
+    private fun assertBackfills(migrated: SupportSQLiteDatabase) {
+        val today =
+            java.time.LocalDate
+                .now(java.time.ZoneId.of("Africa/Cairo"))
+                .toString()
+        assertEquals(
+            "all=2026-08-01,cat=2026-09-01,week=2026-08-15,acct=2026-08-01,none=$today,once=2026-10-05",
+            migrated.text("SELECT id || '=' || createdAt FROM budgets ORDER BY rowid"),
+        )
+        assertEquals(
+            "old=new,lonely=NULL,otherKind=NULL,t1=NULL",
+            migrated.text(
+                "SELECT id || '=' || IFNULL(replacedById, 'NULL') FROM transactions WHERE id IN ('old','lonely','otherKind','t1') ORDER BY rowid",
+            ),
+        )
+        assertEquals("NULL", migrated.text("SELECT IFNULL(plannedDueDate, 'NULL') FROM transactions WHERE id = 'new'"))
+    }
+
+    @Test
+    fun restoringABackupMadeByVersion13MigratesIntoTheCurrentSchema() = restoreOldBackup(13)
+
+    @Test
+    fun restoringABackupMadeByVersion17MigratesIntoTheCurrentSchema() = restoreOldBackup(17)
+
+    /** A backup is a snapshot of the whole database file, so the restored file is opened through the real migration list. */
+    private fun restoreOldBackup(version: Int) {
+        val base = InstrumentationRegistry.getInstrumentation().targetContext
+        val privateFiles = File(base.cacheDir, "restore-$version-${java.util.UUID.randomUUID()}").also { it.mkdirs() }
+        val context =
+            object : android.content.ContextWrapper(base) {
+                override fun getFilesDir(): File = privateFiles
+            }
+        val name = "restore-from-$version.db"
+        context.deleteDatabase(name)
+        helper.createDatabase("old-$version", version).apply {
+            seed()
+            seedBackfillRows()
+            close()
+        }
+        val oldFile = base.getDatabasePath("old-$version")
+        val bytes = oldFile.readBytes()
+        val counts =
+            android.database.sqlite.SQLiteDatabase
+                .openDatabase(
+                    oldFile.path,
+                    null,
+                    android.database.sqlite.SQLiteDatabase.OPEN_READONLY,
+                ).use { old ->
+                    listOf("accounts", "transactions", "entries", "budgets").associateWith { table ->
+                        old.rawQuery("SELECT COUNT(*) FROM $table", null).use {
+                            it.moveToFirst()
+                            it.getInt(0)
+                        }
+                    }
+                }
+        val hash =
+            java.security.MessageDigest
+                .getInstance("SHA-256")
+                .digest(bytes)
+                .joinToString("") { "%02x".format(it) }
+        val manifest =
+            "{\"schemaVersion\":$version,\"createdAt\":\"${java.time.Instant.now()}\",\"databaseSha256\":\"$hash\"," +
+                "\"databaseBytes\":${bytes.size},\"rowCounts\":{${counts.entries.joinToString(",") { "\"${it.key}\":${it.value}" }}}}"
+        val passphrase = "restore-test".toCharArray()
+        val archive =
+            File(
+                privateFiles,
+                "old.mzbak",
+            ).also { it.writeBytes(BackupCrypto.encrypt(BackupPayload(bytes, manifest), passphrase)) }
+        val current =
+            Room
+                .databaseBuilder(
+                    context,
+                    AppDatabase::class.java,
+                    name,
+                ).addMigrations(*AppDatabase.MIGRATIONS)
+                .allowMainThreadQueries()
+                .build()
+        current.openHelper.writableDatabase
+        BackupArchive(context, current, name).restore(archive, passphrase)
+        val restored =
+            Room
+                .databaseBuilder(
+                    context,
+                    AppDatabase::class.java,
+                    name,
+                ).addMigrations(*AppDatabase.MIGRATIONS)
+                .allowMainThreadQueries()
+                .build()
+        try {
+            val database = restored.openHelper.writableDatabase
+            assertEquals(18, database.version)
+            assertBackfills(database)
+            assertEquals("8", database.text("SELECT COUNT(*) FROM accounts"))
+            assertEquals(
+                "1000,1001,1002,1003,1004,1005,1006,1007",
+                database.text("SELECT openingMinor FROM account_buckets ORDER BY openingMinor"),
+            )
+        } finally {
+            restored.close()
+            context.deleteDatabase(name)
+            base.deleteDatabase("old-$version")
+        }
     }
 
     private fun migrate(
@@ -251,6 +375,20 @@ class AppDatabaseMigrationTest {
     ): SupportSQLiteDatabase {
         helper.createDatabase(name, from).apply {
             seed()
+            close()
+        }
+        return helper.runMigrationsAndValidate(name, to, true, *migrations)
+    }
+
+    private fun migrateWithBackfillRows(
+        name: String,
+        from: Int,
+        to: Int,
+        vararg migrations: Migration,
+    ): SupportSQLiteDatabase {
+        helper.createDatabase(name, from).apply {
+            seed()
+            seedBackfillRows()
             close()
         }
         return helper.runMigrationsAndValidate(name, to, true, *migrations)
@@ -291,6 +429,52 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    /** Budgets and an edited record, so the 17 to 18 backfills have something to work on. */
+    private fun SupportSQLiteDatabase.seedBackfillRows() {
+        execSQL(
+            "INSERT INTO categories (id, parentId, name, icon, color, kind, isDebtService, excludeFromForecast, archived, sortOrder) VALUES ('food', NULL, 'Food', 'x', '#000000', 'EXPENSE', 0, 0, 0, 0)",
+        )
+        // Expenses that place each budget: one on a category, one on the bank account, one the cash account.
+        listOf(Triple("cat-exp", "2026-09-17", "food" to "CASH"), Triple("bank-exp", "2026-08-20", null to "BANK")).forEach { (id, date, place) ->
+            execSQL(
+                "INSERT INTO transactions (id, kind, bookedAt, bookedDate, categoryId, note, status, paymentType, createdAt, updatedAt) " +
+                    "VALUES ('$id', 'EXPENSE', 1, '$date', ${place.first?.let { "'$it'" } ?: "NULL"}, '', 'CLEARED', 'CASH', 1, 1)",
+            )
+            execSQL(
+                "INSERT INTO entries (id, txnId, accountId, currency, amountMinor, rateToBase, baseMinor) " +
+                    "VALUES ('e$id', '$id', '${place.second}', 'EGP', -100, '1', -100)",
+            )
+        }
+        listOf(
+            "all" to "'ALL', '', 'MONTHLY', NULL, NULL",
+            "cat" to "'CATEGORY', 'food', 'MONTHLY', NULL, NULL",
+            "week" to "'ALL', '', 'WEEKLY', NULL, NULL",
+            "acct" to "'ACCOUNT', 'BANK', 'MONTHLY', NULL, NULL",
+            "none" to "'CATEGORY', 'missing', 'MONTHLY', NULL, NULL",
+            "once" to "'ALL', '', 'ONE_TIME', '2026-10-05', '2026-10-31'",
+        ).forEach { (id, shape) ->
+            execSQL(
+                "INSERT INTO budgets (id, name, scope, scopeIds, period, startDate, endDate, limitMinor, rollover, alertPcts, archived) " +
+                    "VALUES ('$id', '$id', $shape, 10000, 'UNDER', '80,100', 0)",
+            )
+        }
+        // An edit leaves its original deleted within moments of the replacement being created.
+        listOf(
+            Triple("old", "EXPENSE", 10_000L to 1L),
+            Triple("lonely", "EXPENSE", 1_000_000L to 1L),
+            Triple("otherKind", "INCOME", 10_000L to 1L),
+        ).forEach { (id, kind, times) ->
+            execSQL(
+                "INSERT INTO transactions (id, kind, bookedAt, bookedDate, note, status, paymentType, createdAt, updatedAt, deletedAt) " +
+                    "VALUES ('$id', '$kind', 1, '2026-11-01', '', 'CLEARED', 'CASH', ${times.second}, 1, ${times.first})",
+            )
+        }
+        execSQL(
+            "INSERT INTO transactions (id, kind, bookedAt, bookedDate, note, status, paymentType, createdAt, updatedAt) " +
+                "VALUES ('new', 'EXPENSE', 1, '2026-11-01', '', 'CLEARED', 'CASH', 12000, 12000)",
+        )
+    }
+
     private fun assertMoneyUnchanged(
         database: SupportSQLiteDatabase,
         unreadAmount: String,
@@ -300,7 +484,10 @@ class AppDatabaseMigrationTest {
             database.text("SELECT openingMinor FROM account_buckets ORDER BY openingMinor"),
         )
         assertEquals("5000,5000", database.text("SELECT principalMinor FROM debts ORDER BY id"))
-        assertEquals("-250/-250/1,-250/-250/1", database.text("SELECT amountMinor || '/' || baseMinor || '/' || rateToBase FROM entries"))
+        assertEquals(
+            "-250/-250/1,-250/-250/1",
+            database.text("SELECT amountMinor || '/' || baseMinor || '/' || rateToBase FROM entries WHERE txnId IN ('t1', 't2')"),
+        )
         assertEquals(
             "700/-800/900",
             database.text("SELECT cashMinor || '/' || bankMinor || '/' || creditOwedMinor FROM payment_source_balances"),
@@ -312,8 +499,11 @@ class AppDatabaseMigrationTest {
     }
 
     /** Room only validates declared defaults, so columns, indices and foreign keys are compared directly. */
-    private fun assertSameSchemaAsFreshInstall(migrated: SupportSQLiteDatabase) {
-        val fresh = helper.createDatabase("fresh-17", 17)
+    private fun assertSameSchemaAsFreshInstall(
+        migrated: SupportSQLiteDatabase,
+        version: Int,
+    ) {
+        val fresh = helper.createDatabase("fresh-$version", version)
         assertEquals(describe(fresh), describe(migrated))
         fresh.close()
     }

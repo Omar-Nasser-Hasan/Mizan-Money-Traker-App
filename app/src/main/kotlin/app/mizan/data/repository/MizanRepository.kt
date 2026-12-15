@@ -92,6 +92,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -887,7 +888,10 @@ class MizanRepository
         private fun marketBalances(rows: Flow<List<AccountBalanceRow>>): Flow<List<AccountBalanceRow>> =
             combine(rows, observeLatestFxRates()) { balances, rates ->
                 val rateByCurrency = rates.associateBy { it.currency }
-                balances.map { it.copy(egpPerUnit = rateByCurrency[it.currency]?.egpPerUnit ?: it.egpPerUnit) }
+                balances.map {
+                    val rate = rateByCurrency[it.currency]?.egpPerUnit ?: it.egpPerUnit
+                    it.copy(egpPerUnit = rate, openingEgpPerUnit = it.openingEgpPerUnit ?: rate)
+                }
             }.flowOn(Dispatchers.Default)
 
         fun observeAssets(): Flow<List<AssetEntity>> = assetDao.observeAssets()
@@ -1489,7 +1493,13 @@ class MizanRepository
 
         suspend fun saveRecordTemplate(value: RecordTemplateEntity) = templateSettings.save(value)
 
-        suspend fun saveBudget(value: BudgetEntity) = planning.upsertBudget(value)
+        /** Editing never moves the day a budget started carrying from. */
+        suspend fun saveBudget(value: BudgetEntity) =
+            planning.upsertBudget(planning.budget(value.id)?.let { value.copy(createdAt = it.createdAt) } ?: value)
+
+        fun observeWeekStart(): Flow<Int> = settings.snapshots.map { it.weekStart }.distinctUntilChanged()
+
+        suspend fun weekStart(): Int = settings.snapshots.first().weekStart
 
         suspend fun setBudgetArchived(
             id: String,

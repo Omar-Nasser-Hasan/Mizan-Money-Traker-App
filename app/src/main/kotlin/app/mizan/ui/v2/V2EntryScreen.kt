@@ -68,6 +68,7 @@ import app.mizan.domain.ledger.TxnKind
 import app.mizan.domain.ledger.TxnStatus
 import app.mizan.domain.money.MoneyMath
 import app.mizan.domain.plan.BudgetPeriod
+import app.mizan.domain.plan.DEFAULT_WEEK_START
 import app.mizan.domain.plan.budgetWindow
 import app.mizan.domain.stats.TrackerRules
 import kotlinx.coroutines.Dispatchers
@@ -1387,6 +1388,7 @@ private fun V2EntryBudgetLine(
     bookedDate: LocalDate,
     hideAmounts: Boolean,
 ) {
+    val weekStart by remember(repository) { repository.observeWeekStart() }.collectAsStateWithLifecycle(DEFAULT_WEEK_START)
     val applicable =
         budgets.filter { budget ->
             when (budget.scope) {
@@ -1397,7 +1399,7 @@ private fun V2EntryBudgetLine(
             }
         }
     var summary by remember(applicable, bookedDate) { mutableStateOf<Pair<String, Long>?>(null) }
-    androidx.compose.runtime.LaunchedEffect(applicable, bookedDate) {
+    androidx.compose.runtime.LaunchedEffect(applicable, bookedDate, weekStart) {
         summary =
             applicable.firstOrNull()?.let { budget ->
                 val window =
@@ -1405,6 +1407,7 @@ private fun V2EntryBudgetLine(
                         budgetWindow(
                             BudgetPeriod.valueOf(budget.period),
                             bookedDate,
+                            weekStart,
                             budget.startDate?.let(LocalDate::parse),
                             budget.endDate?.let(LocalDate::parse),
                         )

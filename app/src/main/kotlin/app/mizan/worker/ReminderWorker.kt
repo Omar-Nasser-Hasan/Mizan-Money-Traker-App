@@ -16,11 +16,14 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import app.mizan.R
 import app.mizan.data.repository.MizanRepository
+import app.mizan.domain.plan.BudgetMath
 import app.mizan.domain.plan.BudgetPeriod
 import app.mizan.domain.plan.Frequency
 import app.mizan.domain.plan.Recurrence
 import app.mizan.domain.plan.RecurrenceEngine
+import app.mizan.domain.plan.Rollover
 import app.mizan.domain.plan.budgetWindow
+import app.mizan.domain.plan.carryWindow
 import app.mizan.notify.NotificationChannels
 import app.mizan.notify.ReminderActionReceiver
 import app.mizan.ui.v2.AmountStyle
@@ -90,17 +93,42 @@ class ReminderWorker(
         }
         if (repository().budgetAlertsEnabled()) {
             repository().activeBudgets().forEach { budget ->
+                val weekStart = repository().weekStart()
                 val period =
                     budgetWindow(
                         BudgetPeriod.valueOf(budget.period),
                         today,
+                        weekStart,
                         budget.startDate?.let(LocalDate::parse),
                         budget.endDate?.let(LocalDate::parse),
                     )
                 if (today !in period.start..period.end) return@forEach
                 val spent = repository().budgetSpent(period.start.toString(), today.toString(), budget.scope, budget.scopeIds)
+                // Alerts measure against the same effective limit the budget card shows, rollover included.
+                val prior =
+                    carryWindow(
+                        BudgetPeriod.valueOf(budget.period),
+                        Rollover.valueOf(budget.rollover),
+                        period.start,
+                        LocalDate.parse(budget.createdAt),
+                        weekStart,
+                    )
+                val effectiveLimit =
+                    BudgetMath.effectiveLimit(
+                        budget.limitMinor,
+                        Rollover.valueOf(budget.rollover),
+                        if (prior == null) 0L else budget.limitMinor,
+                        prior?.let {
+                            repository().budgetSpent(
+                                it.start.toString(),
+                                it.end.toString(),
+                                budget.scope,
+                                budget.scopeIds,
+                            )
+                        } ?: 0L,
+                    )
                 budget.alertPcts.split(',').mapNotNull(String::toIntOrNull).distinct().forEach { threshold ->
-                    if (spent * 100L < budget.limitMinor * threshold) return@forEach
+                    if (spent * 100L < effectiveLimit * threshold) return@forEach
                     if (!repository().recordBudgetAlert(budget.id, period.start.toString(), threshold)) return@forEach
                     NotificationManagerCompat.from(applicationContext).notify(
                         (budget.id + period.start + threshold).hashCode(),
@@ -115,7 +143,7 @@ class ReminderWorker(
                                     applicationContext.getString(
                                         R.string.notif_budget_spent,
                                         formatMizanAmount(spent, "EGP", AmountStyle.NEUTRAL, false),
-                                        formatMizanAmount(budget.limitMinor, "EGP", AmountStyle.NEUTRAL, false),
+                                        formatMizanAmount(effectiveLimit, "EGP", AmountStyle.NEUTRAL, false),
                                     )
                                 },
                             ).setAutoCancel(true)

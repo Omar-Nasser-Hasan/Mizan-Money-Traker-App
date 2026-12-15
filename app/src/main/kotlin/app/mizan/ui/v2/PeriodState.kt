@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mizan contributors
 package app.mizan.ui.v2
 
+import app.mizan.domain.stats.PeriodShape
 import java.time.LocalDate
 
 enum class PeriodKind { DAY, WEEK, MONTH, YEAR, CUSTOM, ALL }
@@ -25,6 +26,17 @@ data class PeriodState(
     }
 
     fun startOfWeek(anchor: LocalDate): LocalDate = anchor.minusDays(((anchor.dayOfWeek.value - weekStart + 7) % 7).toLong())
+
+    /** What the previous period is measured against (SPEC 7.0). */
+    val shape: PeriodShape
+        get() =
+            when (kind) {
+                PeriodKind.DAY -> PeriodShape.DAY
+                PeriodKind.WEEK -> PeriodShape.WEEK
+                PeriodKind.MONTH -> PeriodShape.MONTH
+                PeriodKind.YEAR -> PeriodShape.YEAR
+                PeriodKind.CUSTOM, PeriodKind.ALL -> PeriodShape.CUSTOM
+            }
 
     fun persisted(): PersistedPeriod = PersistedPeriod(kind.name, start?.toString(), end?.toString())
 

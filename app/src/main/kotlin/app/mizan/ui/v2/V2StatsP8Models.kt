@@ -27,6 +27,7 @@ import app.mizan.domain.plan.RecurrenceEngine
 import app.mizan.domain.plan.SavingsMath
 import app.mizan.domain.stats.CashFlowReport
 import app.mizan.domain.stats.Period
+import app.mizan.domain.stats.PeriodShape
 import app.mizan.domain.stats.StatKind
 import app.mizan.domain.stats.StatPeriods
 import app.mizan.domain.stats.StatRecord
@@ -186,13 +187,7 @@ internal data class OutlookStats(
             val plannedIn = upcoming.sumOf { (payment, _) -> inAmount(payment) } + debtIn
             val plannedOut = upcoming.sumOf { (payment, _) -> outAmount(payment) } + debtOut
             val startBalance =
-                balances.filter { it.accountId in scopedIds }.sumOf { row ->
-                    MoneyMath.baseMinor(
-                        row.openingMinor + row.entryMinor,
-                        row.decimals,
-                        BigDecimal(row.egpPerUnit),
-                    )
-                }
+                balances.filter { it.accountId in scopedIds }.sumOf { row -> row.currentEgpMinor ?: 0L }
             val excludedCategories = categories.filter { it.excludeFromForecast }.map { it.id }.toSet()
             val ninetiethDay = today.minusDays(89)
             val dailyExpense =
@@ -341,11 +336,12 @@ internal data class ReportsStats(
             period: Period,
             today: LocalDate,
             accountFilter: String?,
+            shape: PeriodShape,
         ): ReportsStats {
             val records = rows.asStatRecords(accountFilter, entries)
             val report = StatsEngine.report(records, period)
-            val expenses = categoryTree(records, expenseCategories, StatKind.EXPENSE, period, StatPeriods.previous(period))
-            val income = categoryTree(records, incomeCategories, StatKind.INCOME, period, StatPeriods.previous(period))
+            val expenses = categoryTree(records, expenseCategories, StatKind.EXPENSE, period, StatPeriods.previous(period, shape))
+            val income = categoryTree(records, incomeCategories, StatKind.INCOME, period, StatPeriods.previous(period, shape))
             val incomeMinor = report.cashFlow.incomeMinor
             val net = report.cashFlow.netMinor
             val selectedIds = accountFilter?.split('|')?.filter(String::isNotBlank)?.toSet()
@@ -401,9 +397,7 @@ internal data class ReportsStats(
                 cards.map { account ->
                     CreditCardBalance(
                         account.creditLimitMinor ?: 0L,
-                        balances.filter { it.accountId == account.id }.sumOf { row ->
-                            MoneyMath.baseMinor(row.openingMinor + row.entryMinor, row.decimals, BigDecimal(row.egpPerUnit))
-                        },
+                        balances.filter { it.accountId == account.id }.sumOf { row -> row.currentEgpMinor ?: 0L },
                     )
                 }
             return ReportsStats(

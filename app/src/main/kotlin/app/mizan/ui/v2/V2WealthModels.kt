@@ -58,6 +58,8 @@ data class V2WealthSnapshot(
     val egpCashMinor: Long = 0L,
     val otherCurrenciesEgpMinor: Long = 0L,
     val otherCurrencies: List<V2OtherCurrencyPosition> = emptyList(),
+    /** Currencies held in an included account that have never had a rate: left out of every EGP total. */
+    val noRateCurrencies: Set<String> = emptySet(),
 )
 
 data class V2OtherCurrencyPosition(
@@ -109,12 +111,15 @@ object V2WealthModels {
         debtRepayments: List<DebtRepaymentRow> = emptyList(),
     ): V2WealthSnapshot {
         val activeAccounts = accounts.filter { it.includeInTotals }.associateBy { it.id }
-        val includedBalances = balances.filter { it.accountId in activeAccounts }
+        val allIncludedBalances = balances.filter { it.accountId in activeAccounts }
+        // A bucket whose currency has never had a rate has no EGP value and stays out of every total.
+        val noRateCurrencies = allIncludedBalances.filter { !it.hasRate }.map { it.currency }.toSortedSet()
+        val includedBalances = allIncludedBalances.filter { it.hasRate }
         val today = now.atZone(cairo).toLocalDate()
         val monthAgo = today.minusDays(30)
         val cash =
-            includedBalances.map { row ->
-                WealthCashBucket(row.openingMinor + row.entryMinor, row.decimals, BigDecimal(row.egpPerUnit))
+            includedBalances.mapNotNull { row ->
+                row.egpPerUnit?.let { WealthCashBucket(row.balanceMinor, row.decimals, BigDecimal(it)) }
             }
         val currentInputs =
             assets.mapNotNull { asset ->
@@ -188,16 +193,7 @@ object V2WealthModels {
                 .groupBy { activeAccounts.getValue(it.accountId).type }
                 .map { (type, rows) ->
                     type to
-                        rows.fold(0L) { total, row ->
-                            Math.addExact(
-                                total,
-                                app.mizan.domain.money.MoneyMath.baseMinor(
-                                    row.openingMinor + row.entryMinor,
-                                    row.decimals,
-                                    BigDecimal(row.egpPerUnit),
-                                ),
-                            )
-                        }
+                        rows.fold(0L) { total, row -> Math.addExact(total, row.currentEgpMinor ?: 0L) }
                 }.sortedBy { it.first }
         val otherCurrencies =
             includedBalances.filter { it.currency != "EGP" && it.openingMinor + it.entryMinor != 0L }.map { row ->
@@ -206,7 +202,7 @@ object V2WealthModels {
                         LocalDate.parse(it.date) to BigDecimal(it.egpPerUnit)
                     }
                 val latestRate = fxHistory.filter { it.currency == row.currency }.maxByOrNull { it.date }
-                val currentRate = history.lastOrNull()?.second ?: BigDecimal(row.egpPerUnit)
+                val currentRate = history.lastOrNull()?.second ?: BigDecimal(requireNotNull(row.egpPerUnit))
                 val rates = history.map { it.second }.ifEmpty { listOf(currentRate) }
                 val average =
                     rates
@@ -253,6 +249,7 @@ object V2WealthModels {
             egpCashMinor,
             otherCurrencyValue,
             otherCurrencies,
+            noRateCurrencies,
         )
     }
 
@@ -392,7 +389,7 @@ object V2WealthModels {
             includedBalances.fold(0L) { total, balance ->
                 Math.addExact(
                     total,
-                    MoneyMath.baseMinor(balance.openingMinor + balance.entryMinor, balance.decimals, BigDecimal(balance.egpPerUnit)),
+                    balance.currentEgpMinor ?: 0L,
                 )
             }
         val currentHoldings = holdings.fold(0L) { total, holding -> Math.addExact(total, holding.valueEgpMinor) }
@@ -495,7 +492,7 @@ object V2WealthModels {
                 flows +=
                     InvestmentCashFlow(
                         date,
-                        MoneyMath.baseMinor(balance.openingMinor, balance.decimals, BigDecimal(balance.openingEgpPerUnit)),
+                        balance.openingEgpMinorOrNull(balance.openingMinor) ?: return@forEach,
                         InvestmentCashFlow.Kind.CONTRIBUTION,
                     )
             }
@@ -680,7 +677,9 @@ object V2WealthModels {
                 balances.fold(0L) { total, balance ->
                     val account = accounts.firstOrNull { it.id == balance.accountId } ?: return@fold total
                     if (date.isBefore(LocalDate.parse(account.openingDate))) return@fold total
-                    val rate = rateOnOrBefore(balance.currency, date, fxHistory) ?: BigDecimal(balance.openingEgpPerUnit)
+                    val rate =
+                        rateOnOrBefore(balance.currency, date, fxHistory) ?: balance.openingEgpPerUnit?.let(::BigDecimal)
+                            ?: return@fold total
                     Math.addExact(total, MoneyMath.baseMinor(balance.openingMinor, balance.decimals, rate))
                 }
             val posted =
@@ -705,7 +704,7 @@ object V2WealthModels {
                 )
             val rate =
                 rateOnOrBefore(balance.currency, date, fxHistory)
-                    ?: if (balance.currency == "EGP") BigDecimal.ONE else BigDecimal(balance.openingEgpPerUnit)
+                    ?: if (balance.currency == "EGP") BigDecimal.ONE else balance.openingEgpPerUnit?.let(::BigDecimal) ?: return@fold total
             Math.addExact(total, MoneyMath.baseMinor(amount, balance.decimals, rate))
         }
     }

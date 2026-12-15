@@ -91,6 +91,7 @@ class V2StatsP8InstrumentedTest {
             period,
             today,
             null,
+            app.mizan.domain.stats.PeriodShape.MONTH,
         )
     }
 

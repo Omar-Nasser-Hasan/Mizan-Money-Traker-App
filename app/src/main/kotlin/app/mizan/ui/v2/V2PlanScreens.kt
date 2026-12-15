@@ -35,6 +35,7 @@ import app.mizan.domain.ledger.EntryAmount
 import app.mizan.domain.ledger.EntryCalculator
 import app.mizan.domain.plan.BudgetPeriod
 import app.mizan.domain.plan.BudgetStatus
+import app.mizan.domain.plan.DEFAULT_WEEK_START
 import app.mizan.domain.plan.Frequency
 import app.mizan.domain.plan.Rollover
 import app.mizan.notify.ReminderActionReceiver
@@ -70,13 +71,28 @@ fun V2PlanScreen(
     val payees by remember(repository) { repository.observePayees() }.collectAsStateWithLifecycle(emptyList())
     val currencies by remember(repository) { repository.observeCurrencies() }.collectAsStateWithLifecycle(emptyList())
     val rates by remember(repository) { repository.observeLatestFxRates() }.collectAsStateWithLifecycle(emptyList())
+    val weekStart by remember(repository) { repository.observeWeekStart() }.collectAsStateWithLifecycle(DEFAULT_WEEK_START)
     var budgetPeriod by rememberSaveable { mutableStateOf(BudgetPeriod.MONTHLY.name) }
     var anchor by rememberSaveable { mutableStateOf(LocalDate.now(java.time.ZoneId.of("Africa/Cairo")).toString()) }
     val today = LocalDate.now(java.time.ZoneId.of("Africa/Cairo"))
     val uncategorizedLabel = stringResource(R.string.plan_uncategorized)
     val unknownPayeeLabel = stringResource(R.string.plan_unknown_payee)
     val page =
-        remember(budgets, rows, entries, payments, occurrences, categories, payees, currencies, rates, budgetPeriod, anchor, today) {
+        remember(
+            budgets,
+            rows,
+            entries,
+            payments,
+            occurrences,
+            categories,
+            payees,
+            currencies,
+            rates,
+            budgetPeriod,
+            anchor,
+            today,
+            weekStart,
+        ) {
             PlanCalculations.budgets(
                 budgets,
                 rows,
@@ -92,6 +108,7 @@ fun V2PlanScreen(
                 today,
                 uncategorizedLabel,
                 unknownPayeeLabel,
+                weekStart,
             )
         }
     val plannedPage =
@@ -598,6 +615,7 @@ fun V2BudgetForm(
                         rollover,
                         listOfNotNull(if (alert80) "80" else null, if (alert100) "100" else null).joinToString(","),
                         false,
+                        LocalDate.now(java.time.ZoneId.of("Africa/Cairo")).toString(),
                     )
                 scope.launch {
                     repository.saveBudget(entity)

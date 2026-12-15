@@ -197,7 +197,7 @@ class V2WealthViewModel(
         val values =
             ledger.balances.filter { it.accountId in included }.groupBy { it.accountId }.mapValues { (_, rows) ->
                 rows.fold(0L) { sum, row ->
-                    Math.addExact(sum, MoneyMath.baseMinor(row.openingMinor + row.entryMinor, row.decimals, BigDecimal(row.egpPerUnit)))
+                    Math.addExact(sum, row.currentEgpMinor ?: 0L)
                 }
             }
         return V2WealthUiState(

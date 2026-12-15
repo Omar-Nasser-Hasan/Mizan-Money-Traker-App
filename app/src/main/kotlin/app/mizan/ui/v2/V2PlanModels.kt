@@ -22,12 +22,14 @@ import app.mizan.domain.plan.BudgetMath
 import app.mizan.domain.plan.BudgetMathInput
 import app.mizan.domain.plan.BudgetPeriod
 import app.mizan.domain.plan.BudgetStatus
+import app.mizan.domain.plan.DEFAULT_WEEK_START
 import app.mizan.domain.plan.Frequency
 import app.mizan.domain.plan.OutlookMath
 import app.mizan.domain.plan.Recurrence
 import app.mizan.domain.plan.RecurrenceEngine
 import app.mizan.domain.plan.Rollover
 import app.mizan.domain.plan.budgetWindow
+import app.mizan.domain.plan.carryWindow
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -94,6 +96,7 @@ internal object PlanCalculations {
         currencies: List<CurrencyEntity>,
         rates: List<FxRateEntity>,
         today: LocalDate,
+        weekStart: Int = DEFAULT_WEEK_START,
     ): List<BudgetCardData> =
         BudgetPeriod.entries
             .flatMap { period ->
@@ -113,6 +116,7 @@ internal object PlanCalculations {
                         today,
                         "",
                         "",
+                        weekStart,
                     ).cards
             }.filter { today in it.windowStart..it.windowEnd }
             .sortedWith(
@@ -134,6 +138,7 @@ internal object PlanCalculations {
         today: LocalDate,
         uncategorizedLabel: String,
         unknownPayeeLabel: String,
+        weekStart: Int = DEFAULT_WEEK_START,
     ): BudgetsPageData {
         val entryAccounts = entries.groupBy { it.txnId }
         val categoryNames = categories.associate { it.id to it.name }
@@ -145,9 +150,15 @@ internal object PlanCalculations {
                     runCatching {
                         val window =
                             if (period == BudgetPeriod.ONE_TIME) {
-                                budgetWindow(period, anchor, budget.startDate?.let(LocalDate::parse), budget.endDate?.let(LocalDate::parse))
+                                budgetWindow(
+                                    period,
+                                    anchor,
+                                    weekStart,
+                                    budget.startDate?.let(LocalDate::parse),
+                                    budget.endDate?.let(LocalDate::parse),
+                                )
                             } else {
-                                budgetWindow(period, anchor)
+                                budgetWindow(period, anchor, weekStart)
                             }
                         val ids =
                             budget.scopeIds
@@ -164,12 +175,9 @@ internal object PlanCalculations {
                             }
                         }
                         val currentThrough = today.coerceIn(window.start, window.end)
+                        val rollover = Rollover.valueOf(budget.rollover)
                         val priorWindow =
-                            if (period == BudgetPeriod.ONE_TIME) {
-                                null
-                            } else {
-                                budgetWindow(period, window.start.minusDays(1))
-                            }
+                            carryWindow(period, rollover, window.start, LocalDate.parse(budget.createdAt), weekStart)
 
                         fun spend(
                             start: LocalDate,
@@ -214,9 +222,10 @@ internal object PlanCalculations {
                                 BudgetMathInput(
                                     budget.limitMinor,
                                     spent,
-                                    budget.limitMinor,
+                                    // Without a full earlier period there is nothing to carry.
+                                    if (priorWindow == null) 0L else budget.limitMinor,
                                     previousSpent,
-                                    Rollover.valueOf(budget.rollover),
+                                    rollover,
                                     plannedRemaining,
                                     elapsedDays,
                                     remainingDays,

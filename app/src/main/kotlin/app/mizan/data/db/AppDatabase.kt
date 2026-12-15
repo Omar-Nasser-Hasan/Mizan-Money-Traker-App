@@ -18,7 +18,13 @@ import androidx.room.RoomDatabase
 import androidx.room.Upsert
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import app.mizan.domain.money.MoneyMath
+import app.mizan.domain.plan.BudgetPeriod
+import app.mizan.domain.plan.budgetWindow
 import kotlinx.coroutines.flow.Flow
+import java.math.BigDecimal
+import java.time.LocalDate
+import java.time.ZoneId
 
 @Entity(tableName = "currencies")
 data class CurrencyEntity(
@@ -214,6 +220,8 @@ data class BudgetEntity(
     val rollover: String,
     val alertPcts: String = "80,100",
     val archived: Boolean = false,
+    /** First day a rollover may carry from: a period that began before this date never carries. */
+    @ColumnInfo(defaultValue = "'1970-01-01'") val createdAt: String = "1970-01-01",
 )
 
 @Entity(tableName = "planned_payments", indices = [Index("active"), Index("startDate")])
@@ -299,7 +307,11 @@ data class GoalContributionEntity(
 
 @Entity(
     tableName = "transactions",
-    indices = [Index("bookedDate"), Index(value = ["kind", "bookedDate"]), Index(value = ["categoryId", "bookedDate"]), Index("deletedAt")],
+    indices = [
+        Index(
+            "bookedDate",
+        ), Index(value = ["kind", "bookedDate"]), Index(value = ["categoryId", "bookedDate"]), Index("deletedAt"), Index("replacedById"),
+    ],
 )
 data class TxnEntity(
     @PrimaryKey val id: String,
@@ -318,6 +330,10 @@ data class TxnEntity(
     val updatedAt: Long,
     val deletedAt: Long? = null,
     @ColumnInfo(defaultValue = "0") val isCardPayment: Boolean = false,
+    /** Set on the original of an edit: it is edit history, never listed in Trash and never restored on its own. */
+    val replacedById: String? = null,
+    /** The due date of the planned occurrence this record paid, so Undo and restore can mark it paid again. */
+    val plannedDueDate: String? = null,
 )
 
 @Entity(
@@ -534,7 +550,10 @@ data class DebtRepaymentRow(
     val amountMinor: Long,
 )
 
-/** A current bucket total evaluated with the most recently cached EGP rate. */
+/**
+ * A current bucket total evaluated with the most recently cached EGP rate. A rate that was never fetched or pinned
+ * is null: the bucket then has no EGP value and is left out of every EGP total, never counted 1:1.
+ */
 data class AccountBalanceRow(
     val accountId: String,
     val accountName: String,
@@ -542,9 +561,22 @@ data class AccountBalanceRow(
     val decimals: Int,
     val openingMinor: Long,
     val entryMinor: Long,
-    val egpPerUnit: String,
-    val openingEgpPerUnit: String,
-)
+    val egpPerUnit: String?,
+    val openingEgpPerUnit: String?,
+) {
+    val balanceMinor: Long get() = Math.addExact(openingMinor, entryMinor)
+
+    val hasRate: Boolean get() = egpPerUnit != null
+
+    /** EGP value of [amountMinor] at today's rate, or null when this currency has no rate. */
+    fun egpMinorOrNull(amountMinor: Long): Long? = egpPerUnit?.let { MoneyMath.baseMinor(amountMinor, decimals, BigDecimal(it)) }
+
+    /** EGP value of [amountMinor] at the rate in force on the account's opening date, or null without any rate. */
+    fun openingEgpMinorOrNull(amountMinor: Long): Long? =
+        openingEgpPerUnit?.let { MoneyMath.baseMinor(amountMinor, decimals, BigDecimal(it)) }
+
+    val currentEgpMinor: Long? get() = egpMinorOrNull(balanceMinor)
+}
 
 data class TrashRow(
     val id: String,
@@ -809,6 +841,9 @@ interface PlanningDao {
 
     @Query("SELECT * FROM budgets WHERE archived = 0")
     suspend fun activeBudgets(): List<BudgetEntity>
+
+    @Query("SELECT * FROM budgets WHERE id = :id")
+    suspend fun budget(id: String): BudgetEntity?
 
     @Query("SELECT * FROM planned_payments WHERE active = 1 ORDER BY startDate")
     fun observePlanned(): Flow<List<PlannedPaymentEntity>>
@@ -1325,9 +1360,10 @@ interface LedgerDao {
                b.openingMinor AS openingMinor,
                COALESCE((SELECT SUM(e.amountMinor) FROM entries e JOIN transactions t ON t.id = e.txnId
                          WHERE e.accountId = a.id AND e.currency = b.currency AND t.deletedAt IS NULL), 0) AS entryMinor,
-               COALESCE((SELECT f.egpPerUnit FROM fx_rates f WHERE f.currency = b.currency ORDER BY f.date DESC LIMIT 1), '1') AS egpPerUnit,
-               COALESCE((SELECT f.egpPerUnit FROM fx_rates f WHERE f.currency = b.currency AND f.date <= a.openingDate
-                         ORDER BY f.date DESC LIMIT 1), '1') AS openingEgpPerUnit
+               CASE WHEN b.currency = 'EGP' THEN '1' ELSE (SELECT f.egpPerUnit FROM fx_rates f WHERE f.currency = b.currency ORDER BY f.date DESC LIMIT 1) END AS egpPerUnit,
+               CASE WHEN b.currency = 'EGP' THEN '1' ELSE COALESCE(
+                   (SELECT f.egpPerUnit FROM fx_rates f WHERE f.currency = b.currency AND f.date <= a.openingDate ORDER BY f.date DESC LIMIT 1),
+                   (SELECT f.egpPerUnit FROM fx_rates f WHERE f.currency = b.currency ORDER BY f.date ASC LIMIT 1)) END AS openingEgpPerUnit
         FROM accounts a JOIN account_buckets b ON b.accountId = a.id JOIN currencies c ON c.code = b.currency
         WHERE a.archived = 0 AND a.includeInTotals = 1
         ORDER BY a.sortOrder, a.name, b.currency
@@ -1341,9 +1377,10 @@ interface LedgerDao {
                b.openingMinor AS openingMinor,
                COALESCE((SELECT SUM(e.amountMinor) FROM entries e JOIN transactions t ON t.id = e.txnId
                          WHERE e.accountId = a.id AND e.currency = b.currency AND t.deletedAt IS NULL), 0) AS entryMinor,
-               COALESCE((SELECT f.egpPerUnit FROM fx_rates f WHERE f.currency = b.currency ORDER BY f.date DESC LIMIT 1), '1') AS egpPerUnit,
-               COALESCE((SELECT f.egpPerUnit FROM fx_rates f WHERE f.currency = b.currency AND f.date <= a.openingDate
-                         ORDER BY f.date DESC LIMIT 1), '1') AS openingEgpPerUnit
+               CASE WHEN b.currency = 'EGP' THEN '1' ELSE (SELECT f.egpPerUnit FROM fx_rates f WHERE f.currency = b.currency ORDER BY f.date DESC LIMIT 1) END AS egpPerUnit,
+               CASE WHEN b.currency = 'EGP' THEN '1' ELSE COALESCE(
+                   (SELECT f.egpPerUnit FROM fx_rates f WHERE f.currency = b.currency AND f.date <= a.openingDate ORDER BY f.date DESC LIMIT 1),
+                   (SELECT f.egpPerUnit FROM fx_rates f WHERE f.currency = b.currency ORDER BY f.date ASC LIMIT 1)) END AS openingEgpPerUnit
         FROM accounts a JOIN account_buckets b ON b.accountId = a.id JOIN currencies c ON c.code = b.currency
         WHERE a.archived = 0
         ORDER BY a.sortOrder, a.name, b.currency
@@ -1488,7 +1525,7 @@ interface AssetDao {
 
 @Database(
     entities = [CurrencyEntity::class, FxRateEntity::class, AccountEntity::class, AccountBucketEntity::class, PaymentSourceBalanceEntity::class, TrackerEffectEntity::class, CategoryEntity::class, LabelEntity::class, PayeeEntity::class, InboxDraftEntity::class, IncomeSourceEntity::class, SplitTemplateEntity::class, SplitLineEntity::class, RecordTemplateEntity::class, BudgetEntity::class, PlannedPaymentEntity::class, PlannedOccurrenceEntity::class, DebtEntity::class, BudgetAlertEntity::class, GoalEntity::class, GoalLinkEntity::class, GoalContributionEntity::class, TxnEntity::class, EntryEntity::class, AttachmentEntity::class, RecordLabelEntity::class, AssetEntity::class, AssetTransactionEntity::class, PriceSnapshotEntity::class],
-    version = 17,
+    version = 18,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -1768,5 +1805,114 @@ abstract class AppDatabase : RoomDatabase() {
                     db.execSQL("CREATE INDEX IF NOT EXISTS index_inbox_drafts_reference ON inbox_drafts(reference)")
                 }
             }
+
+        /** Every upgrade, in order: the app and the restore tests open databases through the same list. */
+        val MIGRATIONS: Array<Migration> by lazy {
+            arrayOf(
+                MIGRATION_1_2,
+                MIGRATION_2_3,
+                MIGRATION_3_4,
+                MIGRATION_4_5,
+                MIGRATION_5_6,
+                MIGRATION_6_7,
+                MIGRATION_7_8,
+                MIGRATION_8_9,
+                MIGRATION_9_10,
+                MIGRATION_10_11,
+                MIGRATION_11_12,
+                MIGRATION_12_13,
+                MIGRATION_13_14,
+                MIGRATION_14_15,
+                MIGRATION_15_16,
+                MIGRATION_16_17,
+                MIGRATION_17_18,
+            )
+        }
+
+        val MIGRATION_17_18 =
+            object : Migration(17, 18) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE budgets ADD COLUMN createdAt TEXT NOT NULL DEFAULT '1970-01-01'")
+                    backfillBudgetCreatedAt(db, LocalDate.now(ZoneId.of("Africa/Cairo")))
+                    db.execSQL("ALTER TABLE transactions ADD COLUMN replacedById TEXT")
+                    db.execSQL("ALTER TABLE transactions ADD COLUMN plannedDueDate TEXT")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS index_transactions_replacedById ON transactions(replacedById)")
+                    backfillReplacedOriginals(db)
+                }
+            }
+
+        /**
+         * An edit used to leave its original in Trash, deleted within moments of the replacement being created. A trashed record
+         * is marked as replaced only when an active record of the same kind was created within 5 seconds of its deletion.
+         * Only hides it from Trash; nothing is deleted.
+         */
+        private fun backfillReplacedOriginals(db: SupportSQLiteDatabase) {
+            val trashed = mutableListOf<Triple<String, String, Long>>()
+            db.query("SELECT id, kind, deletedAt FROM transactions WHERE deletedAt IS NOT NULL").use { cursor ->
+                while (cursor.moveToNext()) trashed += Triple(cursor.getString(0), cursor.getString(1), cursor.getLong(2))
+            }
+            trashed.forEach { (id, kind, deletedAt) ->
+                val replacement =
+                    db
+                        .query(
+                            "SELECT id FROM transactions WHERE deletedAt IS NULL AND kind = ? AND createdAt BETWEEN ? AND ? " +
+                                "ORDER BY ABS(createdAt - ?), id LIMIT 1",
+                            arrayOf<Any>(kind, deletedAt - REPLACED_WINDOW_MS, deletedAt + REPLACED_WINDOW_MS, deletedAt),
+                        ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+                if (replacement != null) db.execSQL("UPDATE transactions SET replacedById = ? WHERE id = ?", arrayOf(replacement, id))
+            }
+        }
+
+        private const val REPLACED_WINDOW_MS = 5_000L
+
+        /**
+         * A budget starts carrying from the period of its earliest matching expense, or from today when it has none.
+         * The week start setting lives in DataStore, which a migration cannot read, so weekly budgets use Saturday.
+         */
+        private fun backfillBudgetCreatedAt(
+            db: SupportSQLiteDatabase,
+            today: LocalDate,
+        ) {
+            val budgets = mutableListOf<List<String?>>()
+            db.query("SELECT id, scope, scopeIds, period, startDate FROM budgets").use { cursor ->
+                while (cursor.moveToNext()) {
+                    budgets += List(5) { cursor.getString(it) }
+                }
+            }
+            budgets.forEach { (id, scope, scopeIds, period, startDate) ->
+                val ids = scopeIds.orEmpty().split(',').filter(String::isNotBlank)
+                val marks = ids.joinToString(",") { "?" }
+                val (sql, args) =
+                    when {
+                        scope == "ACCOUNT" -> {
+                            "SELECT MIN(t.bookedDate) FROM transactions t JOIN entries e ON e.txnId = t.id " +
+                                "WHERE t.deletedAt IS NULL AND t.kind = 'EXPENSE' AND e.accountId IN ($marks)" to ids
+                        }
+
+                        scope == "CATEGORY" -> {
+                            "SELECT MIN(bookedDate) FROM transactions WHERE deletedAt IS NULL AND kind = 'EXPENSE' AND categoryId IN ($marks)" to
+                                ids
+                        }
+
+                        else -> {
+                            "SELECT MIN(bookedDate) FROM transactions WHERE deletedAt IS NULL AND kind = 'EXPENSE'" to emptyList()
+                        }
+                    }
+                val earliest =
+                    if (scope != "ALL" && ids.isEmpty()) {
+                        null
+                    } else {
+                        db.query(sql, args.toTypedArray()).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+                    }
+                val budgetPeriod = BudgetPeriod.valueOf(requireNotNull(period))
+                val createdAt =
+                    when {
+                        budgetPeriod == BudgetPeriod.ONE_TIME -> startDate ?: today.toString()
+                        earliest == null -> today.toString()
+                        else -> budgetWindow(budgetPeriod, LocalDate.parse(earliest)).start.toString()
+                    }
+                db.execSQL("UPDATE budgets SET createdAt = ? WHERE id = ?", arrayOf(createdAt, id))
+            }
+        }
     }
 }

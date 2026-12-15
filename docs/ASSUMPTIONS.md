@@ -238,3 +238,10 @@
 - Export and import file column headers, the Mizan Import manifest names, XLSX sheet names, the PDF export title and the stats image watermark are file-format identifiers and brand text, not UI, and stay English. Default account names (Essential, Fun, Investment) and stored notes ("Existing holding purchase", "Initial deposit", "Transfer fee") are data, not UI strings.
 - Display labels that are also logic keys (bottom navigation, Stats pages, Plan and Wealth tabs, filter chips) keep their English constant for the logic and show a separate string resource.
 - A notification for a budget alert shows amounts through the same formatter as the app, in EGP major units. Before, it printed minor units with the words "EGP minor".
+
+## Area 1 fixes
+
+- **Budget start date.** A rollover carries only from a full period that began on or after the budget's `createdAt`, so a budget created mid-month has no carry until the month after the next full one. The v18 migration sets an existing budget's `createdAt` to the start of the period of its earliest matching expense (today when none; a one-time budget uses its start date). The week start is a DataStore setting a migration cannot read, so weekly budgets use Saturday for that backfill.
+- **Months are calendar months** for budgets and for the previous-period comparison (a month-to-date is compared with the same number of days from the 1st of the month before, clamped to its length).
+- **A currency with no rate ever** has no EGP value: it is excluded from totals and shown with "No rate". The opening rate falls back to the earliest known rate, else the bucket is excluded from opening-balance series.
+- **Replaced originals.** v18 marks a trashed record as replaced when an active record of the same kind was created within 5 seconds of its deletion (what an edit used to leave behind). This only hides it from Trash.

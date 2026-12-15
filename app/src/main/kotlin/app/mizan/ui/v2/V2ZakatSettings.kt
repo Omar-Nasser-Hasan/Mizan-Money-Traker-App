@@ -94,9 +94,7 @@ fun V2ZakatScreen(
                 val kinds = accounts.associate { it.id to it.type }
                 val byAccount =
                     balances.groupBy { it.accountId }.mapValues { (_, rows) ->
-                        rows.sumOf {
-                            MoneyMath.baseMinor(Math.addExact(it.openingMinor, it.entryMinor), it.decimals, BigDecimal(it.egpPerUnit))
-                        }
+                        rows.sumOf { it.currentEgpMinor ?: 0L }
                     }
                 val cash =
                     byAccount.filterKeys { kinds[it] != "CREDIT_CARD" }.values.sum() +

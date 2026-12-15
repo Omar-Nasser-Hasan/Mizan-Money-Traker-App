@@ -3,6 +3,7 @@ package app.mizan.domain.plan
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -100,5 +101,57 @@ class PlanningTest {
             )
 
         assertEquals(listOf("2026-04-17", "2026-04-24", "2026-05-01", "2026-05-08"), dates.map(LocalDate::toString))
+    }
+
+    @Test fun forecast_multiplies_before_dividing_and_rounds_half_up() {
+        val result = BudgetMath.calculate(BudgetMathInput(limitMinor = 5_000, spentMinor = 100, elapsedDays = 3, remainingDays = 27))
+
+        assertEquals(1_000L, result.forecastMinor)
+    }
+
+    @Test fun weekly_budget_window_follows_the_week_start_setting() {
+        val wednesday = LocalDate.of(2026, 10, 7)
+
+        assertEquals(
+            BudgetWindow(LocalDate.of(2026, 10, 5), LocalDate.of(2026, 10, 11)),
+            budgetWindow(BudgetPeriod.WEEKLY, wednesday, weekStart = 1),
+        )
+        assertEquals(
+            BudgetWindow(LocalDate.of(2026, 10, 4), LocalDate.of(2026, 10, 10)),
+            budgetWindow(BudgetPeriod.WEEKLY, wednesday, weekStart = 7),
+        )
+        assertEquals(BudgetWindow(LocalDate.of(2026, 10, 3), LocalDate.of(2026, 10, 9)), budgetWindow(BudgetPeriod.WEEKLY, wednesday))
+    }
+
+    @Test fun a_new_rollover_budget_carries_nothing_until_a_full_period_after_it_was_created() {
+        val created = LocalDate.of(2026, 10, 12)
+
+        assertNull(carryWindow(BudgetPeriod.MONTHLY, Rollover.UNDER, LocalDate.of(2026, 10, 1), created))
+        assertNull(carryWindow(BudgetPeriod.MONTHLY, Rollover.UNDER, LocalDate.of(2026, 11, 1), created))
+        assertEquals(
+            BudgetWindow(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30)),
+            carryWindow(BudgetPeriod.MONTHLY, Rollover.UNDER, LocalDate.of(2026, 12, 1), created),
+        )
+    }
+
+    @Test fun a_budget_created_on_the_first_carries_from_the_next_period() {
+        assertEquals(
+            BudgetWindow(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31)),
+            carryWindow(BudgetPeriod.MONTHLY, Rollover.BOTH, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 10, 1)),
+        )
+    }
+
+    @Test fun no_rollover_and_one_time_budgets_never_carry() {
+        val long = LocalDate.of(1970, 1, 1)
+
+        assertNull(carryWindow(BudgetPeriod.MONTHLY, Rollover.NONE, LocalDate.of(2026, 11, 1), long))
+        assertNull(carryWindow(BudgetPeriod.ONE_TIME, Rollover.UNDER, LocalDate.of(2026, 11, 1), long))
+    }
+
+    @Test fun effective_limit_carries_only_what_the_rollover_allows() {
+        assertEquals(15_000L, BudgetMath.effectiveLimit(10_000, Rollover.UNDER, 10_000, 5_000))
+        assertEquals(10_000L, BudgetMath.effectiveLimit(10_000, Rollover.UNDER, 10_000, 15_000))
+        assertEquals(5_000L, BudgetMath.effectiveLimit(10_000, Rollover.BOTH, 10_000, 15_000))
+        assertEquals(10_000L, BudgetMath.effectiveLimit(10_000, Rollover.NONE, 10_000, 5_000))
     }
 }

@@ -73,6 +73,7 @@ import app.mizan.domain.assets.AssetValuation
 import app.mizan.domain.assets.AverageCost
 import app.mizan.domain.money.MoneyMath
 import app.mizan.domain.plan.BudgetStatus
+import app.mizan.domain.plan.DEFAULT_WEEK_START
 import app.mizan.domain.plan.Frequency
 import app.mizan.domain.plan.Recurrence
 import app.mizan.domain.plan.RecurrenceEngine
@@ -83,6 +84,7 @@ import app.mizan.domain.stats.HomeDebtValue
 import app.mizan.domain.stats.HomeSummary
 import app.mizan.domain.stats.HomeSummaryCalculator
 import app.mizan.domain.stats.Period
+import app.mizan.domain.stats.PeriodShape
 import app.mizan.domain.stats.StatKind
 import app.mizan.domain.stats.StatPeriods
 import app.mizan.domain.stats.StatRecord
@@ -116,6 +118,7 @@ fun V2HomeScreen(
     val prices by remember(repository) { repository.observeLatestPrices() }.collectAsStateWithLifecycle(emptyList())
     val currencies by remember(repository) { repository.observeCurrencies() }.collectAsStateWithLifecycle(emptyList())
     val rates by remember(repository) { repository.observeLatestFxRates() }.collectAsStateWithLifecycle(emptyList())
+    val weekStart by remember(repository) { repository.observeWeekStart() }.collectAsStateWithLifecycle(DEFAULT_WEEK_START)
     val budgets by remember(repository) { repository.observeBudgets() }.collectAsStateWithLifecycle(emptyList())
     val planned by remember(repository) { repository.observePlannedPayments() }.collectAsStateWithLifecycle(emptyList())
     val occurrences by remember(repository) { repository.observePlannedOccurrences() }.collectAsStateWithLifecycle(emptyList())
@@ -141,6 +144,7 @@ fun V2HomeScreen(
         debts,
         debtRepayments,
         today,
+        weekStart,
     ) {
         renderedRecordCount = -1
         value =
@@ -162,6 +166,7 @@ fun V2HomeScreen(
                     debtRepayments,
                     entries,
                     occurrences,
+                    weekStart,
                 )
             }
         renderedRecordCount = if (accounts.isNotEmpty() && balanceRows.isNotEmpty()) records.size else -1
@@ -434,7 +439,13 @@ private fun AccountsCarousel(
                     androidx.compose.material3.Text(account.name, style = MzTypography.title)
                     AmountText(accountBuckets.sumOf { it.egpMinor }, "EGP", hideAmounts = hideAmounts)
                     MzChipRow {
-                        accountBuckets.forEach { MzChip(it.currency, false, {}) }
+                        accountBuckets.forEach {
+                            MzChip(
+                                if (it.hasRate) it.currency else "${it.currency} · ${stringResource(R.string.no_rate)}",
+                                false,
+                                {},
+                            )
+                        }
                     }
                 }
             }
@@ -611,6 +622,7 @@ private fun changeText(
 private data class AccountBucket(
     val currency: String,
     val egpMinor: Long,
+    val hasRate: Boolean,
 )
 
 private data class UpcomingHomeItem(
@@ -650,14 +662,12 @@ private data class HomeUiData(
             debtRepayments: List<DebtRepaymentRow>,
             entries: List<StatsEntryRow>,
             occurrences: List<PlannedOccurrenceEntity>,
+            weekStart: Int,
         ): HomeUiData {
             val accountBuckets =
                 balanceRows.groupBy { it.accountId }.mapValues { (_, values) ->
                     values.map {
-                        AccountBucket(
-                            it.currency,
-                            MoneyMath.baseMinor(it.openingMinor + it.entryMinor, it.decimals, BigDecimal(it.egpPerUnit)),
-                        )
+                        AccountBucket(it.currency, it.currentEgpMinor ?: 0L, it.hasRate)
                     }
                 }
             val statRows =
@@ -694,10 +704,21 @@ private data class HomeUiData(
                                 LocalDate.parse(it.bookedDate) in month.start..month.end
                         }.sumOf { abs(it.baseMinor) },
                     month,
-                    StatPeriods.previous(month),
+                    StatPeriods.previous(month, PeriodShape.MONTH),
                     Period(today.minusDays(29), today),
                 )
-            val homeBudgets = PlanCalculations.homeBudgets(budgets, rows, entries, planned, occurrences, currencies, rates, today)
+            val homeBudgets =
+                PlanCalculations.homeBudgets(
+                    budgets,
+                    rows,
+                    entries,
+                    planned,
+                    occurrences,
+                    currencies,
+                    rates,
+                    today,
+                    weekStart,
+                )
             val upcoming = upcoming(planned, debts, today, currencies, rates, debtRepayments)
             val gold = prices.firstOrNull { it.key == "GOLD_24K" }
             val age = gold?.let { ((Instant.now().toEpochMilli() - it.asOf).coerceAtLeast(0L) / 3_600_000L) }

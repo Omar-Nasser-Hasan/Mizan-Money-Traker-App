@@ -68,18 +68,37 @@ fun compare(
     return Change(current, previous, percent, signFlip)
 }
 
+/** What a period is, because the previous one depends on it and not on the date it happens to start. */
+enum class PeriodShape { DAY, WEEK, MONTH, YEAR, CUSTOM }
+
 object StatPeriods {
-    fun previous(period: Period): Period {
+    /** The same elapsed length, starting on the first day of the period before (SPEC 7.0). */
+    fun previous(
+        period: Period,
+        shape: PeriodShape,
+    ): Period {
         val length = period.days.toLong()
-        if (period.start.dayOfMonth == 1) {
-            val previousMonth = period.start.minusMonths(1).withDayOfMonth(1)
-            return Period(
-                previousMonth,
-                minOf(previousMonth.plusDays(length - 1), previousMonth.withDayOfMonth(previousMonth.lengthOfMonth())),
-            )
+        return when (shape) {
+            PeriodShape.MONTH -> {
+                val start = period.start.minusMonths(1).withDayOfMonth(1)
+                Period(start, minOf(start.plusDays(length - 1), start.withDayOfMonth(start.lengthOfMonth())))
+            }
+
+            PeriodShape.YEAR -> {
+                val start = period.start.minusYears(1).withDayOfYear(1)
+                Period(start, minOf(start.plusDays(length - 1), start.withDayOfYear(start.lengthOfYear())))
+            }
+
+            PeriodShape.WEEK -> {
+                val start = period.start.minusWeeks(1)
+                Period(start, start.plusDays(length - 1))
+            }
+
+            PeriodShape.DAY, PeriodShape.CUSTOM -> {
+                val end = period.start.minusDays(1)
+                Period(end.minusDays(length - 1), end)
+            }
         }
-        val end = period.start.minusDays(1)
-        return Period(end.minusDays(length - 1), end)
     }
 
     fun lastYear(period: Period): Period = Period(period.start.minusYears(1), period.end.minusYears(1))

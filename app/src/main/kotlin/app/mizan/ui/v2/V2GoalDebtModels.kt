@@ -36,6 +36,8 @@ internal data class GoalCardData(
     val sources: List<GoalSourceValue>,
     val monthsBehind: Long,
     val estimatedFinish: LocalDate?,
+    /** A linked account or asset has no rate or price yet, so its value counts as 0 and progress may be higher. */
+    val incomplete: Boolean = false,
 )
 
 internal data class DebtCardData(
@@ -70,11 +72,12 @@ internal object GoalDebtCalculations {
         today: LocalDate,
         cashFlows: List<StatsEntryRow> = emptyList(),
     ): List<GoalCardData> {
+        val incompleteSources = mutableSetOf<String>()
         val accountValues =
             accounts.associate {
                 it.id to
                     balances.filter { row -> row.accountId == it.id }.sumOf { row ->
-                        convert(Math.addExact(row.openingMinor, row.entryMinor), row.currency, row.decimals, row.egpPerUnit)
+                        row.currentEgpMinor ?: 0L.also { _ -> incompleteSources += "account:${it.id}" }
                     }
             }
         val assetValues =
@@ -98,8 +101,19 @@ internal object GoalDebtCalculations {
                     )
                 val key = if (asset.type == "GOLD") "GOLD_${asset.symbolOrKarats.uppercase()}" else "MANUAL:${asset.id}"
                 val price = prices.firstOrNull { it.key == key }
+                val priceRate =
+                    price?.let {
+                        if (it.currency ==
+                            "EGP"
+                        ) {
+                            "1"
+                        } else {
+                            rates.filter { r -> r.currency == it.currency }.maxByOrNull { r -> r.date }?.egpPerUnit
+                        }
+                    }
                 val value =
-                    if (price == null) {
+                    if (price == null || priceRate == null) {
+                        incompleteSources += "asset:${asset.id}"
                         0L
                     } else {
                         val decimals = currencies.firstOrNull { it.code == price.currency }?.decimals ?: 2
@@ -110,18 +124,7 @@ internal object GoalDebtCalculations {
                                 decimals,
                                 BigDecimal(asset.resaleDeductionPct),
                             )
-                        convert(
-                            quote,
-                            price.currency,
-                            decimals,
-                            if (price.currency ==
-                                "EGP"
-                            ) {
-                                "1"
-                            } else {
-                                rates.firstOrNull { it.currency == price.currency }?.egpPerUnit ?: "0"
-                            },
-                        )
+                        convert(quote, price.currency, decimals, priceRate)
                     }
                 asset.id to value
             }
@@ -262,7 +265,7 @@ internal object GoalDebtCalculations {
                         0L
                     }
                 }
-            GoalCardData(goal, progress, sources, monthsBehind, eta)
+            GoalCardData(goal, progress, sources, monthsBehind, eta, sources.any { it.key in incompleteSources })
         }
     }
 
