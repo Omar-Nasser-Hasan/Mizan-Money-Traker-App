@@ -160,3 +160,13 @@
 - Investment records and asset purchases take money out of Cash or Bank (a card purchase raises Card owed) and sales put it back. They are never expenses. Changing an expense to Investment does not return money to the tracker.
 - Buy and Sell have a Cash/Bank/Card selector (no Card on a sale), preselected from the account type: Cash accounts as Cash, card accounts as Card, everything else as Bank.
 - Accounts created after the upgrade join Cash/Bank/Card reconciliation automatically when included in totals and of a type the 13→14 migration opted in (Cash, Bank, eWallet, Savings, Credit Card). Saving an account again keeps the stored flag.
+
+## Debt delete and restore
+
+- Deleting a debt offers two choices: delete the debt and its records, or keep the records without the debt. Both offer Undo.
+- Records deleted with a debt share one deletion time. Restoring any of a deleted debt's records from Trash restores the debt, that record and every record with the latest deletion time; records deleted on their own earlier stay in Trash.
+- Keeping the records unlinks all of the debt's records, including ones already in Trash.
+- A debt is closed when repayments reach the principal and open otherwise; deleting or restoring a repayment recalculates this.
+- A debt that has no lending or borrowing record (imported, or its record was deleted) gets none when saved again.
+- The booked rate and time of a debt stay unless its currency or date changes.
+- An account's default currency applies when the user picks the account. It never replaces the currency of a record being edited or a planned payment being opened.

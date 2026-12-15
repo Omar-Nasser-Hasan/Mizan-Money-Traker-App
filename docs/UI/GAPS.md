@@ -50,8 +50,6 @@
 
 Line numbers are as of the commit "Prove Step 2b rules and note follow-ups".
 
-- Step 2c: the planned-payment (`V2EntryScreen.kt:249`) and edit (`V2EntryScreen.kt:265`) load effects set the account and the currency together, so choosing a different account resets the currency to that account's default.
-- Step 2c: 2 decimals are assumed before currencies load at `V2DebtScreens.kt:181`, `:265`, `:275` (also `:138` and `:162` for display) and `V2PlanScreens.kt:603`.
 - Step 2c: currency decimals come from fixed lists, not the currencies table: `SmsParser.kt:241`, `VoiceParser.kt:52`, `VoiceDraftPoster.kt:26`, `MizanImport.kt:271`, `WalletCsvImporter.kt:124` and the Stats source balances (`V2StatsScreen.kt:485`).
 - Step 2c: loose parsing remains for import quantity and unit price (`MizanImport.kt:124-125`) and onboarding percentages (`OnboardingSetup.kt:62`).
 - Step 2c, owner decision pending: a Wallet float artifact such as `1047.6099999999999`, or extra trailing zeros, is rejected and blocks the whole all-or-nothing import.

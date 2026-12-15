@@ -531,7 +531,7 @@ class P15QualityInstrumentedTest {
             }
 
             "new-debt", "edit-debt" -> {
-                V2DebtForm(repository, if (name == "edit-debt") "debt" else null, {}, {})
+                V2DebtForm(repository, if (name == "edit-debt") "debt" else null, {}, {}, onDeleted = {})
             }
 
             "wealth" -> {

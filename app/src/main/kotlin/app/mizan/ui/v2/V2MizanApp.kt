@@ -16,8 +16,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -61,6 +63,9 @@ fun v2MizanApp(
     var selectedStatsPage by rememberSaveable { mutableStateOf("Cash flow") }
     var selectedStatsCategory by rememberSaveable { mutableStateOf<String?>(null) }
     var wealthActionsExpanded by rememberSaveable { mutableStateOf(false) }
+    val debtDeletedWithRecords = stringResource(R.string.debt_deleted_with_records)
+    val debtDeletedRecordsKept = stringResource(R.string.debt_deleted_records_kept)
+    val debtDeleteUndo = stringResource(R.string.debt_delete_undo)
     val preferences by repository.settings.snapshots.collectAsStateWithLifecycle(
         app.mizan.data.settings
             .SettingsSnapshot(),
@@ -294,10 +299,24 @@ fun v2MizanApp(
             Box(Modifier.padding(padding)) { V2DebtsScreen(repository, hideAmounts) { navigation = navigation.navigate(it) } }
         } else if (activeRoute == V2Route.NewDebt || activeRoute is V2Route.EditDebt) {
             Box(Modifier.padding(padding)) {
-                V2DebtForm(repository, (activeRoute as? V2Route.EditDebt)?.id, hideAmounts = hideAmounts, onSaved = {
-                    navigation =
-                        navigation.back()
-                }, onBack = { navigation = navigation.back() })
+                V2DebtForm(
+                    repository,
+                    (activeRoute as? V2Route.EditDebt)?.id,
+                    hideAmounts = hideAmounts,
+                    onSaved = { navigation = navigation.back() },
+                    onBack = { navigation = navigation.back() },
+                    onDeleted = { undo ->
+                        navigation = navigation.back()
+                        scope.launch {
+                            val message = if (undo.keptRecords) debtDeletedRecordsKept else debtDeletedWithRecords
+                            if (snackbarHostState.showSnackbar(message, debtDeleteUndo, duration = SnackbarDuration.Long) ==
+                                SnackbarResult.ActionPerformed
+                            ) {
+                                repository.undoDeleteDebt(undo)
+                            }
+                        }
+                    },
+                )
             }
         } else if (activeRoute == V2Route.NewBudget || activeRoute is V2Route.EditBudget) {
             Box(Modifier.padding(padding)) {

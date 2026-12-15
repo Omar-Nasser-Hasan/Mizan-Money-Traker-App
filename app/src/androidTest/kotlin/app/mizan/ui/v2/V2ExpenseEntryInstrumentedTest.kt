@@ -23,6 +23,8 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.mizan.data.db.FxRateEntity
+import app.mizan.data.db.PlannedPaymentEntity
 import app.mizan.data.repository.MizanRepository
 import app.mizan.di.RepositoryEntryPoint
 import app.mizan.domain.ledger.ExpenseRequest
@@ -192,10 +194,10 @@ class V2ExpenseEntryInstrumentedTest {
         compose.waitUntil(timeoutMillis = 10_000) {
             compose.onAllNodesWithText(accountName).fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Debit card").performScrollTo().performClick()
-        compose.onNodeWithText("1", substring = false, useUnmergedTree = true).performScrollTo().performClick()
-        compose.onNodeWithText("Groceries", substring = false, useUnmergedTree = true).performScrollTo().performClick()
-        compose.onNodeWithText("Save", substring = false, useUnmergedTree = true).performScrollTo().performClick()
+        tapInList("Debit card")
+        tapInList("1")
+        tapInList("Groceries")
+        tapInList("Save")
         compose.waitUntil(timeoutMillis = 10_000) { completed.get() == 1 }
 
         val totals = runBlocking { repository.observePaymentSourceBalances().first()!! }
@@ -421,6 +423,104 @@ class V2ExpenseEntryInstrumentedTest {
             },
         )
     }
+
+    @Test
+    fun editing_a_record_keeps_its_currency_instead_of_the_account_default() {
+        val (account, original) =
+            runBlocking {
+                val account = twoCurrencyAccount()
+                val posting =
+                    LedgerService().postExpense(
+                        ExpenseRequest(account, "USD", 500, 2, BigDecimal("50"), "groceries", Instant.now(), today()),
+                    )
+                repository.post(posting)
+                account to posting.transaction.id
+            }
+        val completed = AtomicInteger()
+        compose.setContent {
+            MizanTheme {
+                V2EntryScreen(repository, "EXPENSE", account, false, editTransactionId = original, onDone = { completed.incrementAndGet() })
+            }
+        }
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithContentDescription("− USD 5.00", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        tapInList("Save")
+        compose.waitUntil(timeoutMillis = 10_000) { completed.get() == 1 }
+
+        assertEquals(listOf("USD" to -500L), runBlocking { entriesOf(account) })
+    }
+
+    @Test
+    fun a_planned_payment_keeps_its_currency_instead_of_the_account_default() {
+        val (account, planned) =
+            runBlocking {
+                val account = twoCurrencyAccount()
+                database.fxRateDao().upsertAll(listOf(FxRateEntity("2026-01-01", "USD", "50", "TEST", 1)))
+                val id = "planned-usd-${UUID.randomUUID()}"
+                repository.savePlannedPayment(
+                    PlannedPaymentEntity(
+                        id,
+                        "EXPENSE",
+                        "USD subscription",
+                        "groceries",
+                        account,
+                        null,
+                        "USD",
+                        700,
+                        null,
+                        "CASH",
+                        "MONTHLY",
+                        1,
+                        today().toString(),
+                        null,
+                        0,
+                    ),
+                )
+                account to id
+            }
+        val completed = AtomicInteger()
+        compose.setContent {
+            MizanTheme {
+                V2EntryScreen(repository, "EXPENSE", account, false, plannedPaymentId = planned, onDone = { completed.incrementAndGet() })
+            }
+        }
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithContentDescription("− USD 7.00", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        tapInList("Save")
+        compose.waitUntil(timeoutMillis = 10_000) { completed.get() == 1 }
+
+        assertEquals(listOf("USD" to -700L), runBlocking { entriesOf(account) })
+    }
+
+    /** Entry is a lazy list: a row below the fold does not exist until the list scrolls to it. */
+    private fun tapInList(text: String) {
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text))
+        compose.onNodeWithText(text, useUnmergedTree = true).performClick()
+    }
+
+    private suspend fun twoCurrencyAccount(): String =
+        repository.saveAccount(
+            name = "Two currencies ${UUID.randomUUID()}",
+            type = "CASH",
+            color = "#F2B84B",
+            icon = "wallet",
+            currency = "EGP",
+            openingMinor = 0,
+            buckets = mapOf("EGP" to 0L, "USD" to 0L),
+        )
+
+    private suspend fun entriesOf(account: String): List<Pair<String, Long>> =
+        database
+            .ledgerDao()
+            .observeRecent(100)
+            .first()
+            .filter { it.accountId == account }
+            .map { database.ledgerDao().entriesForTransaction(it.id).single() }
+            .map { it.currency to it.amountMinor }
+
+    private fun today() = LocalDate.now(ZoneId.of("Africa/Cairo"))
 
     @Test
     fun cancel_edit_keeps_the_original_record_and_does_not_create_trash() {

@@ -1,5 +1,17 @@
 # Changelog
 
+## Debt save, delete and restore
+
+- Saving a debt again no longer adds the principal a second time: the old posting's tracker effect is taken back before the new one applies, and the payment method is saved on the record. Saving with no changes moves nothing.
+- Lending, borrowing and repayments ask for Cash or Bank.
+- A debt can be deleted with its records (to Trash, returning what they took) or on its own (records stay, unlinked), with Undo. The form closes at once and a deleted debt cannot be saved again.
+- Restoring one record of a deleted debt from Trash restores the debt and every record deleted with it. Deleting or restoring a repayment reopens or closes the debt.
+- A deleted or closed debt no longer appears under upcoming on Home.
+- Editing a record or opening a planned payment keeps its currency instead of the account's default.
+- Debt, budget and planned-payment forms use the currency's real decimals and cannot save until they are loaded.
+- Removed the Remind button from debt cards. Due-date debt reminders are unchanged.
+- The debt form's currency choices scroll instead of clipping, and its settlement accounts include ones excluded from totals.
+
 ## Stored tracker effects and Room v17
 
 - Each record now stores what it changed in Cash, Bank and Card owed, and delete, Undo, Trash restore and edit reverse exactly that. Records made before this upgrade are untracked and reverse nothing.

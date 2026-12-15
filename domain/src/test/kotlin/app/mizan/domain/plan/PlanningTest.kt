@@ -76,6 +76,8 @@ class PlanningTest {
         assertEquals(600, DebtBalance(1_000, 400).outstandingMinor)
         assertFalse(DebtBalance(1_000, 400).isClosed)
         assertTrue(DebtBalance(1_000, 1_500).isClosed)
+        assertEquals("ACTIVE", DebtBalance(1_000, 999).status)
+        assertEquals("CLOSED", DebtBalance(1_000, 1_000).status)
     }
 
     @Test fun budget_windows_follow_cairo_calendar_boundaries() {

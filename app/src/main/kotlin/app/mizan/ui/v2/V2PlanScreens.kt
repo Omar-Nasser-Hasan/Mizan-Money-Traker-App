@@ -342,7 +342,11 @@ fun V2BudgetForm(
 ) {
     val categories by remember(repository, "EXPENSE") { repository.observeCategories("EXPENSE") }.collectAsStateWithLifecycle(emptyList())
     val accounts by remember(repository) { repository.observeAccounts() }.collectAsStateWithLifecycle(emptyList())
+    val currencies by remember(repository) { repository.observeCurrencies() }.collectAsStateWithLifecycle(emptyList())
+    // Budget limits are EGP; nothing is read or saved until its decimals are loaded.
+    val egpDecimals = currencies.firstOrNull { it.code == "EGP" }?.decimals
     val scope = rememberCoroutineScope()
+    var loaded by rememberSaveable(budgetId) { mutableStateOf(budgetId == null) }
     var name by rememberSaveable(budgetId) { mutableStateOf("") }
     var budgetScope by rememberSaveable(budgetId) { mutableStateOf("ALL") }
     var scopeIds by rememberSaveable(budgetId) { mutableStateOf(setOf<String>()) }
@@ -362,7 +366,8 @@ fun V2BudgetForm(
     var alert80 by rememberSaveable(budgetId) { mutableStateOf(true) }
     var alert100 by rememberSaveable(budgetId) { mutableStateOf(true) }
     var archived by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(budgetId) {
+    LaunchedEffect(budgetId, egpDecimals) {
+        if (loaded || egpDecimals == null) return@LaunchedEffect
         val existing = budgetId?.let { repository.activeBudgets().firstOrNull { budget -> budget.id == it } } ?: return@LaunchedEffect
         name = existing.name
         budgetScope = existing.scope
@@ -373,15 +378,17 @@ fun V2BudgetForm(
                 .toSet()
         period =
             existing.period
-        amount = BigDecimal.valueOf(existing.limitMinor, 2).toPlainString()
+        amount = BigDecimal.valueOf(existing.limitMinor, egpDecimals).toPlainString()
         start = existing.startDate ?: start
         end =
             existing.endDate ?: end
         rollover = existing.rollover
         alert80 = "80" in existing.alertPcts.split(',')
         alert100 = "100" in existing.alertPcts.split(',')
+        loaded = true
     }
-    val limitResult = EntryCalculator.parse(amount, 2)
+    val limitResult =
+        egpDecimals?.let { EntryCalculator.parse(amount, it) } ?: EntryAmount.Invalid(EntryAmount.Error.EMPTY)
     val cents = (limitResult as? EntryAmount.Valid)?.minor ?: 0L
     val selectedPeriod = BudgetPeriod.valueOf(period)
     val days =
@@ -473,7 +480,7 @@ fun V2BudgetForm(
                 amount,
                 { amount = it },
                 "Limit (EGP)",
-                errorText = amountInputError(limitResult, "EGP", 2),
+                errorText = amountInputError(limitResult, "EGP", egpDecimals ?: 0),
                 masked = hideAmounts,
             )
             AmountLine("Daily allowance", if (days > 0) cents / days else 0, hideAmounts, MzTypography.bodySmall)
@@ -531,7 +538,7 @@ fun V2BudgetForm(
                     repository.saveBudget(entity)
                     onSaved(id)
                 }
-            }, Modifier.fillMaxWidth(), enabled = name.isNotBlank() && cents > 0)
+            }, Modifier.fillMaxWidth(), enabled = loaded && name.isNotBlank() && cents > 0)
             if (budgetId !=
                 null
             ) {
@@ -595,12 +602,15 @@ fun V2PlannedPaymentForm(
     var endDate by rememberSaveable(paymentId) { mutableStateOf("") }
     var lead by rememberSaveable(paymentId) { mutableStateOf("0") }
     var archived by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(paymentId, accounts, currencies, categories, payees) {
+    var loaded by rememberSaveable(paymentId) { mutableStateOf(paymentId == null) }
+    // Loaded once, so later data never overwrites what the user has typed.
+    LaunchedEffect(paymentId, currencies) {
+        if (loaded) return@LaunchedEffect
         val existing = paymentId?.let { repository.activePlannedPayment(it) } ?: return@LaunchedEffect
+        val existingDecimals = currencies.firstOrNull { it.code == existing.currency }?.decimals ?: return@LaunchedEffect
         kind = existing.kind
         name = existing.name
-        amount =
-            BigDecimal.valueOf(existing.amountMinor, currencies.firstOrNull { it.code == existing.currency }?.decimals ?: 2).toPlainString()
+        amount = BigDecimal.valueOf(existing.amountMinor, existingDecimals).toPlainString()
         currency = existing.currency
         accountId = existing.accountId
         targetId = existing.toAccountId.orEmpty()
@@ -614,6 +624,7 @@ fun V2PlannedPaymentForm(
         endDate =
             existing.endDate.orEmpty()
         lead = existing.remindDaysBefore.toString()
+        loaded = true
     }
     LaunchedEffect(accounts) {
         if (accountId.isBlank()) accountId = accounts.firstOrNull()?.id.orEmpty()
@@ -794,7 +805,7 @@ fun V2PlannedPaymentForm(
                     PlanningReminderScheduler.refresh(context)
                     onSaved()
                 }
-            }, Modifier.fillMaxWidth(), enabled = name.isNotBlank() && minor > 0 && accountId.isNotBlank())
+            }, Modifier.fillMaxWidth(), enabled = loaded && name.isNotBlank() && minor > 0 && accountId.isNotBlank())
             if (paymentId !=
                 null
             ) {

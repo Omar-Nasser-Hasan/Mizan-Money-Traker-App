@@ -27,6 +27,7 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,6 +36,20 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+
+/** Every reading is one millisecond later than the last, as two deletes never share a time. */
+private class TickingClock(
+    private var time: Instant,
+) : Clock() {
+    override fun instant(): Instant {
+        time = time.plusMillis(1)
+        return time
+    }
+
+    override fun getZone() = ZoneOffset.UTC
+
+    override fun withZone(zone: java.time.ZoneId): Clock = this
+}
 
 /** What each repository path does to the Cash, Bank and Card owed tracker, on a real Room database. */
 @RunWith(AndroidJUnit4::class)
@@ -70,7 +85,7 @@ class TrackerRepositoryTest {
                     },
                     ApplicationProvider.getApplicationContext(),
                     OkHttpClient(),
-                    Clock.fixed(now, ZoneOffset.UTC),
+                    TickingClock(now),
                 )
             database.currencyDao().upsertAll(listOf(CurrencyEntity("EGP", "Pound", "EGP", 2, true)))
             listOf("CASH", "BANK", "CREDIT_CARD", "INVESTMENT").forEach { type ->
@@ -338,6 +353,141 @@ class TrackerRepositoryTest {
             assertBalances(100_000, 200_000, 50_000)
             assertEquals(null, database.ledgerDao().findDebtOrigin("imported"))
         }
+
+    @Test
+    fun deletingADebtWithItsRecordsReturnsWhatTheyTookAndUndoPutsItBack() =
+        runBlocking {
+            val id = lendAndRepay()
+            assertBalances(97_000, 200_000, 50_000)
+
+            val undo = requireNotNull(repository.deleteDebt(id, keepRecords = false))
+
+            assertBalances(100_000, 200_000, 50_000)
+            assertEquals("DELETED", status(id))
+            assertEquals(
+                0,
+                database
+                    .ledgerDao()
+                    .observeRecent(10)
+                    .first()
+                    .size,
+            )
+            assertEquals(null, repository.deleteDebt(id, keepRecords = false))
+
+            repository.undoDeleteDebt(undo)
+
+            assertBalances(97_000, 200_000, 50_000)
+            assertEquals("ACTIVE", status(id))
+            assertEquals(
+                2,
+                database
+                    .ledgerDao()
+                    .observeRecent(10)
+                    .first()
+                    .size,
+            )
+        }
+
+    @Test
+    fun deletingADebtButKeepingItsRecordsUnlinksThemAndMovesNothing() =
+        runBlocking {
+            val id = lendAndRepay()
+
+            val undo = requireNotNull(repository.deleteDebt(id, keepRecords = true))
+
+            assertBalances(97_000, 200_000, 50_000)
+            assertEquals("DELETED", status(id))
+            assertEquals(
+                listOf(null, null),
+                database
+                    .ledgerDao()
+                    .observeRecent(10)
+                    .first()
+                    .map { database.ledgerDao().findTransaction(it.id)?.debtId },
+            )
+
+            repository.undoDeleteDebt(undo)
+
+            assertEquals("ACTIVE", status(id))
+            assertEquals(2, database.ledgerDao().allTransactionsForDebt(id).size)
+        }
+
+    @Test
+    fun restoringOneRecordOfADeletedDebtRevivesItWithTheRecordsDeletedTogether() =
+        runBlocking {
+            val id = lendAndRepay()
+            repository.repayDebt(id, 500, paymentType = PaymentType.CASH)
+            val origin = requireNotNull(database.ledgerDao().findDebtOrigin(id)).id
+            // Deleted on its own, before the debt: it must stay in Trash.
+            val alone =
+                database
+                    .ledgerDao()
+                    .allTransactionsForDebt(id)
+                    .single {
+                        database
+                            .ledgerDao()
+                            .entriesForTransaction(it.id)
+                            .single()
+                            .amountMinor == 500L
+                    }.id
+            repository.deleteRecord(alone)
+            repository.deleteDebt(id, keepRecords = false)
+
+            repository.restoreRecord(origin)
+
+            assertEquals("ACTIVE", status(id))
+            assertBalances(97_000, 200_000, 50_000)
+            assertEquals(null, database.ledgerDao().findTransaction(alone))
+            assertEquals(
+                2,
+                database
+                    .ledgerDao()
+                    .observeRecent(10)
+                    .first()
+                    .size,
+            )
+        }
+
+    @Test
+    fun aDeletedDebtCannotBeSavedAgain() =
+        runBlocking {
+            val debt = debt("gone", 5_000)
+            repository.saveDebt(debt)
+            repository.deleteDebt("gone", keepRecords = false)
+
+            assertThrows(IllegalArgumentException::class.java) { runBlocking { repository.saveDebt(debt) } }
+
+            assertBalances(100_000, 200_000, 50_000)
+            assertEquals(1, database.ledgerDao().allTransactionsForDebt("gone").size)
+        }
+
+    @Test
+    fun deletingOrRestoringARepaymentReopensOrClosesTheDebt() =
+        runBlocking {
+            repository.saveDebt(debt("paid", 2_000))
+            repository.repayDebt("paid", 2_000, paymentType = PaymentType.CASH)
+            assertEquals("CLOSED", status("paid"))
+            val repayment =
+                database
+                    .ledgerDao()
+                    .allTransactionsForDebt("paid")
+                    .single { it.kind == "DEBT_REPAY_IN" }
+                    .id
+
+            repository.deleteRecord(repayment)
+            assertEquals("ACTIVE", status("paid"))
+
+            repository.restoreRecord(repayment)
+            assertEquals("CLOSED", status("paid"))
+        }
+
+    private suspend fun lendAndRepay(): String {
+        repository.saveDebt(debt("loan", 5_000))
+        repository.repayDebt("loan", 2_000, paymentType = PaymentType.CASH)
+        return "loan"
+    }
+
+    private suspend fun status(id: String) = database.planningDao().debt(id)?.status
 
     private fun debt(
         id: String,

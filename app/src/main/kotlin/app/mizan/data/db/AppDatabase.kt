@@ -958,6 +958,22 @@ interface LedgerDao {
     )
     suspend fun findDebtOrigin(debtId: String): TxnEntity?
 
+    @Query("SELECT * FROM transactions WHERE debtId = :debtId")
+    suspend fun allTransactionsForDebt(debtId: String): List<TxnEntity>
+
+    @Query("UPDATE transactions SET debtId = NULL, updatedAt = :updatedAt WHERE debtId = :debtId")
+    suspend fun detachDebt(
+        debtId: String,
+        updatedAt: Long,
+    )
+
+    @Query("UPDATE transactions SET debtId = :debtId, updatedAt = :updatedAt WHERE id IN (:ids)")
+    suspend fun attachDebt(
+        ids: List<String>,
+        debtId: String,
+        updatedAt: Long,
+    )
+
     @Query("SELECT * FROM entries WHERE txnId = :transactionId")
     suspend fun entriesForTransaction(transactionId: String): List<EntryEntity>
 

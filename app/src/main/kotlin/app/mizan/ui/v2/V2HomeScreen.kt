@@ -709,7 +709,7 @@ private data class HomeUiData(
                         }
                 }
             val debtRows =
-                debts.mapNotNull { debt ->
+                debts.filter { it.status == "ACTIVE" }.mapNotNull { debt ->
                     debt.dueDate?.let(LocalDate::parse)?.takeIf { it in today..through }?.let { date ->
                         val outstanding =
                             valuedDebtBalances(listOf(debt), debtRepayments, currencies, rates, today).firstOrNull()?.principalMinor ?: 0L

@@ -110,10 +110,15 @@ fun V2EntryScreen(
     val categories by repository
         .observeCategories(if (kind == "INCOME") "INCOME" else "EXPENSE")
         .collectAsStateWithLifecycle(emptyList())
-    var accountId by remember(accounts, lastAccountId) { mutableStateOf(lastAccountId ?: accounts.firstOrNull()?.id.orEmpty()) }
-    var targetId by remember(accounts, presetTransferTargetId) {
-        mutableStateOf(presetTransferTargetId ?: accounts.firstOrNull { it.id != accountId }?.id.orEmpty())
-    }
+    // Null until the user picks an account or a record is loaded, so late data never replaces either.
+    var chosenAccountId by remember { mutableStateOf<String?>(null) }
+    var chosenTargetId by remember { mutableStateOf<String?>(null) }
+    val paymentAccounts = accounts.filterNot { it.archived }
+    val accountId =
+        chosenAccountId
+            ?: lastAccountId?.takeIf { last -> paymentAccounts.any { it.id == last } }
+            ?: paymentAccounts.firstOrNull()?.id.orEmpty()
+    val targetId = chosenTargetId ?: presetTransferTargetId ?: accounts.firstOrNull { it.id != accountId }?.id.orEmpty()
     var categoryId by remember(categories) {
         mutableStateOf(
             if (zakatPayment) {
@@ -172,12 +177,6 @@ fun V2EntryScreen(
         )
     }
     val account = accounts.firstOrNull { it.id == accountId }
-    val paymentAccounts = accounts.filterNot { it.archived }
-    androidx.compose.runtime.LaunchedEffect(accounts) {
-        if (paymentAccounts.none { it.id == accountId }) {
-            accountId = paymentAccounts.firstOrNull()?.id.orEmpty()
-        }
-    }
     val target = accounts.firstOrNull { it.id == targetId }
     val buckets by remember(repository, accountId) { repository.observeBuckets(accountId) }.collectAsStateWithLifecycle(emptyList())
     val bucketDeltas by remember(
@@ -185,8 +184,11 @@ fun V2EntryScreen(
         accountId,
     ) { repository.observeBucketDeltas(accountId) }.collectAsStateWithLifecycle(emptyList())
     val targetBuckets by remember(repository, targetId) { repository.observeBuckets(targetId) }.collectAsStateWithLifecycle(emptyList())
-    var currency by remember(accountId, account?.defaultCurrency) { mutableStateOf(account?.defaultCurrency ?: "EGP") }
-    var targetCurrency by remember(targetId, target?.defaultCurrency) { mutableStateOf(target?.defaultCurrency ?: "EGP") }
+    // An account's default currency applies only until a currency is chosen or loaded from a record.
+    var chosenCurrency by remember { mutableStateOf<String?>(null) }
+    var chosenTargetCurrency by remember { mutableStateOf<String?>(null) }
+    val currency = chosenCurrency ?: account?.defaultCurrency ?: "EGP"
+    val targetCurrency = chosenTargetCurrency ?: target?.defaultCurrency ?: "EGP"
     val decimalsOrNull = currencies.firstOrNull { it.code == currency }?.decimals
     val targetDecimalsOrNull = currencies.firstOrNull { it.code == targetCurrency }?.decimals
     val sourceMarketRateFlow = remember(currency) { repository.observeMarketRate(currency) }
@@ -212,7 +214,9 @@ fun V2EntryScreen(
         } else {
             null
         }
-    var receivedExpression by remember(currency, targetCurrency) { mutableStateOf("") }
+    // The amount received belongs to one pair of currencies; it is blank for any other pair.
+    var received by remember { mutableStateOf(Triple("", "", "")) }
+    val receivedExpression = received.third.takeIf { received.first == currency && received.second == targetCurrency }.orEmpty()
     val editRows by remember(repository, editTransactionId.orEmpty()) {
         repository.observeRecordRows(editTransactionId.orEmpty())
     }.collectAsStateWithLifecycle(emptyList())
@@ -248,9 +252,9 @@ fun V2EntryScreen(
         val planned = repository.activePlannedPayment(id) ?: return@LaunchedEffect
         val amountDecimals = currencies.firstOrNull { it.code == planned.currency }?.decimals ?: return@LaunchedEffect
         kind = planned.kind
-        accountId = planned.accountId
-        targetId = planned.toAccountId ?: targetId
-        currency = planned.currency
+        chosenAccountId = planned.accountId
+        chosenTargetId = planned.toAccountId
+        chosenCurrency = planned.currency
         categoryId = planned.categoryId ?: MizanRepository.UNCATEGORIZED_ID
         expression = BigDecimal.valueOf(planned.amountMinor).movePointLeft(amountDecimals).toPlainString()
         note = planned.name
@@ -270,8 +274,8 @@ fun V2EntryScreen(
                 currencies.firstOrNull { it.code == row.currency }?.decimals ?: return@LaunchedEffect
             }
         kind = first.kind
-        accountId = sourceRow.accountId
-        currency = sourceRow.currency
+        chosenAccountId = sourceRow.accountId
+        chosenCurrency = sourceRow.currency
         categoryId = first.categoryId ?: MizanRepository.UNCATEGORIZED_ID
         expression =
             BigDecimal
@@ -303,10 +307,14 @@ fun V2EntryScreen(
                 }
         }
         if (first.kind == "TRANSFER" && destinationRow != null) {
-            targetId = destinationRow.accountId
-            targetCurrency = destinationRow.currency
-            receivedExpression =
-                BigDecimal.valueOf(destinationRow.amountMinor).movePointLeft(requireNotNull(destinationDecimals)).toPlainString()
+            chosenTargetId = destinationRow.accountId
+            chosenTargetCurrency = destinationRow.currency
+            received =
+                Triple(
+                    sourceRow.currency,
+                    destinationRow.currency,
+                    BigDecimal.valueOf(destinationRow.amountMinor).movePointLeft(requireNotNull(destinationDecimals)).toPlainString(),
+                )
             targetBookingRateOverride = BigDecimal(destinationRow.rateToBase)
         }
         editLoaded = true
@@ -316,7 +324,7 @@ fun V2EntryScreen(
         if (editTransactionId != null || editLoaded) return@LaunchedEffect
         val draftDecimals = currencies.firstOrNull { it.code == draft.currency }?.decimals ?: return@LaunchedEffect
         kind = if (draft.kind == "INCOME" || draft.kind == "REVERSAL") "INCOME" else draft.kind
-        currency = draft.currency
+        chosenCurrency = draft.currency
         draft.merchant?.trim()?.lowercase()?.let { learnedPayeeCategories[it] }?.let { suggested ->
             if (categories.any { it.id == suggested }) categoryId = suggested
         }
@@ -333,22 +341,13 @@ fun V2EntryScreen(
                 .withNano(0)
                 .toString()
         if (draft.kind == "TRANSFER") {
-            targetId =
+            chosenTargetId =
                 accounts
                     .firstOrNull { it.name.equals(if (draft.merchant == "ATM") "Cash" else "Investment", true) }
                     ?.id
                     .orEmpty()
         }
         editLoaded = true
-    }
-
-    // Changing the account resets the currency, so a template's currency is applied after that.
-    var presetCurrency by remember { mutableStateOf<String?>(null) }
-    androidx.compose.runtime.LaunchedEffect(accountId, presetCurrency) {
-        presetCurrency?.let {
-            currency = it
-            presetCurrency = null
-        }
     }
 
     fun applyPreset(preset: RecordTemplateEntity) {
@@ -359,8 +358,8 @@ fun V2EntryScreen(
                 preset.amountMinor,
                 chosen?.takeIf { it.id != accountId }?.defaultCurrency ?: currency,
             ) { code -> currencies.firstOrNull { it.code == code }?.decimals }
-        chosen?.let { accountId = it.id }
-        presetCurrency = fill.currency
+        chosen?.let { chosenAccountId = it.id }
+        chosenCurrency = fill.currency
         preset.categoryId?.let { categoryId = it }
         templateId = preset.splitTemplateId
         customSplitLines = null
@@ -370,7 +369,7 @@ fun V2EntryScreen(
     fun clearForAnother() {
         expression = ""
         feeExpression = ""
-        receivedExpression = ""
+        received = Triple("", "", "")
         note = ""
         payeeQuery = ""
         selectedLabelIds = emptySet()
@@ -636,12 +635,15 @@ fun V2EntryScreen(
                     color = LocalMzTokens.current.textDim,
                 )
             } else {
-                AccountChips(paymentAccounts, accountId) { accountId = it }
+                AccountChips(paymentAccounts, accountId) {
+                    chosenAccountId = it
+                    chosenCurrency = null
+                }
             }
         }
         if (buckets.size > 1) {
             item {
-                CurrencyChips(buckets.map { it.currency }, currency) { currency = it }
+                CurrencyChips(buckets.map { it.currency }, currency) { chosenCurrency = it }
             }
         }
         if (kind == "EXPENSE") {
@@ -726,26 +728,31 @@ fun V2EntryScreen(
         }
         if (kind == "TRANSFER") {
             item { Text("To account", style = MzTypography.labelCaps) }
-            item { AccountChips(accounts, targetId) { targetId = it } }
+            item {
+                AccountChips(accounts, targetId) {
+                    chosenTargetId = it
+                    chosenTargetCurrency = null
+                }
+            }
             item {
                 MzChip("Swap from and to", false, onClick = {
                     val previousAccountId = accountId
                     val previousCurrency = currency
-                    accountId = targetId
-                    targetId = previousAccountId
-                    currency = targetCurrency
-                    targetCurrency = previousCurrency
+                    chosenAccountId = targetId
+                    chosenTargetId = previousAccountId
+                    chosenCurrency = targetCurrency
+                    chosenTargetCurrency = previousCurrency
                 })
             }
             if (targetBuckets.size > 1) {
                 item {
-                    CurrencyChips(targetBuckets.map { it.currency }, targetCurrency) { targetCurrency = it }
+                    CurrencyChips(targetBuckets.map { it.currency }, targetCurrency) { chosenTargetCurrency = it }
                 }
             }
             item {
                 MzInput(
                     value = receivedExpression,
-                    onValueChange = { receivedExpression = it },
+                    onValueChange = { received = Triple(currency, targetCurrency, it) },
                     label = "Amount received in $targetCurrency (market suggestion: ${suggestedReceived ?: "unavailable"})",
                     errorText = receivedError,
                     masked = hideAmounts,

@@ -4,6 +4,7 @@
 package app.mizan.ui.v2
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,7 +13,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,17 +25,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.mizan.R
 import app.mizan.data.db.CurrencyEntity
 import app.mizan.data.db.DebtEntity
+import app.mizan.data.repository.DeletedDebtUndo
 import app.mizan.data.repository.MizanRepository
 import app.mizan.domain.ledger.EntryAmount
 import app.mizan.domain.ledger.EntryCalculator
+import app.mizan.domain.ledger.PaymentType
 import app.mizan.domain.plan.DebtBalance
-import app.mizan.worker.PlanningReminderScheduler
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -44,14 +51,13 @@ fun V2DebtsScreen(
     hideAmounts: Boolean,
     onNavigate: (V2Route) -> Unit,
 ) {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val debts by remember(repository) { repository.observeAllDebts() }.collectAsStateWithLifecycle(emptyList())
     val repayments by remember(repository) { repository.observeDebtRepaymentTotals() }.collectAsStateWithLifecycle(emptyList())
     val currencies by remember(repository) { repository.observeCurrencies() }.collectAsStateWithLifecycle(emptyList())
     val rates by remember(repository) { repository.observeLatestFxRates() }.collectAsStateWithLifecycle(emptyList())
     val accounts by remember(repository) { repository.observeAccounts() }.collectAsStateWithLifecycle(emptyList())
-    val balances by remember(repository) { repository.observeAccountBalances() }.collectAsStateWithLifecycle(emptyList())
+    val balances by remember(repository) { repository.observeAllAccountBalances() }.collectAsStateWithLifecycle(emptyList())
     val today = LocalDate.now(ZoneId.of("Africa/Cairo"))
     val totals = repayments.associate { it.debtId to it.repaidMinor }
     val cardData = debts.map { GoalDebtCalculations.debt(it, totals[it.id] ?: 0L, today) }
@@ -65,7 +71,11 @@ fun V2DebtsScreen(
         }
     var tab by rememberSaveable { mutableStateOf("ACTIVE") }
     var repaymentDebtId by remember { mutableStateOf<String?>(null) }
-    val rows = cardData.filter { if (tab == "ACTIVE") it.debt.status == "ACTIVE" else it.debt.status != "ACTIVE" }
+    val rows =
+        cardData.filter {
+            it.debt.status != "DELETED" &&
+                if (tab == "ACTIVE") it.debt.status == "ACTIVE" else it.debt.status != "ACTIVE"
+        }
     val owedRows = rows.filter { it.debt.direction == "LENT" }
     val owingRows = rows.filter { it.debt.direction == "BORROWED" }
     Column(Modifier.fillMaxSize()) {
@@ -132,17 +142,13 @@ fun V2DebtsScreen(
             items(owedRows, key = { it.debt.id }) { row ->
                 V2DebtCard(
                     row,
-                    currencies
-                        .firstOrNull {
-                            it.code == row.debt.currency
-                        }?.decimals ?: 2,
+                    currencies.firstOrNull { it.code == row.debt.currency }?.decimals ?: return@items,
                     hideAmounts,
                     onEdit = { onNavigate(V2Route.EditDebt(row.debt.id)) },
                     onRepay = {
                         repaymentDebtId =
                             row.debt.id
                     },
-                    onRemind = { PlanningReminderScheduler.remindDebt(context, row.debt.id) },
                 )
             }
             item { Text("You owe · ${owingRows.size} records", style = MzTypography.title) }
@@ -156,29 +162,26 @@ fun V2DebtsScreen(
             items(owingRows, key = { it.debt.id }) { row ->
                 V2DebtCard(
                     row,
-                    currencies
-                        .firstOrNull {
-                            it.code == row.debt.currency
-                        }?.decimals ?: 2,
+                    currencies.firstOrNull { it.code == row.debt.currency }?.decimals ?: return@items,
                     hideAmounts,
                     onEdit = { onNavigate(V2Route.EditDebt(row.debt.id)) },
                     onRepay = {
                         repaymentDebtId =
                             row.debt.id
                     },
-                    onRemind = { PlanningReminderScheduler.remindDebt(context, row.debt.id) },
                 )
             }
         }
     }
     repaymentDebtId?.let { id ->
         val debt = debts.firstOrNull { it.id == id }
-        if (debt != null) {
+        val decimals = currencies.firstOrNull { it.code == debt?.currency }?.decimals
+        if (debt != null && decimals != null) {
             val accountOptions = accounts.filter { account -> balances.any { it.accountId == account.id && it.currency == debt.currency } }
             var amount by rememberSaveable(id) { mutableStateOf("") }
             var date by rememberSaveable(id) { mutableStateOf(today.toString()) }
             var accountId by rememberSaveable(id) { mutableStateOf(debt.accountId) }
-            val decimals = currencies.firstOrNull { it.code == debt.currency }?.decimals ?: 2
+            var paymentType by rememberSaveable(id) { mutableStateOf(PaymentType.CASH) }
             val amountResult = debtAmount(amount, debt.currency, currencies)
             val minor = (amountResult as? EntryAmount.Valid)?.minor ?: 0L
             MzSheet(onDismissRequest = { repaymentDebtId = null }) {
@@ -210,6 +213,12 @@ fun V2DebtsScreen(
                         { accountId = account.id },
                     )
                 }
+                Text(cashMoveLabel(debt.direction), style = MzTypography.labelCaps)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(PaymentType.CASH, PaymentType.BANK_TRANSFER).forEach { option ->
+                        MzChip(paymentLabel(option), paymentType == option, { paymentType = option })
+                    }
+                }
                 MzButton(
                     "Post repayment",
                     {
@@ -218,7 +227,7 @@ fun V2DebtsScreen(
                             accountId.isNotBlank()
                         ) {
                             scope.launch {
-                                repository.repayDebt(id, minor, accountId, LocalDate.parse(date))
+                                repository.repayDebt(id, minor, accountId, LocalDate.parse(date), paymentType)
                                 repaymentDebtId = null
                             }
                         }
@@ -239,40 +248,45 @@ fun V2DebtForm(
     onSaved: () -> Unit,
     onBack: () -> Unit,
     hideAmounts: Boolean = false,
+    onDeleted: (DeletedDebtUndo) -> Unit,
 ) {
     val accounts by remember(repository) { repository.observeAccounts() }.collectAsStateWithLifecycle(emptyList())
     val currencies by remember(repository) { repository.observeCurrencies() }.collectAsStateWithLifecycle(emptyList())
     val debts by remember(repository) { repository.observeAllDebts() }.collectAsStateWithLifecycle(emptyList())
-    val balances by remember(repository) { repository.observeAccountBalances() }.collectAsStateWithLifecycle(emptyList())
+    val balances by remember(repository) { repository.observeAllAccountBalances() }.collectAsStateWithLifecycle(emptyList())
     val scope = rememberCoroutineScope()
     var direction by rememberSaveable(debtId) { mutableStateOf("LENT") }
     var person by rememberSaveable(debtId) { mutableStateOf("") }
     var principal by rememberSaveable(debtId) { mutableStateOf("") }
     var currency by rememberSaveable(debtId) { mutableStateOf("EGP") }
     var accountId by rememberSaveable(debtId) { mutableStateOf("") }
+    var paymentType by rememberSaveable(debtId) { mutableStateOf(PaymentType.CASH) }
     var openedAt by rememberSaveable(debtId) { mutableStateOf(LocalDate.now(ZoneId.of("Africa/Cairo")).toString()) }
     var dueDate by rememberSaveable(debtId) { mutableStateOf("") }
     var note by rememberSaveable(debtId) { mutableStateOf("") }
     var status by rememberSaveable(debtId) { mutableStateOf("ACTIVE") }
-    LaunchedEffect(debtId) {
+    var confirmDelete by rememberSaveable(debtId) { mutableStateOf(false) }
+    var loaded by rememberSaveable(debtId) { mutableStateOf(debtId == null) }
+    var deleting by remember { mutableStateOf(false) }
+    // The stored amount cannot be shown until its currency's decimals are known.
+    LaunchedEffect(debtId, currencies.isEmpty()) {
+        if (loaded || currencies.isEmpty()) return@LaunchedEffect
         val existing = debtId?.let { repository.debt(it) } ?: return@LaunchedEffect
+        val existingDecimals = currencies.firstOrNull { it.code == existing.currency }?.decimals ?: return@LaunchedEffect
         direction = existing.direction
         person = existing.person
-        principal =
-            existing.principalMinor
-                .toBigDecimal()
-                .movePointLeft(
-                    currencies.firstOrNull { it.code == existing.currency }?.decimals ?: 2,
-                ).toPlainString()
+        principal = BigDecimal.valueOf(existing.principalMinor, existingDecimals).toPlainString()
         currency = existing.currency
         accountId = existing.accountId
         openedAt = existing.openedAt
         dueDate = existing.dueDate.orEmpty()
         note = existing.note
         status = existing.status
+        paymentType = runCatching { PaymentType.valueOf(existing.paymentType) }.getOrDefault(PaymentType.CASH)
+        loaded = true
     }
     LaunchedEffect(accounts) { if (accountId.isBlank()) accountId = accounts.firstOrNull()?.id.orEmpty() }
-    val decimals = currencies.firstOrNull { it.code == currency }?.decimals ?: 2
+    val decimals = currencies.firstOrNull { it.code == currency }?.decimals
     val settlementAccounts = accounts.filter { account -> balances.any { it.accountId == account.id && it.currency == currency } }
     LaunchedEffect(currency, settlementAccounts) {
         if (settlementAccounts.none { it.id == accountId }) {
@@ -320,13 +334,13 @@ fun V2DebtForm(
             MzInput(
                 principal,
                 { principal = it },
-                "Principal",
-                errorText = amountInputError(principalResult, currency, decimals),
+                stringResource(if (direction == "LENT") R.string.debt_amount_lent else R.string.debt_amount_borrowed),
+                errorText = decimals?.let { amountInputError(principalResult, currency, it) },
                 masked = hideAmounts,
             )
             Text("Currency", style = MzTypography.labelCaps)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                currencies.filter { it.enabled }.forEach { item ->
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                currencies.filter { it.enabled }.sortedBy { it.code == "EGP" }.forEach { item ->
                     MzChip(
                         item.code,
                         currency == item.code,
@@ -336,6 +350,12 @@ fun V2DebtForm(
             }
         }
         item {
+            Text(cashMoveLabel(direction), style = MzTypography.labelCaps)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(PaymentType.CASH, PaymentType.BANK_TRANSFER).forEach { option ->
+                    MzChip(paymentLabel(option), paymentType == option, { paymentType = option })
+                }
+            }
             Text("Settlement account", style = MzTypography.labelCaps)
             if (settlementAccounts.isEmpty()) {
                 Text(
@@ -345,7 +365,8 @@ fun V2DebtForm(
             }
             settlementAccounts.forEach { account ->
                 val balance = balances.first { it.accountId == account.id && it.currency == currency }
-                val label = "${account.name} · ${accountBalance(balance.openingMinor, balance.entryMinor, decimals)} $currency"
+                val shown = decimals?.let { accountBalance(balance.openingMinor, balance.entryMinor, it) }.orEmpty()
+                val label = "${account.name} · $shown $currency"
                 MzChip(label, accountId == account.id, { accountId = account.id })
             }
         }
@@ -390,6 +411,7 @@ fun V2DebtForm(
                                 dueDate.takeIf(String::isNotBlank),
                                 note.trim(),
                                 status,
+                                paymentType = paymentType.name,
                             ),
                         )
                         onSaved()
@@ -397,12 +419,54 @@ fun V2DebtForm(
                 },
                 Modifier.fillMaxWidth(),
                 enabled =
-                    person.isNotBlank() && amountMinor > 0 && accountId.isNotBlank() && settlementAccounts.any { it.id == accountId },
+                    loaded && !deleting && person.isNotBlank() && amountMinor > 0 && accountId.isNotBlank() &&
+                        settlementAccounts.any { it.id == accountId },
             )
+            if (debtId != null) {
+                MzButton(
+                    stringResource(R.string.debt_delete),
+                    { confirmDelete = true },
+                    Modifier.fillMaxWidth(),
+                    MzButtonStyle.GHOST,
+                )
+            }
             MzButton("Cancel", onBack, Modifier.fillMaxWidth(), MzButtonStyle.GHOST)
         }
     }
+    if (confirmDelete && debtId != null) {
+        fun delete(keepRecords: Boolean) {
+            confirmDelete = false
+            // Save stays disabled from here on: the form closes as soon as the debt is deleted.
+            deleting = true
+            scope.launch {
+                val undo = repository.deleteDebt(debtId, keepRecords)
+                if (undo == null) onBack() else onDeleted(undo)
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(stringResource(R.string.debt_delete_title)) },
+            text = { Text(stringResource(R.string.debt_delete_message)) },
+            confirmButton = {
+                Column(horizontalAlignment = Alignment.End) {
+                    TextButton(onClick = { delete(false) }) { Text(stringResource(R.string.debt_delete_with_records)) }
+                    TextButton(onClick = { delete(true) }) { Text(stringResource(R.string.debt_delete_keep_records)) }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.debt_keep)) }
+            },
+        )
+    }
 }
+
+@Composable
+private fun cashMoveLabel(direction: String) =
+    stringResource(if (direction == "LENT") R.string.debt_paid_from else R.string.debt_received_into)
+
+@Composable
+private fun paymentLabel(option: PaymentType) =
+    stringResource(if (option == PaymentType.CASH) R.string.trade_method_cash else R.string.trade_method_bank)
 
 @Composable
 private fun V2DebtCard(
@@ -411,7 +475,6 @@ private fun V2DebtCard(
     hideAmounts: Boolean,
     onEdit: () -> Unit,
     onRepay: () -> Unit,
-    onRemind: () -> Unit,
 ) {
     MzCard(Modifier.fillMaxWidth().clickable(onClick = onEdit)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -447,8 +510,7 @@ private fun V2DebtCard(
             )
             if (row.debt.status == "ACTIVE") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MzButton("Add repayment", onRepay, Modifier.weight(1f))
-                    MzButton("Remind", onRemind, Modifier.weight(1f), MzButtonStyle.GHOST)
+                    MzButton("Add repayment", onRepay, Modifier.fillMaxWidth())
                 }
             }
         }

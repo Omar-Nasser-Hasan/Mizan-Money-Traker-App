@@ -84,6 +84,7 @@ import app.mizan.domain.ledger.TxnStatus
 import app.mizan.domain.ledger.reconciledByDefault
 import app.mizan.domain.money.MoneyMath
 import app.mizan.domain.money.bankAdjustedRate
+import app.mizan.domain.plan.DebtBalance
 import app.mizan.domain.ports.GoldPriceProvider
 import app.mizan.domain.ports.RecordQuery
 import app.mizan.domain.stats.TrackerRules
@@ -116,6 +117,15 @@ data class MarketRate(
     val fetchedAt: Long,
 )
 
+/** What a debt delete did, so that Undo can put it back. */
+data class DeletedDebtUndo(
+    val debtId: String,
+    /** The records that went to Trash with the debt, or that were unlinked from it. */
+    val transactionIds: List<String>,
+    val keptRecords: Boolean,
+)
+
+private const val DEBT_DELETED = "DELETED"
 private val Context.dataStore by preferencesDataStore("mizan_preferences")
 private val cairo = ZoneId.of("Africa/Cairo")
 
@@ -1495,6 +1505,7 @@ class MizanRepository
             database.withTransaction {
                 val existing = planning.debt(value.id)
                 if (existing != null) {
+                    require(existing.status != DEBT_DELETED) { "Debt was deleted" }
                     val repaid = planning.repayments(value.id)
                     require(value.principalMinor >= repaid) { "Principal cannot be below repayments already recorded" }
                     if (repaid > 0L) {
@@ -1502,7 +1513,8 @@ class MizanRepository
                         require(value.direction == existing.direction) { "Debt direction cannot change after repayments" }
                     }
                 }
-                planning.upsertDebt(value.copy(paymentType = paymentType.name))
+                val status = DebtBalance(value.principalMinor, planning.repayments(value.id)).status
+                planning.upsertDebt(value.copy(paymentType = paymentType.name, status = status))
                 val origin = if (existing == null) null else ledger.findDebtOrigin(value.id)
                 if (existing != null && origin == null) return@withTransaction
                 val oldEntry = origin?.let { ledger.entriesForTransaction(it.id).single() }
@@ -1639,8 +1651,59 @@ class MizanRepository
                     },
                 )
                 tracker.record(posting.transaction.id)
-                if (planning.repayments(debt.id) >= debt.principalMinor) planning.setDebtStatus(debt.id, "CLOSED")
+                refreshDebtStatus(debt.id)
             }
+        }
+
+        /**
+         * Deletes a debt. Its records either go to Trash with it, returning what they took from the tracker, or stay
+         * as they are and are no longer linked to it. Returns null when there is nothing to delete.
+         */
+        suspend fun deleteDebt(
+            debtId: String,
+            keepRecords: Boolean,
+        ): DeletedDebtUndo? =
+            database.withTransaction {
+                val debt = planning.debt(debtId)
+                if (debt == null || debt.status == DEBT_DELETED) return@withTransaction null
+                val now = clock.millis()
+                val records = ledger.allTransactionsForDebt(debtId)
+                val affected = if (keepRecords) records else records.filter { it.deletedAt == null }
+                if (keepRecords) {
+                    ledger.detachDebt(debtId, now)
+                } else {
+                    // One timestamp marks the records that went together, so a restore can bring them all back.
+                    affected.forEach {
+                        tracker.reverse(it.id)
+                        ledger.softDelete(it.id, now)
+                    }
+                }
+                planning.setDebtStatus(debtId, DEBT_DELETED)
+                DeletedDebtUndo(debtId, affected.map { it.id }, keepRecords)
+            }
+
+        suspend fun undoDeleteDebt(undo: DeletedDebtUndo) {
+            database.withTransaction {
+                if (planning.debt(undo.debtId)?.status != DEBT_DELETED) return@withTransaction
+                if (undo.keptRecords) {
+                    ledger.attachDebt(undo.transactionIds, undo.debtId, clock.millis())
+                } else {
+                    undo.transactionIds.forEach { restoreTransaction(it) }
+                }
+                reviveDebt(undo.debtId)
+            }
+        }
+
+        private suspend fun reviveDebt(debtId: String) {
+            planning.setDebtStatus(debtId, "ACTIVE")
+            refreshDebtStatus(debtId)
+        }
+
+        /** Repayments decide whether a debt is open; a deleted debt stays deleted. */
+        private suspend fun refreshDebtStatus(debtId: String?) {
+            val debt = debtId?.let { planning.debt(it) } ?: return
+            if (debt.status == DEBT_DELETED) return
+            planning.setDebtStatus(debt.id, DebtBalance(debt.principalMinor, planning.repayments(debt.id)).status)
         }
 
         suspend fun archiveCategory(
@@ -1671,18 +1734,35 @@ class MizanRepository
                     }
                 }
                 tracker.reverse(id)
+                refreshDebtStatus(transaction.debtId)
             }
         }
 
+        /** Restoring a record of a deleted debt restores the debt and the records that were deleted with it. */
         suspend fun restoreRecord(id: String) {
             database.withTransaction {
                 val transaction = ledger.findDeletedTransaction(id) ?: return@withTransaction
-                ledger.restore(id, clock.millis())
-                transaction.assetTxnId?.let { linkedLotId ->
-                    if (assetDao.assetTransaction(linkedLotId)?.deletedAt != null) assetDao.setAssetTransactionDeletedAt(linkedLotId, null)
+                val debtId = transaction.debtId
+                if (debtId == null || planning.debt(debtId)?.status != DEBT_DELETED) {
+                    restoreTransaction(id)
+                    refreshDebtStatus(debtId)
+                    return@withTransaction
                 }
-                tracker.reapply(id)
+                // The debt delete was the last delete among its records: nothing was left to delete afterwards.
+                val records = ledger.allTransactionsForDebt(debtId)
+                val deletedTogether = records.mapNotNull { it.deletedAt }.maxOrNull()
+                records.filter { it.id == id || it.deletedAt == deletedTogether }.forEach { restoreTransaction(it.id) }
+                reviveDebt(debtId)
             }
+        }
+
+        private suspend fun restoreTransaction(id: String) {
+            val transaction = ledger.findDeletedTransaction(id) ?: return
+            ledger.restore(id, clock.millis())
+            transaction.assetTxnId?.let { linkedLotId ->
+                if (assetDao.assetTransaction(linkedLotId)?.deletedAt != null) assetDao.setAssetTransactionDeletedAt(linkedLotId, null)
+            }
+            tracker.reapply(id)
         }
 
         suspend fun addRecordAttachments(
@@ -1716,6 +1796,7 @@ class MizanRepository
                 )
                 val labels = ledger.labelsForTransaction(transactionId)
                 tracker.record(duplicateId)
+                refreshDebtStatus(original.debtId)
                 if (labels.isNotEmpty()) ledger.insertLabels(labels.map { it.copy(txnId = duplicateId) })
                 val attachments = ledger.attachmentsForTransaction(transactionId)
                 if (attachments.isNotEmpty()) {
@@ -1849,6 +1930,7 @@ class MizanRepository
                 posting.feePosting?.let { tracker.record(it.transaction.id) }
                 writeExtras(posting.transaction.id, labelIds, receiptUris)
                 ledger.softDelete(previousTransactionId, clock.millis())
+                refreshDebtStatus(previous?.debtId)
             }
         }
 

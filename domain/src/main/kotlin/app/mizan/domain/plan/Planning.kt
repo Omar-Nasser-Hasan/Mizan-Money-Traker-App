@@ -145,6 +145,9 @@ data class DebtBalance(
 ) {
     val outstandingMinor: Long get() = (principalMinor - repaymentsMinor).coerceAtLeast(0)
     val isClosed: Boolean get() = outstandingMinor == 0L
+
+    /** The stored status of a debt that has not been deleted. */
+    val status: String get() = if (isClosed) "CLOSED" else "ACTIVE"
 }
 
 fun LocalDate.startOfBudgetWeek(): LocalDate {
