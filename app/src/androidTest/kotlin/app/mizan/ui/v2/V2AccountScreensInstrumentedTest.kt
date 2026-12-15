@@ -6,6 +6,9 @@ import android.graphics.Bitmap
 import android.provider.MediaStore
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
@@ -130,8 +133,13 @@ class V2AccountScreensInstrumentedTest {
                 )
             }
         compose.setContent { MizanTheme { V2WealthAccountsScreen(repository, false, onOpenAccount = {}) } }
-        // The shared test database holds every earlier test's accounts, so a lazy list composes only the first rows.
-        compose.waitForIdle()
+        // The shared test database holds every earlier test's accounts, so a lazy list composes only the first rows:
+        // wait for the accounts to load (more rows than the two headers), then scroll to this test's account.
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasScrollToNodeAction()).fetchSemanticsNodes().any {
+                (it.config.getOrNull(SemanticsProperties.CollectionInfo)?.rowCount ?: 0) > 2
+            }
+        }
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("P6 Wealth Wallet"))
         assertTrue(compose.onAllNodesWithText("USD").fetchSemanticsNodes().isNotEmpty())
         val rows = runBlocking { repository.observeAllAccountBalances().first().filter { it.accountId == id } }
@@ -156,9 +164,11 @@ class V2AccountScreensInstrumentedTest {
                 )
             }
         compose.setContent { MizanTheme { V2HomeScreen(repository, false) {} } }
-        // The shared test database holds every earlier test's accounts, so a lazy list composes only the first rows.
-        compose.waitForIdle()
-        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("P6 Home Wallet"))
+        // Home lists accounts in a horizontal row; the shared test database holds every earlier test's accounts,
+        // so only the first cards are composed. Wait for the row, then scroll it to this test's account.
+        val accountRow = hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange)
+        compose.waitUntil(10_000) { compose.onAllNodes(accountRow).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(accountRow).performScrollToNode(hasText("P6 Home Wallet"))
         assertTrue(compose.onAllNodesWithText("EGP").fetchSemanticsNodes().isNotEmpty())
         assertTrue(compose.onAllNodesWithText("USD").fetchSemanticsNodes().isNotEmpty())
         val rows = runBlocking { repository.observeAllAccountBalances().first().filter { it.accountId == id } }

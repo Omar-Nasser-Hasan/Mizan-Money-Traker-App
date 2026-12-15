@@ -6,6 +6,7 @@ Reviewed the 36 commits from 9d62811 to c1ce4bf (migrations 13→17, backup and 
 
 - **Priced holdings round once.** A holding's value is quantity × price × (100 − resale deduction %) ÷ 100, rounded HALF_UP once. It used to round the gross and the deduction separately, which could be a minor unit off (0.5 g at EGP 0.05 less 10% is 2 piastres, not 3). Only displayed values and net worth change; no stored amount, trade total or cost basis does, because trades use their own rounding of quantity × price.
 - **Goal shares round HALF_UP.** A goal's share of a linked account or holding (`allocation %` of its value, of its flow, of its gain) used integer division, which truncates; it now uses `MoneyMath.percentOf`.
+- The two account bucket tests needed more than a scroll: Home lists accounts in a horizontal row, and Wealth had not loaded its list when the test scrolled. They now wait for their list, then scroll the right one. The full instrumented suite passes: 186 tests, 0 failures, 2 opt-in performance tests skipped.
 - Tests: `valuation rounds once at the end…` (fails on the old code) and `a percentage share rounds half up instead of truncating`.
 
 ## Cleanup: crash log, strings, docs, SPEC
