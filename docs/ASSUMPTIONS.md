@@ -177,6 +177,7 @@
 - Editing the loan or borrowing moves the debt's principal, opening date, settlement account and payment method with it, and is refused if the new amount is below what has been repaid. Editing a repayment is refused if the repayments would exceed the principal. The debt is closed or reopened to match.
 - The repository enforces the same rules, so no other caller can turn a debt record into something else.
 - Records linked to a holding lot (a buy or sale posted from a holding) are not editable in Entry. The Edit actions on the record detail show a message, Entry shows the same message with a Back button, and the repository refuses to replace such a record, so no caller can bypass it. Duplicating them is blocked separately.
+- Duplicating a record linked to a debt or to a holding lot is blocked with a message, in the record detail and in the repository. A copy would carry the link, so the debt or the lot would count it twice. Plain records duplicate as before.
 
 ## Card payment and reconciliation
 

@@ -199,6 +199,54 @@ class LinkedRecordRulesTest {
             assertEquals(cashBefore, requireNotNull(database.paymentSourceBalanceDao().current()).cashMinor)
         }
 
+    @Test
+    fun aRecordLinkedToADebtOrAHoldingLotCannotBeDuplicatedButAPlainOneCan() =
+        runBlocking {
+            repository.saveDebt(debt("d", 5_000))
+            repository.repayDebt("d", 2_000, "CASH", day, PaymentType.CASH)
+            val asset = Asset("gold", "Gold", AssetType.GOLD, "21K", "EGP", "g")
+            repository.saveAsset(asset)
+            repository.postAssetTrade(
+                AssetTransaction("buy", asset.id, AssetTransactionKind.BUY, day, BigDecimal.ONE, BigDecimal("50"), 0, 1_000),
+                "CASH",
+                2,
+                BigDecimal.ONE,
+            )
+            val lotRecord =
+                requireNotNull(
+                    repository
+                        .observeAllAssetTransactions()
+                        .first()
+                        .single()
+                        .txnId,
+                )
+            val before = liveRecords()
+            val cashBefore = requireNotNull(database.paymentSourceBalanceDao().current()).cashMinor
+
+            listOf(record("d", "DEBT_LEND").id, record("d", "DEBT_REPAY_IN").id, lotRecord).forEach { id ->
+                assertThrows(IllegalArgumentException::class.java) { runBlocking { repository.duplicateRecord(id) } }
+            }
+
+            assertEquals(before, liveRecords())
+            assertEquals(2_000L, repository.debtRepayments("d"))
+            assertEquals("ACTIVE", requireNotNull(repository.debt("d")).status)
+            assertEquals(cashBefore, requireNotNull(database.paymentSourceBalanceDao().current()).cashMinor)
+
+            val plain = service.postExpense(ExpenseRequest("CASH", "EGP", 100, 2, BigDecimal.ONE, "food", now, day))
+            repository.post(plain)
+            val copy = requireNotNull(repository.duplicateRecord(plain.transaction.id))
+            assertEquals(null, requireNotNull(database.ledgerDao().findTransaction(copy)).debtId)
+            assertEquals(before.size + 2, liveRecords().size)
+        }
+
+    private suspend fun liveRecords(): Set<String> =
+        database
+            .ledgerDao()
+            .observeStatsRows()
+            .first()
+            .map { it.id }
+            .toSet()
+
     private fun debt(
         id: String,
         principalMinor: Long,

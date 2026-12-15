@@ -1786,6 +1786,9 @@ class MizanRepository
         suspend fun duplicateRecord(transactionId: String): String? =
             database.withTransaction {
                 val original = ledger.findTransaction(transactionId) ?: return@withTransaction null
+                require(
+                    original.debtId == null && original.assetTxnId == null,
+                ) { "A record linked to a debt or a holding lot cannot be duplicated" }
                 val now = clock.millis()
                 val duplicateId = UUID.randomUUID().toString()
                 ledger.insertTransaction(
@@ -1802,7 +1805,6 @@ class MizanRepository
                 )
                 val labels = ledger.labelsForTransaction(transactionId)
                 tracker.record(duplicateId)
-                refreshDebtStatus(original.debtId)
                 if (labels.isNotEmpty()) ledger.insertLabels(labels.map { it.copy(txnId = duplicateId) })
                 val attachments = ledger.attachmentsForTransaction(transactionId)
                 if (attachments.isNotEmpty()) {

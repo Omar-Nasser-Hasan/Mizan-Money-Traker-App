@@ -85,6 +85,7 @@ fun V2RecordDetailScreen(
         return
     }
     val assetLinkedEditBlocked = stringResource(R.string.record_asset_linked_edit_blocked)
+    val linkedDuplicateBlocked = stringResource(R.string.record_linked_duplicate_blocked)
     // Edits of a record linked to a holding lot happen from the holding, so every Edit action here explains why it opens nothing.
     val editRecord: () -> Unit =
         if (first.assetTxnId != null) {
@@ -212,7 +213,13 @@ fun V2RecordDetailScreen(
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     MzButton("Duplicate record", {
-                        scope.launch { repository.duplicateRecord(transactionId)?.let(onDuplicated) }
+                        scope.launch {
+                            if (first.debtId != null || first.assetTxnId != null) {
+                                snackbar.showSnackbar(linkedDuplicateBlocked)
+                            } else {
+                                repository.duplicateRecord(transactionId)?.let(onDuplicated)
+                            }
+                        }
                     }, Modifier.weight(1f), MzButtonStyle.SECONDARY)
                     MzButton("Delete", {
                         scope.launch {

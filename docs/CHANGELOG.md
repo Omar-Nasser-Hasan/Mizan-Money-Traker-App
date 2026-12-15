@@ -1,5 +1,9 @@
 # Changelog
 
+## Block duplicating linked records
+
+- Duplicate on a loan, borrowing, repayment or a buy or sale posted from a holding now shows a message and creates nothing; a copy used to carry the debt or lot link and change the balances twice. Plain records duplicate as before, and the repository refuses linked records too.
+
 ## Block editing asset-linked records in Entry
 
 - A record that belongs to a holding lot (a gold or stock buy or sale) can no longer be edited in Entry, where it used to turn into something else. Edit on its detail screen shows a message instead, Entry shows the message with a Back button if it is opened another way (such as Edit in the Records list), and the repository refuses to replace it. Edit the lot from the holding.

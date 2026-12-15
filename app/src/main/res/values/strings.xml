@@ -8,6 +8,7 @@
     <string name="entry_debt_account_currency">Choose an account that holds %1$s.</string>
     <string name="record_asset_linked_edit_blocked">A record linked to a holding lot cannot be edited here. Edit the lot from the holding.</string>
     <string name="entry_blocked_back">Back</string>
+    <string name="record_linked_duplicate_blocked">A record linked to a debt or a holding lot cannot be duplicated.</string>
     <string name="entry_add_account">Add an account in Settings → Accounts.</string>
     <string name="budget_spent">Spent</string>
     <string name="budget_limit">Budget limit</string>
