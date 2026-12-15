@@ -74,5 +74,6 @@ Overlapping entries may share one check and the same evidence. Do not repeat per
 - P13: Check a real Wallet CSV through column mapping and dry run before committing; expect per-account, per-currency changes to reconcile with Wallet and investment purchases to remain outside expenses.
 - P13: Set a Hijri Zakat anniversary and grant notifications; expect a 09:00 Cairo reminder on the next anniversary, respecting quiet hours and the last day of a 29-day month.
 - P13: Walk every Settings and More route with TalkBack, Arabic names and 1.3x font scale; expect announced controls, readable names and reachable actions without clipped fields.
+- Debts: open a repayment from Records, tap Edit, change its amount and save; expect the type and debt to stay locked, the debt's outstanding amount to change and the Cash or Bank tracker to move by the difference.
 - Amounts: say "coffee 1,000" in voice entry; expect one draft of 1,000.00, not 1.00 and not two drafts.
 - Amounts: import a CSV with one row whose amount is "1,5"; expect "1 row can't be imported", that row's number and fault, and a disabled Import button.

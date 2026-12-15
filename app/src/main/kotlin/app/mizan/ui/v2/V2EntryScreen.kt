@@ -49,6 +49,7 @@ import app.mizan.data.db.PlannedPaymentEntity
 import app.mizan.data.db.RecordTemplateEntity
 import app.mizan.data.repository.MizanRepository
 import app.mizan.domain.ledger.AccountType
+import app.mizan.domain.ledger.DebtRequest
 import app.mizan.domain.ledger.EntryAmount
 import app.mizan.domain.ledger.EntryCalculator
 import app.mizan.domain.ledger.EntryPreset
@@ -63,6 +64,7 @@ import app.mizan.domain.ledger.SplitIncomeRequest
 import app.mizan.domain.ledger.SplitLine
 import app.mizan.domain.ledger.SplitMode
 import app.mizan.domain.ledger.TransferRequest
+import app.mizan.domain.ledger.TxnKind
 import app.mizan.domain.ledger.TxnStatus
 import app.mizan.domain.money.MoneyMath
 import app.mizan.domain.plan.BudgetPeriod
@@ -108,6 +110,8 @@ fun V2EntryScreen(
     ) { repository.observeLearnedPayeeCategories() }.collectAsStateWithLifecycle(emptyMap())
     val scope = rememberCoroutineScope()
     var kind by remember(initialKind) { mutableStateOf(initialKind) }
+    // A debt record keeps its kind and its debt; Entry edits only its amount, date, note, account and method.
+    val debtRecord = editTransactionId != null && kind in DEBT_RECORD_KINDS
     val recordTemplates by remember(repository, kind) { repository.observeRecordTemplates(kind) }.collectAsStateWithLifecycle(emptyList())
     val categories by repository
         .observeCategories(if (kind == "INCOME") "INCOME" else "EXPENSE")
@@ -392,6 +396,8 @@ fun V2EntryScreen(
         message = "Ready for another ${kind.lowercase()}."
     }
 
+    val debtAccountCurrencyMessage = stringResource(R.string.entry_debt_account_currency, currency)
+
     suspend fun saveEntry(keepOpen: Boolean) {
         // Save stays disabled until the currency is loaded, so this never assumes its decimals.
         val decimals = decimalsOrNull ?: return
@@ -437,6 +443,27 @@ fun V2EntryScreen(
                             payeeId,
                             note,
                             status,
+                            paymentType,
+                        ),
+                    )
+                }
+
+                in DEBT_RECORD_KINDS -> {
+                    if (buckets.none { it.currency == currency }) {
+                        message = debtAccountCurrencyMessage
+                        return
+                    }
+                    LedgerService().postDebt(
+                        DebtRequest(
+                            current.id,
+                            currency,
+                            amount,
+                            decimals,
+                            rate,
+                            TxnKind.valueOf(kind),
+                            bookedAt,
+                            bookedDate,
+                            note,
                             paymentType,
                         ),
                     )
@@ -559,11 +586,22 @@ fun V2EntryScreen(
     ) {
         item { MzButton("Mic · Voice entry", onOpenVoice, Modifier.fillMaxWidth(), MzButtonStyle.GHOST) }
         item {
-            MzSegmented(
-                options = listOf("Expense", "Income", "Transfer"),
-                selectedIndex = listOf("EXPENSE", "INCOME", "TRANSFER").indexOf(kind).coerceAtLeast(0),
-                onSelected = { kind = listOf("EXPENSE", "INCOME", "TRANSFER")[it] },
-            )
+            if (debtRecord) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stringResource(debtKindLabel(kind)), style = MzTypography.title)
+                    Text(
+                        stringResource(R.string.entry_debt_locked_note),
+                        color = LocalMzTokens.current.textDim,
+                        style = MzTypography.bodySmall,
+                    )
+                }
+            } else {
+                MzSegmented(
+                    options = listOf("Expense", "Income", "Transfer"),
+                    selectedIndex = listOf("EXPENSE", "INCOME", "TRANSFER").indexOf(kind).coerceAtLeast(0),
+                    onSelected = { kind = listOf("EXPENSE", "INCOME", "TRANSFER")[it] },
+                )
+            }
         }
         if (recordTemplates.isNotEmpty()) {
             item {
@@ -626,6 +664,18 @@ fun V2EntryScreen(
                     }
                 }
             }
+        } else if (debtRecord) {
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(PaymentType.CASH, PaymentType.BANK_TRANSFER).forEach { option ->
+                        MzChip(
+                            stringResource(if (option == PaymentType.CASH) R.string.trade_method_cash else R.string.trade_method_bank),
+                            paymentType == option,
+                            { paymentType = option },
+                        )
+                    }
+                }
+            }
         } else if (kind == "INCOME") {
             item { Text("Received into", style = MzTypography.labelCaps) }
             item {
@@ -649,11 +699,11 @@ fun V2EntryScreen(
             } else {
                 AccountChips(paymentAccounts, accountId) {
                     chosenAccountId = it
-                    chosenCurrency = null
+                    if (!debtRecord) chosenCurrency = null
                 }
             }
         }
-        if (buckets.size > 1) {
+        if (buckets.size > 1 && !debtRecord) {
             item {
                 CurrencyChips(buckets.map { it.currency }, currency) { chosenCurrency = it }
             }
@@ -1081,6 +1131,16 @@ fun V2EntryScreen(
         }
     }
 }
+
+private val DEBT_RECORD_KINDS = setOf("DEBT_LEND", "DEBT_BORROW", "DEBT_REPAY_IN", "DEBT_REPAY_OUT")
+
+private fun debtKindLabel(kind: String): Int =
+    when (kind) {
+        "DEBT_LEND" -> R.string.entry_debt_kind_lend
+        "DEBT_BORROW" -> R.string.entry_debt_kind_borrow
+        "DEBT_REPAY_IN" -> R.string.entry_debt_kind_repay_in
+        else -> R.string.entry_debt_kind_repay_out
+    }
 
 @Composable
 private fun AccountChips(

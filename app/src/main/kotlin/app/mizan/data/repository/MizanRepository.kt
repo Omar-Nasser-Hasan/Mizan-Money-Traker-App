@@ -111,6 +111,7 @@ import java.time.ZoneId
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.abs
 
 data class MarketRate(
     val egpPerUnit: BigDecimal,
@@ -1922,9 +1923,10 @@ class MizanRepository
         ) {
             database.withTransaction {
                 val previous = ledger.findTransaction(previousTransactionId)
+                val debt = previous?.debtId?.let { linkedDebt -> checkedDebtEdit(requireNotNull(previous), linkedDebt, posting) }
                 val before = previous?.let { tracker.read(previousTransactionId) }
                 val takenBack = previous?.let { tracker.reverse(previousTransactionId) }
-                write(listOfNotNull(posting, posting.feePosting))
+                write(listOfNotNull(posting, posting.feePosting), previous?.debtId)
                 if (before == null) {
                     tracker.record(posting.transaction.id)
                 } else {
@@ -1935,12 +1937,52 @@ class MizanRepository
                 posting.feePosting?.let { tracker.record(it.transaction.id) }
                 writeExtras(posting.transaction.id, labelIds, receiptUris)
                 ledger.softDelete(previousTransactionId, clock.millis())
+                if (debt != null) applyDebtEdit(debt, posting)
                 refreshDebtStatus(previous?.debtId)
             }
         }
 
+        /** A debt record keeps its kind, its debt and its currency; only amount, date, note, account and method change. */
+        private suspend fun checkedDebtEdit(
+            previous: TxnEntity,
+            debtId: String,
+            posting: LedgerPosting,
+        ): DebtEntity {
+            val debt = requireNotNull(planning.debt(debtId)) { "Debt is unavailable" }
+            require(debt.status != DEBT_DELETED) { "Debt was deleted" }
+            require(posting.transaction.kind.name == previous.kind) { "A debt record keeps its kind" }
+            require(posting.feePosting == null && posting.entries.size == 1) { "A debt record has one entry and no fee" }
+            require(posting.entries.single().currency == debt.currency) { "A debt record keeps the debt's currency" }
+            return debt
+        }
+
+        /** An origin edit moves the debt's principal; a repayment edit must not exceed it. */
+        private suspend fun applyDebtEdit(
+            debt: DebtEntity,
+            posting: LedgerPosting,
+        ) {
+            val entry = posting.entries.single()
+            val amount = abs(entry.amountMinor)
+            if (posting.transaction.kind == TxnKind.DEBT_LEND || posting.transaction.kind == TxnKind.DEBT_BORROW) {
+                require(amount >= planning.repayments(debt.id)) { "Principal cannot be below repayments already recorded" }
+                planning.upsertDebt(
+                    debt.copy(
+                        principalMinor = amount,
+                        accountId = entry.accountId,
+                        openedAt = posting.transaction.bookedDate.toString(),
+                        paymentType = posting.transaction.paymentType.name,
+                    ),
+                )
+            } else {
+                require(planning.repayments(debt.id) <= debt.principalMinor) { "Repayment exceeds amount outstanding" }
+            }
+        }
+
         /** Inserts the records and their entries; the caller decides what they do to the tracker. */
-        private suspend fun write(postings: List<LedgerPosting>): List<String> {
+        private suspend fun write(
+            postings: List<LedgerPosting>,
+            debtId: String? = null,
+        ): List<String> {
             val now = clock.millis()
             ledger.persistBatch(
                 postings.map { current ->
@@ -1957,6 +1999,7 @@ class MizanRepository
                         createdAt = now,
                         updatedAt = now,
                         isCardPayment = paysCard(current),
+                        debtId = debtId,
                     )
                 },
                 postings.flatMap { current ->

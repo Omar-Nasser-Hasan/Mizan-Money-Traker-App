@@ -1,0 +1,182 @@
+// Copyright (c) 2026 Mizan contributors
+package app.mizan.data
+
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.mizan.data.db.AppDatabase
+import app.mizan.data.db.CurrencyEntity
+import app.mizan.data.db.DebtEntity
+import app.mizan.data.db.TxnEntity
+import app.mizan.data.repository.MizanRepository
+import app.mizan.domain.ledger.DebtRequest
+import app.mizan.domain.ledger.ExpenseRequest
+import app.mizan.domain.ledger.LedgerPosting
+import app.mizan.domain.ledger.LedgerService
+import app.mizan.domain.ledger.PaymentType
+import app.mizan.domain.ledger.TxnKind
+import app.mizan.domain.ports.GoldPriceProvider
+import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.math.BigDecimal
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+
+/** What editing, duplicating and deleting records linked to a debt or a holding does, on a real Room database. */
+@RunWith(AndroidJUnit4::class)
+class LinkedRecordRulesTest {
+    private lateinit var database: AppDatabase
+    private lateinit var repository: MizanRepository
+    private val service = LedgerService()
+    private val now = Instant.parse("2026-10-19T12:00:00Z")
+    private val day = LocalDate.parse("2026-10-19")
+
+    @Before
+    fun open() =
+        runBlocking {
+            database =
+                Room
+                    .inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java)
+                    .allowMainThreadQueries()
+                    .build()
+            repository =
+                MizanRepository(
+                    database.currencyDao(),
+                    database,
+                    database.fxRateDao(),
+                    database.accountDao(),
+                    database.referenceDataDao(),
+                    database.incomeSetupDao(),
+                    database.inboxDao(),
+                    database.planningDao(),
+                    database.ledgerDao(),
+                    database.assetDao(),
+                    object : GoldPriceProvider {
+                        override suspend fun latest() = null
+                    },
+                    ApplicationProvider.getApplicationContext(),
+                    OkHttpClient(),
+                    Clock.fixed(now, ZoneOffset.UTC),
+                )
+            database.currencyDao().upsertAll(listOf(CurrencyEntity("EGP", "Pound", "EGP", 2, true)))
+            listOf("CASH", "BANK").forEach { type ->
+                repository.saveAccount(type, type, type, "#000000", "wallet", "EGP", 0)
+            }
+            repository.setPaymentSourceBalances(100_000, 200_000, 50_000)
+        }
+
+    @After
+    fun close() = database.close()
+
+    @Test
+    fun editingARepaymentKeepsItsKindAndDebtAndMovesTheBalanceAndTracker() =
+        runBlocking {
+            repository.saveDebt(debt("d", 5_000))
+            repository.repayDebt("d", 2_000, "CASH", day, PaymentType.CASH)
+            assertBalances(97_000)
+            val repayment = record("d", "DEBT_REPAY_IN")
+
+            repository.replaceRecord(repayment.id, debtPosting(TxnKind.DEBT_REPAY_IN, 1_000))
+
+            val edited = record("d", "DEBT_REPAY_IN")
+            assertEquals("d", edited.debtId)
+            assertEquals(1_000L, repository.debtRepayments("d"))
+            assertEquals("ACTIVE", requireNotNull(repository.debt("d")).status)
+            assertBalances(96_000)
+        }
+
+    @Test
+    fun editingTheOriginMovesThePrincipalTheAccountAndTheTracker() =
+        runBlocking {
+            repository.saveDebt(debt("d", 5_000))
+            assertBalances(95_000)
+            val origin = record("d", "DEBT_LEND")
+
+            repository.replaceRecord(origin.id, debtPosting(TxnKind.DEBT_LEND, 7_000, "BANK", PaymentType.BANK_TRANSFER))
+
+            val debt = requireNotNull(repository.debt("d"))
+            assertEquals(7_000L, debt.principalMinor)
+            assertEquals("BANK", debt.accountId)
+            assertEquals("BANK_TRANSFER", debt.paymentType)
+            assertEquals("d", record("d", "DEBT_LEND").debtId)
+            assertEquals(100_000L, requireNotNull(database.paymentSourceBalanceDao().current()).cashMinor)
+            assertEquals(193_000L, requireNotNull(database.paymentSourceBalanceDao().current()).bankMinor)
+        }
+
+    @Test
+    fun aDebtRecordCannotBeEditedIntoAnotherKindOrCurrencyOrBelowItsLimits() =
+        runBlocking {
+            repository.saveDebt(debt("d", 5_000))
+            repository.repayDebt("d", 2_000, "CASH", day, PaymentType.CASH)
+            val origin = record("d", "DEBT_LEND")
+            val repayment = record("d", "DEBT_REPAY_IN")
+
+            assertThrows(IllegalArgumentException::class.java) {
+                runBlocking {
+                    repository.replaceRecord(
+                        repayment.id,
+                        service.postExpense(ExpenseRequest("CASH", "EGP", 1_000, 2, BigDecimal.ONE, "food", now, day)),
+                    )
+                }
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                runBlocking { repository.replaceRecord(repayment.id, debtPosting(TxnKind.DEBT_REPAY_OUT, 1_000)) }
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                runBlocking { repository.replaceRecord(origin.id, debtPosting(TxnKind.DEBT_LEND, 1_999)) }
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                runBlocking { repository.replaceRecord(repayment.id, debtPosting(TxnKind.DEBT_REPAY_IN, 5_001)) }
+            }
+
+            assertEquals(origin.id, record("d", "DEBT_LEND").id)
+            assertEquals(repayment.id, record("d", "DEBT_REPAY_IN").id)
+            assertEquals(5_000L, requireNotNull(repository.debt("d")).principalMinor)
+            assertBalances(97_000)
+        }
+
+    @Test
+    fun editingARepaymentClosesAndReopensTheDebt() =
+        runBlocking {
+            repository.saveDebt(debt("d", 5_000))
+            repository.repayDebt("d", 2_000, "CASH", day, PaymentType.CASH)
+
+            repository.replaceRecord(record("d", "DEBT_REPAY_IN").id, debtPosting(TxnKind.DEBT_REPAY_IN, 5_000))
+            assertEquals("CLOSED", requireNotNull(repository.debt("d")).status)
+
+            repository.replaceRecord(record("d", "DEBT_REPAY_IN").id, debtPosting(TxnKind.DEBT_REPAY_IN, 3_000))
+            assertEquals("ACTIVE", requireNotNull(repository.debt("d")).status)
+
+            repository.replaceRecord(record("d", "DEBT_LEND").id, debtPosting(TxnKind.DEBT_LEND, 3_000))
+            assertEquals("CLOSED", requireNotNull(repository.debt("d")).status)
+        }
+
+    private fun debt(
+        id: String,
+        principalMinor: Long,
+    ) = DebtEntity(id, "Nadia", "LENT", "EGP", "CASH", principalMinor, "2026-10-19")
+
+    private fun debtPosting(
+        kind: TxnKind,
+        amountMinor: Long,
+        account: String = "CASH",
+        method: PaymentType = PaymentType.CASH,
+    ): LedgerPosting = service.postDebt(DebtRequest(account, "EGP", amountMinor, 2, BigDecimal.ONE, kind, now, day, "edited", method))
+
+    private suspend fun record(
+        debtId: String,
+        kind: String,
+    ): TxnEntity = database.ledgerDao().allTransactionsForDebt(debtId).single { it.kind == kind && it.deletedAt == null }
+
+    private suspend fun assertBalances(cash: Long) {
+        assertEquals(cash, requireNotNull(database.paymentSourceBalanceDao().current()).cashMinor)
+    }
+}

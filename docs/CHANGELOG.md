@@ -1,5 +1,10 @@
 # Changelog
 
+## Keep debt link when editing a debt record
+
+- Editing a loan, borrowing or repayment in Entry used to turn it into a plain transfer and cut it from its debt. Its type, debt and currency are now locked, with a note to change them from the debt screen; amount, date, note, account and payment method still edit, and the debt balance, status and Cash/Bank tracker follow the edit.
+- The repository refuses any edit that changes a debt record's kind or currency, takes a repayment above the principal, or lowers the principal below what was repaid.
+
 ## Keep asset lots when editing a holding
 
 - **Warning:** earlier versions deleted every lot (buy and sell) of a holding when you edited its name, identifier, currency or resale deduction, because the save replaced the holding row and the lots went with it. Lots lost that way are not recoverable except from a backup made before the edit.
