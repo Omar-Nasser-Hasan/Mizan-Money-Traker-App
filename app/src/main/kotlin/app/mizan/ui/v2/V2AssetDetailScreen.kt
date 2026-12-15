@@ -33,9 +33,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.mizan.R
 import app.mizan.data.db.AssetTransactionEntity
 import app.mizan.data.repository.MizanRepository
 import app.mizan.domain.assets.Asset
@@ -88,7 +90,14 @@ fun V2AssetDetailScreen(
     var lotDate by rememberSaveable(assetId) { mutableStateOf(LocalDate.now(ZoneId.of("Africa/Cairo")).toString()) }
     var lotError by remember(assetId) { mutableStateOf<String?>(null) }
     var confirmArchive by rememberSaveable(assetId) { mutableStateOf(false) }
+    var selectedInvestmentRecordIds by remember(assetId) { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedInvestmentLotId by remember(assetId) { mutableStateOf<String?>(null) }
+    var linkingInvestmentRecords by remember(assetId) { mutableStateOf(false) }
+    var investmentLinkMessage by remember(assetId) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val linkDoneMessage = stringResource(R.string.investment_link_done, selectedInvestmentRecordIds.size)
+    val noneSelectedMessage = stringResource(R.string.investment_link_none_selected)
+    val linkFailedMessage = stringResource(R.string.investment_link_failed)
     val snapshot by produceState<V2WealthSnapshot?>(
         null,
         accounts,
@@ -115,6 +124,9 @@ fun V2AssetDetailScreen(
         return
     }
     val asset = position.asset
+    val unlinkedInvestmentRecords by remember(repository, asset.quoteCurrency) {
+        repository.observeUnlinkedInvestmentRecords(asset.quoteCurrency)
+    }.collectAsStateWithLifecycle(emptyList())
     val decimals = currencies.firstOrNull { it.code == position.priceCurrency }?.decimals ?: 2
     val assetTrades = transactions.filter { it.assetId == assetId && it.deletedAt == null }.sortedByDescending { it.date }
     val latestSnapshot = prices.filter { it.key == assetPriceKey(asset) }.maxByOrNull { it.asOf }
@@ -344,6 +356,112 @@ fun V2AssetDetailScreen(
                         Text("Market source", style = MzTypography.body.copy(fontWeight = FontWeight.SemiBold))
                         Text(
                             "${latestSnapshot?.source ?: position.sourceLabel} · updated $age",
+                            style = MzTypography.bodySmall,
+                            color = tokens.textDim,
+                        )
+                    }
+                }
+            }
+            item {
+                if (unlinkedInvestmentRecords.isNotEmpty()) {
+                    MzCard(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(stringResource(R.string.investment_link_title, asset.name), style = MzTypography.title)
+                            Text(
+                                stringResource(R.string.investment_link_help),
+                                style = MzTypography.bodySmall,
+                                color = tokens.textDim,
+                            )
+                            assetTrades.filter { it.kind == "BUY" && it.deletedAt == null }.forEach { lot ->
+                                MzChip(
+                                    stringResource(
+                                        R.string.investment_lot_chip,
+                                        lot.quantity,
+                                        asset.unit,
+                                        lot.date,
+                                        formatMizanAmount(lot.totalMinor, asset.quoteCurrency, AmountStyle.NEUTRAL, hideAmounts),
+                                    ),
+                                    selectedInvestmentLotId == lot.id,
+                                    { selectedInvestmentLotId = lot.id },
+                                )
+                            }
+                            Text(
+                                stringResource(R.string.investment_link_selected, selectedInvestmentRecordIds.size),
+                                style = MzTypography.labelCaps,
+                                color = tokens.textDim,
+                            )
+                            investmentLinkMessage?.let { Text(it, style = MzTypography.bodySmall, color = tokens.warning) }
+                            MzButton(
+                                if (linkingInvestmentRecords) {
+                                    stringResource(R.string.investment_link_busy)
+                                } else if (selectedInvestmentLotId == null) {
+                                    stringResource(R.string.investment_link_choose)
+                                } else {
+                                    stringResource(R.string.investment_link_action)
+                                },
+                                onClick = {
+                                    val lotId = selectedInvestmentLotId ?: return@MzButton
+                                    if (selectedInvestmentRecordIds.isEmpty()) {
+                                        investmentLinkMessage = noneSelectedMessage
+                                        return@MzButton
+                                    }
+                                    linkingInvestmentRecords = true
+                                    investmentLinkMessage = null
+                                    scope.launch {
+                                        runCatching {
+                                            repository.linkInvestmentRecordsToLot(lotId, selectedInvestmentRecordIds)
+                                        }.onSuccess {
+                                            investmentLinkMessage =
+                                                linkDoneMessage
+                                            selectedInvestmentRecordIds = emptySet()
+                                            selectedInvestmentLotId = null
+                                        }.onFailure {
+                                            investmentLinkMessage = it.message ?: linkFailedMessage
+                                        }
+                                        linkingInvestmentRecords = false
+                                    }
+                                },
+                                Modifier.fillMaxWidth(),
+                                MzButtonStyle.SECONDARY,
+                                enabled =
+                                    !linkingInvestmentRecords &&
+                                        selectedInvestmentRecordIds.isNotEmpty() &&
+                                        selectedInvestmentLotId != null,
+                            )
+                        }
+                    }
+                }
+            }
+            items(unlinkedInvestmentRecords, key = { "unlinked-${it.id}" }) { record ->
+                val selected = record.id in selectedInvestmentRecordIds
+                MzCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            MzChip(
+                                stringResource(if (selected) R.string.investment_record_selected else R.string.investment_record_select),
+                                selected,
+                                {
+                                    selectedInvestmentRecordIds =
+                                        if (selected) selectedInvestmentRecordIds - record.id else selectedInvestmentRecordIds + record.id
+                                    investmentLinkMessage = null
+                                },
+                            )
+                            AmountText(record.amountMinor, record.currency, AmountStyle.INVESTMENT, hideAmounts)
+                        }
+                        Text(
+                            listOf(record.payeeName?.takeIf(String::isNotBlank), record.note.takeIf(String::isNotBlank))
+                                .filterNotNull()
+                                .distinct()
+                                .joinToString(" · ")
+                                .ifBlank { stringResource(R.string.investment_record_fallback) },
+                            style = MzTypography.body,
+                        )
+                        Text(
+                            "${record.bookedDate} · ${record.accountName}",
                             style = MzTypography.bodySmall,
                             color = tokens.textDim,
                         )

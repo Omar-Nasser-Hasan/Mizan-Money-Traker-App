@@ -930,6 +930,13 @@ class MizanRepository
             }
         }
 
+        /** Removes only the link of an Investment record to its lot and returns that lot, or null when it was not linked. */
+        suspend fun unlinkInvestmentRecord(transactionId: String): String? =
+            database.withTransaction {
+                val lotId = ledger.findTransaction(transactionId)?.takeIf { it.kind == TxnKind.INVESTMENT.name }?.assetTxnId
+                lotId?.takeIf { ledger.unlinkInvestmentFromAssetLot(transactionId, clock.millis()) == 1 }
+            }
+
         fun observeAsset(id: String): Flow<AssetEntity?> = assetDao.observeAsset(id)
 
         fun observeAssetTransactions(id: String): Flow<List<AssetTransactionEntity>> = assetDao.observeTransactions(id)

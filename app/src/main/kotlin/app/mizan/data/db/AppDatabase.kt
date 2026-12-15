@@ -1123,6 +1123,14 @@ interface LedgerDao {
         updatedAt: Long,
     ): Int
 
+    @Query(
+        "UPDATE transactions SET assetTxnId = NULL, updatedAt = :updatedAt WHERE id = :id AND kind = 'INVESTMENT' AND assetTxnId IS NOT NULL AND deletedAt IS NULL",
+    )
+    suspend fun unlinkInvestmentFromAssetLot(
+        id: String,
+        updatedAt: Long,
+    ): Int
+
     @Query("DELETE FROM transactions WHERE deletedAt IS NOT NULL AND deletedAt < :before")
     suspend fun purgeDeleted(before: Long)
 

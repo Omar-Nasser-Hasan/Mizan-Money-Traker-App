@@ -49,6 +49,7 @@ Overlapping entries may share one check and the same evidence. Do not repeat per
 - Edit a record saved in a currency other than its account's default, and open such a planned payment; expect the currency to stay.
 - Open Wealth with gold, a stock, and EGP/USD cash, then go offline and capture Wealth in docs/ui/shots/p11/; expect unchanged last-known values with source ages and stale tags.
 - Enter and spend money in non-investment cash/bank accounts, add a priced holding and a lent/borrowed balance, then open Wealth → After inflation; expect the real-return total and trend to cover Investment-account cash plus priced holdings only, unchanged by the cash/bank spending and the lent/borrowed balance, and to update with stored CPI and historical FX rates.
+- Open a linked Investment record, tap Unlink from lot, confirm and then Undo; expect the lot to stay unchanged, the cash balance not to move, and the link to return on Undo. Turn on Hide amounts and confirm the lot chips show no amounts.
 - Open and capture gold, stock, fund, and other holding details in docs/ui/shots/p11/; expect price history, source/age, average cost, P/L, weight, XIRR, and lots to match saved data.
 - Buy and sell a small holding from an eligible cash account and capture Buy/Sell in docs/ui/shots/p11/; expect ASSET_BUY/ASSET_SELL entries, changed cash, and no income/expense record.
 - Add a gold coin/bar and an EGX holding and capture Add holding in docs/ui/shots/p11/; expect enabled quote currency, karat/form, and price mode to persist after reopening.

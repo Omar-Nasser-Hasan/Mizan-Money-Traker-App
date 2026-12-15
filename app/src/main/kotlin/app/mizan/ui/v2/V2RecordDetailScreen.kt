@@ -61,10 +61,15 @@ fun V2RecordDetailScreen(
     onDuplicated: (String) -> Unit,
 ) {
     val rows by remember(repository, transactionId) { repository.observeRecordRows(transactionId) }.collectAsStateWithLifecycle(emptyList())
+    val assets by remember(repository) { repository.observeAssets() }.collectAsStateWithLifecycle(emptyList())
+    val assetTransactions by remember(repository) { repository.observeAllAssetTransactions() }.collectAsStateWithLifecycle(emptyList())
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var confirmReconciledEdit by remember(transactionId) { mutableStateOf(false) }
     var zoomedUri by remember { mutableStateOf<String?>(null) }
+    var selectedAssetTransactionId by remember(transactionId) { mutableStateOf<String?>(null) }
+    var linking by remember(transactionId) { mutableStateOf(false) }
+    var confirmUnlink by remember(transactionId) { mutableStateOf(false) }
     val launcher =
         rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
             if (uris.isNotEmpty()) {
@@ -84,8 +89,16 @@ fun V2RecordDetailScreen(
         )
         return
     }
-    val assetLinkedEditBlocked = stringResource(R.string.record_asset_linked_edit_blocked)
+    val assetLinkedEditBlocked =
+        stringResource(
+            if (first.kind == "INVESTMENT") R.string.record_investment_linked_edit_blocked else R.string.record_asset_linked_edit_blocked,
+        )
     val linkedDuplicateBlocked = stringResource(R.string.record_linked_duplicate_blocked)
+    val linkedMessage = stringResource(R.string.record_link_done)
+    val linkFailedMessage = stringResource(R.string.record_link_failed)
+    val unlinkedMessage = stringResource(R.string.investment_unlinked)
+    val unlinkUndoLabel = stringResource(R.string.investment_unlink_undo)
+    val linkedLot = first.assetTxnId?.let { id -> assetTransactions.firstOrNull { it.id == id } }
     // Edits of a record linked to a holding lot happen from the holding, so every Edit action here explains why it opens nothing.
     val editRecord: () -> Unit =
         if (first.assetTxnId != null) {
@@ -102,6 +115,7 @@ fun V2RecordDetailScreen(
             first.kind == "INCOME" -> "Income"
             first.kind == "TRANSFER" -> "Transfer"
             first.kind.startsWith("ASSET_") -> "Invested"
+            first.kind == "INVESTMENT" -> "Investment"
             first.kind.startsWith("DEBT_") -> "Debt"
             else -> first.kind.replace('_', ' ')
         }
@@ -119,7 +133,7 @@ fun V2RecordDetailScreen(
                         style = MzTypography.bodySmall,
                     )
                     if (first.status == "UNCLEARED") MzChip("Uncleared", true, {})
-                    if (first.kind.startsWith("ASSET_")) MzChip("Invested", true, {})
+                    if (first.kind.startsWith("ASSET_") || first.kind == "INVESTMENT") MzChip("Invested", true, {})
                     AmountText(
                         headlineAmount,
                         headlineCurrency,
@@ -158,7 +172,20 @@ fun V2RecordDetailScreen(
                 items(
                     rows,
                     key = RecordRow::entryId,
-                ) { row -> RecordLeg(row, hideAmounts, if (row.kind.startsWith("ASSET_")) "Invested" else null, editRecord) }
+                ) { row ->
+                    RecordLeg(
+                        row,
+                        hideAmounts,
+                        if (row.kind.startsWith("ASSET_") ||
+                            row.kind == "INVESTMENT"
+                        ) {
+                            "Invested"
+                        } else {
+                            null
+                        },
+                        editRecord,
+                    )
+                }
             }
             if (first.kind == "TRANSFER") {
                 items(
@@ -190,6 +217,80 @@ fun V2RecordDetailScreen(
                         MzChip("+ Add receipt", false, {
                             launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                         })
+                    }
+                }
+            }
+            item {
+                if (first.kind == "INVESTMENT" && first.assetTxnId == null) {
+                    val matchingLots =
+                        assetTransactions
+                            .filter { it.kind == "BUY" && it.deletedAt == null }
+                            .mapNotNull { lot ->
+                                assets.firstOrNull { it.id == lot.assetId && it.quoteCurrency == first.currency }?.let { asset ->
+                                    asset to
+                                        lot
+                                }
+                            }
+                    MzCard(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(MzSpacing.gutter), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(stringResource(R.string.record_link_title), style = MzTypography.title)
+                            Text(
+                                stringResource(R.string.record_link_help),
+                                style = MzTypography.bodySmall,
+                                color = LocalMzTokens.current.textDim,
+                            )
+                            if (matchingLots.isEmpty()) {
+                                Text(stringResource(R.string.record_link_no_lots, first.currency), style = MzTypography.bodySmall)
+                            } else {
+                                matchingLots.forEach { (asset, lot) ->
+                                    MzChip(
+                                        lotLabel(asset, lot, hideAmounts),
+                                        selectedAssetTransactionId == lot.id,
+                                        { selectedAssetTransactionId = lot.id },
+                                    )
+                                }
+                                MzButton(
+                                    stringResource(if (linking) R.string.record_link_busy else R.string.record_link_action),
+                                    onClick = {
+                                        val lotId = selectedAssetTransactionId ?: return@MzButton
+                                        linking = true
+                                        scope.launch {
+                                            runCatching { repository.linkInvestmentRecordsToLot(lotId, setOf(transactionId)) }
+                                                .onSuccess { snackbar.showSnackbar(linkedMessage) }
+                                                .onFailure { snackbar.showSnackbar(it.message ?: linkFailedMessage) }
+                                            linking = false
+                                        }
+                                    },
+                                    Modifier.fillMaxWidth(),
+                                    MzButtonStyle.SECONDARY,
+                                    enabled = !linking,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            item {
+                if (first.kind == "INVESTMENT" && first.assetTxnId != null) {
+                    val linkedAsset = linkedLot?.let { lot -> assets.firstOrNull { it.id == lot.assetId } }
+                    MzCard(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(MzSpacing.gutter), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(stringResource(R.string.investment_unlink_title), style = MzTypography.title)
+                            if (linkedLot != null && linkedAsset != null) {
+                                Text(lotLabel(linkedAsset, linkedLot, hideAmounts), style = MzTypography.body)
+                            }
+                            Text(
+                                stringResource(R.string.investment_unlink_help),
+                                style = MzTypography.bodySmall,
+                                color = LocalMzTokens.current.textDim,
+                            )
+                            MzButton(
+                                stringResource(R.string.investment_unlink_action),
+                                { confirmUnlink = true },
+                                Modifier.fillMaxWidth(),
+                                MzButtonStyle.SECONDARY,
+                            )
+                        }
                     }
                 }
             }
@@ -246,6 +347,29 @@ fun V2RecordDetailScreen(
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
+    if (confirmUnlink) {
+        AlertDialog(
+            onDismissRequest = { confirmUnlink = false },
+            title = { Text(stringResource(R.string.investment_unlink_confirm_title)) },
+            text = { Text(stringResource(R.string.investment_unlink_confirm_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmUnlink = false
+                    scope.launch {
+                        val previousLotId = repository.unlinkInvestmentRecord(transactionId) ?: return@launch
+                        val result = snackbar.showSnackbar(unlinkedMessage, actionLabel = unlinkUndoLabel)
+                        if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
+                            runCatching { repository.linkInvestmentRecordsToLot(previousLotId, setOf(transactionId)) }
+                                .onFailure { snackbar.showSnackbar(it.message ?: linkFailedMessage) }
+                        }
+                    }
+                }) { Text(stringResource(R.string.investment_unlink_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmUnlink = false }) { Text(stringResource(R.string.investment_unlink_cancel)) }
+            },
+        )
+    }
     zoomedUri?.let { uri ->
         AlertDialog(
             onDismissRequest = { zoomedUri = null },
@@ -254,6 +378,21 @@ fun V2RecordDetailScreen(
         )
     }
 }
+
+@Composable
+private fun lotLabel(
+    asset: app.mizan.data.db.AssetEntity,
+    lot: app.mizan.data.db.AssetTransactionEntity,
+    hideAmounts: Boolean,
+): String =
+    stringResource(
+        R.string.record_lot_chip,
+        asset.name,
+        lot.quantity,
+        asset.unit,
+        lot.date,
+        formatMizanAmount(lot.totalMinor, asset.quoteCurrency, AmountStyle.NEUTRAL, hideAmounts),
+    )
 
 @Composable
 private fun RecordLeg(
@@ -298,6 +437,7 @@ private fun kindAmountStyle(row: RecordRow): AmountStyle =
     when {
         row.kind == "TRANSFER" -> AmountStyle.TRANSFER
         row.kind.startsWith("ASSET_") -> AmountStyle.INVESTMENT
+        row.kind == "INVESTMENT" -> AmountStyle.INVESTMENT
         row.amountMinor < 0L -> AmountStyle.EXPENSE
         else -> AmountStyle.INCOME
     }

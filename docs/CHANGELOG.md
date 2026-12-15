@@ -102,6 +102,21 @@
 - The selected vertical guide divides the chart into a normal region before the point and a subtly dimmed region after it, updated as the finger moves. This applies to area, line, multi-line, and bar charts.
 - Added the read-only `observeWealthEntries` query for historical per-account cash. The database schema and version are unchanged.
 
+## Link existing Investment records to holdings
+
+- Added single-record and batch linking flows that target an existing buy lot inside a holding, distinguished by its units, date, and purchase amount.
+- Multiple Investment records can link to the same lot without changing its quantity, cost basis, or cash balance.
+- Lot deletion and Undo now preserve a lot while other linked Investment records still refer to it.
+- A linked Investment record shows its lot on the record screen with an **Unlink** action: it asks first, removes only the link (the lot, the amount and the cash balance are unchanged) and offers Undo. A linked record still cannot be edited in Entry; the message now says to Unlink first.
+- Lot chips on the record and holding screens follow Hide amounts, and the new link screens use string resources.
+
+## Investment record classification and monthly CPI cache
+
+- Added a manual Investment transaction type when the selected account is an Investment account. Existing expense records can be edited and saved as Investment; changing classification does not alter the entry amount or account balance, and the old record follows the existing soft-delete replacement/Undo path.
+- Investment-classified records are excluded from expense reporting and are included in investment activity totals. No existing records are reclassified automatically.
+- CPI history remains locally available immediately, is checked at a monthly cadence, and is only replaced when CAPMAS month/value observations actually change. Unchanged refreshes do not emit new CPI history or trigger inflation recalculation.
+- Corrected a CAPMAS feed anomaly that supplies June 2020's 5.6% annual rate in the monthly series; the official month-on-month figure is 0.1%, avoiding a false compounded CPI jump.
+
 ## Wealth and asset management follow-up
 
 - Shared line and area charts now use a zero baseline for nonnegative data and round the upper axis to readable increments (including 22k → 25k, 26k → 30k, and 191k → 200k).
@@ -367,3 +382,9 @@
 - Weekly summaries tolerate delayed WorkManager execution and Cairo clock changes instead of discarding a scheduled run by weekday/hour.
 
 - FX history projection runs on Dispatchers.Default, backup passphrase fields use the password keyboard, and Zakat loading placeholders have a visible full width.
+
+### Inflation-adjusted investment return (backend)
+
+- Added a CAPMAS Urban Egypt headline CPI provider, persistent DataStore history cache, startup and daily WorkManager refresh, and strict series/freshness validation.
+- Added pure-domain CPI-relative compounding, inflation-restated investment contributions and distributions, cumulative real gain/return, and separate annualized real XIRR. No UI was added.
+- CPI history is available from September 2019 and uses CAPMAS monthly rates rounded to one decimal percentage point; calculations reject missing CPI months and cash flows earlier than available history.

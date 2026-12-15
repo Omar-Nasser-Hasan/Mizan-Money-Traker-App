@@ -58,6 +58,7 @@ import app.mizan.domain.ledger.ExpenseRequest
 import app.mizan.domain.ledger.IncomeAllocation
 import app.mizan.domain.ledger.IncomeRequest
 import app.mizan.domain.ledger.IncomeSplitCalculator
+import app.mizan.domain.ledger.InvestmentRequest
 import app.mizan.domain.ledger.LedgerService
 import app.mizan.domain.ledger.PaymentType
 import app.mizan.domain.ledger.SplitIncomeRequest
@@ -98,6 +99,7 @@ fun V2EntryScreen(
     onOpenVoice: () -> Unit = {},
     onDone: () -> Unit,
 ) {
+    val investmentAccountRequired = stringResource(app.mizan.R.string.entry_investment_account_required)
     val accounts by remember(repository) { repository.observeAccounts() }.collectAsStateWithLifecycle(emptyList())
     val currencies by remember(repository) { repository.observeCurrencies() }.collectAsStateWithLifecycle(emptyList())
     val sources by remember(repository) { repository.observeIncomeSources() }.collectAsStateWithLifecycle(emptyList())
@@ -193,6 +195,17 @@ fun V2EntryScreen(
         )
     }
     val account = accounts.firstOrNull { it.id == accountId }
+    val entryKinds =
+        if (account?.type ==
+            "INVESTMENT"
+        ) {
+            listOf("EXPENSE", "INVESTMENT", "INCOME", "TRANSFER")
+        } else {
+            listOf("EXPENSE", "INCOME", "TRANSFER")
+        }
+    androidx.compose.runtime.LaunchedEffect(account?.id, account?.type) {
+        if (account?.type != "INVESTMENT" && kind == "INVESTMENT") kind = "EXPENSE"
+    }
     val target = accounts.firstOrNull { it.id == targetId }
     val buckets by remember(repository, accountId) { repository.observeBuckets(accountId) }.collectAsStateWithLifecycle(emptyList())
     val bucketDeltas by remember(
@@ -261,7 +274,7 @@ fun V2EntryScreen(
     val selectedBucketBalance =
         (buckets.firstOrNull { it.currency == currency }?.openingMinor ?: 0L) +
             (bucketDeltas.firstOrNull { it.currency == currency }?.amountMinor ?: 0L)
-    val wouldOverdraw = kind == "EXPENSE" && amount > 0L && selectedBucketBalance - amount < 0L
+    val wouldOverdraw = kind in setOf("EXPENSE", "INVESTMENT") && amount > 0L && selectedBucketBalance - amount < 0L
 
     androidx.compose.runtime.LaunchedEffect(plannedPaymentId, accounts, currencies, categories, payees) {
         val id = plannedPaymentId ?: return@LaunchedEffect
@@ -469,6 +482,28 @@ fun V2EntryScreen(
                     )
                 }
 
+                "INVESTMENT" -> {
+                    if (current.type != "INVESTMENT") {
+                        message = investmentAccountRequired
+                        return
+                    }
+                    LedgerService().postInvestment(
+                        InvestmentRequest(
+                            current.id,
+                            currency,
+                            amount,
+                            decimals,
+                            rate,
+                            bookedAt,
+                            bookedDate,
+                            payeeId,
+                            note,
+                            status,
+                            paymentType,
+                        ),
+                    )
+                }
+
                 "INCOME" -> {
                     if (allocations.isEmpty()) {
                         LedgerService().postIncome(
@@ -586,7 +621,16 @@ fun V2EntryScreen(
             modifier = modifier.fillMaxSize().padding(horizontal = MzSpacing.sideMargin),
             verticalArrangement = Arrangement.spacedBy(MzSpacing.gutter),
         ) {
-            Text(stringResource(R.string.record_asset_linked_edit_blocked), style = MzTypography.body)
+            Text(
+                stringResource(
+                    if (editRows.first().kind == "INVESTMENT") {
+                        R.string.record_investment_linked_edit_blocked
+                    } else {
+                        R.string.record_asset_linked_edit_blocked
+                    },
+                ),
+                style = MzTypography.body,
+            )
             MzButton(stringResource(R.string.entry_blocked_back), onDone, Modifier.fillMaxWidth(), MzButtonStyle.SECONDARY)
         }
         return
@@ -609,9 +653,27 @@ fun V2EntryScreen(
                 }
             } else {
                 MzSegmented(
-                    options = listOf("Expense", "Income", "Transfer"),
-                    selectedIndex = listOf("EXPENSE", "INCOME", "TRANSFER").indexOf(kind).coerceAtLeast(0),
-                    onSelected = { kind = listOf("EXPENSE", "INCOME", "TRANSFER")[it] },
+                    options =
+                        entryKinds.map {
+                            if (it ==
+                                "INVESTMENT"
+                            ) {
+                                stringResource(app.mizan.R.string.entry_kind_investment)
+                            } else {
+                                it.lowercase().replaceFirstChar(Char::uppercase)
+                            }
+                        },
+                    selectedIndex = entryKinds.indexOf(kind).coerceAtLeast(0),
+                    onSelected = { kind = entryKinds[it] },
+                )
+            }
+        }
+        if (kind == "INVESTMENT") {
+            item {
+                Text(
+                    stringResource(app.mizan.R.string.entry_kind_investment_description),
+                    style = MzTypography.bodySmall,
+                    color = LocalMzTokens.current.textDim,
                 )
             }
         }
@@ -633,12 +695,10 @@ fun V2EntryScreen(
             AmountText(
                 amount,
                 currency,
-                if (kind ==
-                    "EXPENSE"
-                ) {
-                    AmountStyle.EXPENSE
-                } else {
-                    AmountStyle.NEUTRAL
+                when (kind) {
+                    "EXPENSE" -> AmountStyle.EXPENSE
+                    "INVESTMENT" -> AmountStyle.INVESTMENT
+                    else -> AmountStyle.NEUTRAL
                 },
                 hideAmounts,
                 textStyle = MzTypography.hero,
@@ -663,7 +723,7 @@ fun V2EntryScreen(
                 }
             })
         }
-        if (kind == "EXPENSE") {
+        if (kind == "EXPENSE" || kind == "INVESTMENT") {
             item { Text("Paid with", style = MzTypography.labelCaps) }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

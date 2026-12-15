@@ -352,7 +352,8 @@ internal data class ReportsStats(
             val buys =
                 rows
                     .filter {
-                        selected(it) && it.kind == "ASSET_BUY" && LocalDate.parse(it.bookedDate) in period.start..period.end
+                        selected(it) && it.kind in setOf("ASSET_BUY", "INVESTMENT") &&
+                            LocalDate.parse(it.bookedDate) in period.start..period.end
                     }.sumOf { kotlin.math.abs(it.baseMinor) }
             val sells =
                 rows
@@ -374,7 +375,8 @@ internal data class ReportsStats(
                     val periodBuys =
                         rows
                             .filter {
-                                selected(it) && it.kind == "ASSET_BUY" && LocalDate.parse(it.bookedDate) in range.start..range.end
+                                selected(it) && it.kind in setOf("ASSET_BUY", "INVESTMENT") &&
+                                    LocalDate.parse(it.bookedDate) in range.start..range.end
                             }.sumOf { kotlin.math.abs(it.baseMinor) }
                     val periodSells =
                         rows

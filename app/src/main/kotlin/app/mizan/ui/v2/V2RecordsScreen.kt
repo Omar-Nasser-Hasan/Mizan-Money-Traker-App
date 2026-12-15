@@ -398,6 +398,7 @@ private fun SwipeRecordRow(
         when {
             row.kind == "TRANSFER" -> AmountStyle.TRANSFER
             row.kind.startsWith("ASSET_") -> AmountStyle.INVESTMENT
+            row.kind == "INVESTMENT" -> AmountStyle.INVESTMENT
             row.amountMinor < 0 -> AmountStyle.EXPENSE
             else -> AmountStyle.INCOME
         }
@@ -508,7 +509,7 @@ private fun SwipeRecordRow(
                     textStyle = MzTypography.amountMedium,
                     showCurrency = row.currency != "EGP",
                 )
-                if (row.kind.startsWith("ASSET_")) {
+                if (row.kind.startsWith("ASSET_") || row.kind == "INVESTMENT") {
                     Text("INVESTED", color = tokens.investment, style = MzTypography.labelCaps.copy(fontSize = 9.sp))
                 }
             }
