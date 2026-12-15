@@ -529,13 +529,13 @@ class TrackerRepositoryTest {
         }
 
     @Test
-    fun markPaidOnAnIncomeAddsToTheTracker() =
+    fun markPaidOnAnIncomeFollowsItsPaymentMethodInTheTracker() =
         runBlocking {
             repository.savePlannedPayment(planned("pay", "INCOME", "BANK", amountMinor = 5_000))
 
             repository.markPlannedPaid("pay", dueDate)
 
-            assertBalances(100_000, 205_000, 50_000)
+            assertBalances(105_000, 200_000, 50_000)
         }
 
     @Test
@@ -545,7 +545,7 @@ class TrackerRepositoryTest {
 
             repository.markPlannedPaid("card", dueDate)
 
-            assertEquals(true, database.ledgerDao().findTransaction(onlyRecordId())?.isCardPayment)
+            assertEquals(true, database.ledgerDao().findTransaction(requireNotNull(occurrence("card")?.txnId))?.isCardPayment)
             assertBalances(100_000, 180_000, 30_000)
         }
 

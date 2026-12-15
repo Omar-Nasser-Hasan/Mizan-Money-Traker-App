@@ -380,7 +380,7 @@ class V2ExpenseEntryInstrumentedTest {
     }
 
     @Test
-    fun edit_mode_prefills_and_replaces_the_original_record_through_trash() {
+    fun edit_mode_prefills_and_replaces_the_original_record_as_edit_history() {
         val original =
             runBlocking {
                 val posting =
@@ -432,13 +432,15 @@ class V2ExpenseEntryInstrumentedTest {
             }
         assertEquals("EXPENSE", current.kind)
         assertEquals(-100L, runBlocking { database.ledgerDao().observeRowsForTransaction(current.id).first() }.single().amountMinor)
+        // The original is edit history: replaced by the new record, and not listed in Trash.
+        assertEquals(current.id, runBlocking { database.ledgerDao().findDeletedTransaction(original.transaction.id) }?.replacedById)
         assertTrue(
             runBlocking {
                 database
                     .ledgerDao()
                     .observeTrash()
                     .first()
-                    .any { it.id == original.transaction.id }
+                    .none { it.id == original.transaction.id }
             },
         )
     }

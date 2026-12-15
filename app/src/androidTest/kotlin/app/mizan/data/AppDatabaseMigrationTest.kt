@@ -236,7 +236,7 @@ class AppDatabaseMigrationTest {
     fun step17To18BackfillsBudgetStartDatesAndHidesReplacedOriginals() {
         val migrated = migrateWithBackfillRows("step-17-18", 17, 18, AppDatabase.MIGRATION_17_18)
         assertBackfills(migrated)
-        assertMoneyUnchanged(migrated, unreadAmount = "NULL")
+        assertMoneyUnchanged(migrated, unreadAmount = "0")
         assertSameSchemaAsFreshInstall(migrated, 18)
         migrated.close()
     }
@@ -272,7 +272,7 @@ class AppDatabaseMigrationTest {
             migrated.text("SELECT id || '=' || createdAt FROM budgets ORDER BY rowid"),
         )
         assertEquals(
-            "old=new,lonely=NULL,otherKind=NULL,t1=NULL",
+            "t1=NULL,old=new,lonely=NULL,otherKind=NULL",
             migrated.text(
                 "SELECT id || '=' || IFNULL(replacedById, 'NULL') FROM transactions WHERE id IN ('old','lonely','otherKind','t1') ORDER BY rowid",
             ),

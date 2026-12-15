@@ -156,7 +156,9 @@ class BackupArchiveInstrumentedTest {
         db.execSQL(
             "INSERT INTO record_templates VALUES ('record-template','Coffee','EXPENSE','account','EGP',100,'category','payee','note',NULL,NULL,0)",
         )
-        db.execSQL("INSERT INTO budgets VALUES ('budget','Food','CATEGORY','category','MONTHLY',NULL,NULL,10000,'NONE','80,100',0)")
+        db.execSQL(
+            "INSERT INTO budgets VALUES ('budget','Food','CATEGORY','category','MONTHLY',NULL,NULL,10000,'NONE','80,100',0,'2026-10-01')",
+        )
         db.execSQL(
             "INSERT INTO planned_payments VALUES ('planned','EXPENSE','Rent','category','account',NULL,'EGP',1000,'payee','CASH','MONTHLY',1,'2026-10-01',NULL,1,0,1)",
         )
@@ -166,7 +168,7 @@ class BackupArchiveInstrumentedTest {
         )
         db.execSQL("INSERT INTO budget_alerts VALUES ('budget','2026-10-01',80,1)")
         db.execSQL(
-            "INSERT INTO transactions VALUES ('txn','EXPENSE',1,'2026-10-16','category','payee','note','CLEARED','CASH','planned','debt',NULL,1,1,NULL,1)",
+            "INSERT INTO transactions VALUES ('txn','EXPENSE',1,'2026-10-16','category','payee','note','CLEARED','CASH','planned','debt',NULL,1,1,NULL,1,NULL,'2026-10-16')",
         )
         db.execSQL("INSERT INTO entries VALUES ('entry','txn','account','EGP',-100,'1',-100)")
         db.execSQL("INSERT INTO attachments VALUES ('attachment','txn','${receipt.toURI()}','image/jpeg')")
