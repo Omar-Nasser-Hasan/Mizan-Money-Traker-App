@@ -12,6 +12,7 @@ import app.mizan.domain.ledger.PaymentType
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -37,6 +38,12 @@ class KeptDebtRepaymentInstrumentedTest {
         val repaymentId: String,
         val balanceBefore: Long,
     )
+
+    private val keptRepayments = mutableListOf<String>()
+
+    /** The kept repayments belong to no debt, so nothing else would remove them from the shared database. */
+    @After
+    fun moveKeptRepaymentsToTrash() = runBlocking { keptRepayments.forEach { repository.deleteRecord(it) } }
 
     private fun cashBalance(accountId: String): Long =
         runBlocking { repository.observeAllAccountBalances().first() }
@@ -69,6 +76,7 @@ class KeptDebtRepaymentInstrumentedTest {
             val before = cashBalance(accountId)
             val undo = repository.deleteDebt(debtId, keepRecords = true)
             assertNotNull(undo)
+            keptRepayments += repaymentId
             Fixture(debtId, accountId, repaymentId, before)
         }
 

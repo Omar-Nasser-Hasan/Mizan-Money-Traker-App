@@ -174,7 +174,10 @@ class V2DebtInstrumentedTest {
 
     private suspend fun balances() = repository.observePaymentSourceBalances().first()?.let { it.cashMinor to it.bankMinor }
 
-    /** Debts left by earlier tests in the shared database would add their own buttons to the list. */
+    /**
+     * Debts left by earlier tests in the shared database would add their own buttons to the list. Their records go to Trash with them:
+     * keeping the records would leave repayments with no debt behind for every later test.
+     */
     private fun keepOnly(id: String) =
         runBlocking {
             repository
@@ -182,7 +185,7 @@ class V2DebtInstrumentedTest {
                 .first()
                 .filter {
                     it.id != id && it.status != "DELETED"
-                }.forEach { repository.deleteDebt(it.id, keepRecords = true) }
+                }.forEach { repository.deleteDebt(it.id, keepRecords = false) }
         }
 
     private fun seedDebt(
