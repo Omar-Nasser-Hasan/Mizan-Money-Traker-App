@@ -1923,6 +1923,7 @@ class MizanRepository
         ) {
             database.withTransaction {
                 val previous = ledger.findTransaction(previousTransactionId)
+                require(previous?.assetTxnId == null) { "A record linked to a holding lot is edited from the holding" }
                 val debt = previous?.debtId?.let { linkedDebt -> checkedDebtEdit(requireNotNull(previous), linkedDebt, posting) }
                 val before = previous?.let { tracker.read(previousTransactionId) }
                 val takenBack = previous?.let { tracker.reverse(previousTransactionId) }

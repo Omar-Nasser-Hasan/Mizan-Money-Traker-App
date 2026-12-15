@@ -6,6 +6,8 @@
     <string name="entry_debt_kind_repay_out">Repayment paid</string>
     <string name="entry_debt_locked_note">The type, debt and currency of a debt record cannot change here. Change them from the debt screen.</string>
     <string name="entry_debt_account_currency">Choose an account that holds %1$s.</string>
+    <string name="record_asset_linked_edit_blocked">A record linked to a holding lot cannot be edited here. Edit the lot from the holding.</string>
+    <string name="entry_blocked_back">Back</string>
     <string name="entry_add_account">Add an account in Settings → Accounts.</string>
     <string name="budget_spent">Spent</string>
     <string name="budget_limit">Budget limit</string>

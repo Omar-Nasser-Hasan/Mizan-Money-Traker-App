@@ -580,6 +580,18 @@ fun V2EntryScreen(
         if (keepOpen) clearForAnother() else onDone()
     }
 
+    if (editRows.firstOrNull()?.assetTxnId != null) {
+        // Records linked to a holding lot are edited from the holding; Entry would turn them into something else.
+        Column(
+            modifier = modifier.fillMaxSize().padding(horizontal = MzSpacing.sideMargin),
+            verticalArrangement = Arrangement.spacedBy(MzSpacing.gutter),
+        ) {
+            Text(stringResource(R.string.record_asset_linked_edit_blocked), style = MzTypography.body)
+            MzButton(stringResource(R.string.entry_blocked_back), onDone, Modifier.fillMaxWidth(), MzButtonStyle.SECONDARY)
+        }
+        return
+    }
+
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(horizontal = MzSpacing.sideMargin),
         verticalArrangement = Arrangement.spacedBy(MzSpacing.gutter),

@@ -9,6 +9,10 @@ import app.mizan.data.db.CurrencyEntity
 import app.mizan.data.db.DebtEntity
 import app.mizan.data.db.TxnEntity
 import app.mizan.data.repository.MizanRepository
+import app.mizan.domain.assets.Asset
+import app.mizan.domain.assets.AssetTransaction
+import app.mizan.domain.assets.AssetTransactionKind
+import app.mizan.domain.assets.AssetType
 import app.mizan.domain.ledger.DebtRequest
 import app.mizan.domain.ledger.ExpenseRequest
 import app.mizan.domain.ledger.LedgerPosting
@@ -16,6 +20,7 @@ import app.mizan.domain.ledger.LedgerService
 import app.mizan.domain.ledger.PaymentType
 import app.mizan.domain.ledger.TxnKind
 import app.mizan.domain.ports.GoldPriceProvider
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import org.junit.After
@@ -157,6 +162,41 @@ class LinkedRecordRulesTest {
 
             repository.replaceRecord(record("d", "DEBT_LEND").id, debtPosting(TxnKind.DEBT_LEND, 3_000))
             assertEquals("CLOSED", requireNotNull(repository.debt("d")).status)
+        }
+
+    @Test
+    fun aRecordLinkedToAHoldingLotCannotBeReplaced() =
+        runBlocking {
+            val asset = Asset("gold", "Gold", AssetType.GOLD, "21K", "EGP", "g")
+            repository.saveAsset(asset)
+            repository.postAssetTrade(
+                AssetTransaction("buy", asset.id, AssetTransactionKind.BUY, day, BigDecimal.ONE, BigDecimal("50"), 0, 5_000),
+                "CASH",
+                2,
+                BigDecimal.ONE,
+            )
+            val cashRecord =
+                requireNotNull(
+                    repository
+                        .observeAllAssetTransactions()
+                        .first()
+                        .single()
+                        .txnId,
+                )
+            assertEquals("buy", requireNotNull(database.ledgerDao().findTransaction(cashRecord)).assetTxnId)
+            val cashBefore = requireNotNull(database.paymentSourceBalanceDao().current()).cashMinor
+
+            assertThrows(IllegalArgumentException::class.java) {
+                runBlocking {
+                    repository.replaceRecord(
+                        cashRecord,
+                        service.postExpense(ExpenseRequest("CASH", "EGP", 5_000, 2, BigDecimal.ONE, "food", now, day)),
+                    )
+                }
+            }
+
+            assertEquals(null, requireNotNull(database.ledgerDao().findTransaction(cashRecord)).deletedAt)
+            assertEquals(cashBefore, requireNotNull(database.paymentSourceBalanceDao().current()).cashMinor)
         }
 
     private fun debt(

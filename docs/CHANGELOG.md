@@ -1,5 +1,9 @@
 # Changelog
 
+## Block editing asset-linked records in Entry
+
+- A record that belongs to a holding lot (a gold or stock buy or sale) can no longer be edited in Entry, where it used to turn into something else. Edit on its detail screen shows a message instead, Entry shows the message with a Back button if it is opened another way (such as Edit in the Records list), and the repository refuses to replace it. Edit the lot from the holding.
+
 ## Keep debt link when editing a debt record
 
 - Editing a loan, borrowing or repayment in Entry used to turn it into a plain transfer and cut it from its debt. Its type, debt and currency are now locked, with a note to change them from the debt screen; amount, date, note, account and payment method still edit, and the debt balance, status and Cash/Bank tracker follow the edit.

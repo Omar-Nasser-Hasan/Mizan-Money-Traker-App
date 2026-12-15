@@ -39,8 +39,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.mizan.R
 import app.mizan.data.db.RecordRow
 import app.mizan.data.repository.MizanRepository
 import kotlinx.coroutines.Dispatchers
@@ -82,6 +84,14 @@ fun V2RecordDetailScreen(
         )
         return
     }
+    val assetLinkedEditBlocked = stringResource(R.string.record_asset_linked_edit_blocked)
+    // Edits of a record linked to a holding lot happen from the holding, so every Edit action here explains why it opens nothing.
+    val editRecord: () -> Unit =
+        if (first.assetTxnId != null) {
+            { scope.launch { snackbar.showSnackbar(assetLinkedEditBlocked) } }
+        } else {
+            onEdit
+        }
     val outgoingTransferLeg = rows.firstOrNull { it.amountMinor < 0 }
     val headlineAmount = if (first.kind == "TRANSFER") outgoingTransferLeg?.amountMinor ?: 0L else rows.sumOf(RecordRow::amountMinor)
     val headlineCurrency = if (first.kind == "TRANSFER") outgoingTransferLeg?.currency ?: first.currency else first.currency
@@ -125,7 +135,7 @@ fun V2RecordDetailScreen(
                     val received = rows.firstOrNull { it.amountMinor > 0 }
                     if (sent != null && received != null) {
                         val rate = impliedRate(sent, received)
-                        MzCard(Modifier.fillMaxWidth().clickable(onClick = onEdit)) {
+                        MzCard(Modifier.fillMaxWidth().clickable(onClick = editRecord)) {
                             Column(Modifier.padding(MzSpacing.gutter), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("From · ${sent.accountName}", style = MzTypography.body)
                                 AmountText(sent.amountMinor, sent.currency, AmountStyle.TRANSFER, hideAmounts)
@@ -142,15 +152,18 @@ fun V2RecordDetailScreen(
                 }
             } else if (first.kind == "INCOME" && rows.size > 1) {
                 item { Text("Income allocations", style = MzTypography.labelCaps) }
-                items(rows, key = RecordRow::entryId) { row -> RecordLeg(row, hideAmounts, "Allocation", onEdit) }
+                items(rows, key = RecordRow::entryId) { row -> RecordLeg(row, hideAmounts, "Allocation", editRecord) }
             } else {
                 items(
                     rows,
                     key = RecordRow::entryId,
-                ) { row -> RecordLeg(row, hideAmounts, if (row.kind.startsWith("ASSET_")) "Invested" else null, onEdit) }
+                ) { row -> RecordLeg(row, hideAmounts, if (row.kind.startsWith("ASSET_")) "Invested" else null, editRecord) }
             }
             if (first.kind == "TRANSFER") {
-                items(rows.filter { it.kind != "TRANSFER" }, key = RecordRow::entryId) { row -> RecordLeg(row, hideAmounts, null, onEdit) }
+                items(
+                    rows.filter { it.kind != "TRANSFER" },
+                    key = RecordRow::entryId,
+                ) { row -> RecordLeg(row, hideAmounts, null, editRecord) }
             }
             first.note.takeIf(String::isNotBlank)?.let { note ->
                 item {
@@ -191,7 +204,7 @@ fun V2RecordDetailScreen(
                         } else {
                             "Edit record"
                         },
-                        onEdit,
+                        editRecord,
                         Modifier.fillMaxWidth(),
                     )
                 }
