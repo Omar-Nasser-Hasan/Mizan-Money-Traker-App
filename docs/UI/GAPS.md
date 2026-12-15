@@ -37,8 +37,12 @@
 - The P15 layout matrix covers dark phone, light landscape and true-black tablet constraints, each at 1.3x text, using real Room-backed screens. This is a rendering/crash gate; physical TalkBack, visual clipping and phone acceptance remain in PHONE_CHECKLIST.md.
 - The baseline profile is a curated startup class/method profile, packaged by AGP; it has not been generated or validated against a physical-device macrobenchmark. Performance acceptance remains pending the phone checklist, regardless of the provisional emulator result.
 
-## Open: Wealth inflation view and chart options (Step 4)
+## Open: Step 4 follow-ups
 
+- Amounts formatted by hand with a fixed 2 decimals, not checked for Hide amounts or the currency's decimals: `V2AssetDetailScreen.kt:897` (signed profit text), `V2StatsScreen.kt:561` and `:1115`, `V2SplitSetupScreen.kt:71`, `V2TemplatesSettings.kt:165`. Chart readouts (`MzCharts.kt` `compactMoney` and `chartExactMoney`) also assume 2 decimals for the EGP base.
+- Wealth on a cold first open still has about 40 main-thread stalls over 100 ms on the emulator (20,000 records); the warm path improved. The remaining cost is in drawing the long Wealth list and in collecting the eleven Room flows, not in the calculations.
+- Only Wealth has a view model; SPEC 3.1 asks for one per screen. Other screens still collect and calculate in composables.
+- Entry's save messages and several labels are still hard-coded English (Step 5).
 
 ## Open: Entry and amount input follow-ups
 
