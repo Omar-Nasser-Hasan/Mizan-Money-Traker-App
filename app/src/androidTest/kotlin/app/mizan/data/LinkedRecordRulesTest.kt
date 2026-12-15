@@ -239,6 +239,38 @@ class LinkedRecordRulesTest {
             assertEquals(before.size + 2, liveRecords().size)
         }
 
+    @Test
+    fun savingADebtClosesItWhenFullyRepaidAndReopensItWhenThePrincipalGrows() =
+        runBlocking {
+            repository.saveDebt(debt("d", 5_000))
+            assertEquals("ACTIVE", requireNotNull(repository.debt("d")).status)
+            repository.repayDebt("d", 5_000, "CASH", day, PaymentType.CASH)
+            assertEquals("CLOSED", requireNotNull(repository.debt("d")).status)
+
+            repository.saveDebt(debt("d", 8_000))
+            assertEquals("ACTIVE", requireNotNull(repository.debt("d")).status)
+
+            repository.saveDebt(debt("d", 5_000))
+            assertEquals("CLOSED", requireNotNull(repository.debt("d")).status)
+            assertThrows(IllegalArgumentException::class.java) { runBlocking { repository.saveDebt(debt("d", 4_999)) } }
+            assertEquals("CLOSED", requireNotNull(repository.debt("d")).status)
+        }
+
+    @Test
+    fun aRefusedDuplicateOfARepaymentLeavesAClosedDebtClosedAndItsRepaymentsUnchanged() =
+        runBlocking {
+            repository.saveDebt(debt("d", 5_000))
+            repository.repayDebt("d", 5_000, "CASH", day, PaymentType.CASH)
+
+            assertThrows(
+                IllegalArgumentException::class.java,
+            ) { runBlocking { repository.duplicateRecord(record("d", "DEBT_REPAY_IN").id) } }
+
+            assertEquals(5_000L, repository.debtRepayments("d"))
+            assertEquals("CLOSED", requireNotNull(repository.debt("d")).status)
+            assertEquals(2, database.ledgerDao().allTransactionsForDebt("d").size)
+        }
+
     private suspend fun liveRecords(): Set<String> =
         database
             .ledgerDao()

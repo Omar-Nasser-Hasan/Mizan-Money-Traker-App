@@ -1,5 +1,9 @@
 # Changelog
 
+## Test debt status updates
+
+- Tests now prove a debt's status after saving it, after editing a repayment or the loan, and after a refused duplicate: fully repaid closes it, a larger principal or a smaller repayment reopens it, and a principal below the repayments is refused. No behaviour change.
+
 ## Count every table in backups
 
 - Backups now count the rows of goals, goal links and contributions, holdings, lots and price snapshots, so a restore checks them too; before, those six tables were restored without a count check. Backups made earlier have no such counts and still restore; only the tables they list are checked.
