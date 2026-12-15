@@ -6,6 +6,8 @@ package app.mizan.ui.v2
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnySibling
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -98,10 +100,10 @@ class P15JourneysInstrumentedTest {
             }
             compose.onNodeWithContentDescription("EGP 1,000.00").assertIsDisplayed()
             compose.onNodeWithContentDescription("Wealth").performClick()
-            compose.waitUntil(30_000) {
-                compose.onAllNodesWithContentDescription("EGP 1,000.00", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
-            }
-            compose.onNodeWithContentDescription("EGP 1,000.00").assertIsDisplayed()
+            // Wealth shows the figure twice: as the net worth hero and as the header value of the 30-day trend card.
+            val netWorthHero = hasContentDescription("EGP 1,000.00") and hasAnySibling(hasText("NET WORTH"))
+            compose.waitUntil(30_000) { compose.onAllNodes(netWorthHero, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(netWorthHero, useUnmergedTree = true).assertIsDisplayed()
         }
     }
 
@@ -456,17 +458,20 @@ class P15JourneysInstrumentedTest {
                         repository.observeAllDebts().first(),
                         repository.observeDebtRepaymentRows().first(),
                     )
-                assertEquals(6_000L, wealth.positions.single().valueEgpMinor)
-                assertEquals(1_000L, wealth.positions.single().unrealizedEgpMinor)
+                // The edit above made the holding 24K with a 1.5% resale deduction: 6,000 × 24/21 × 0.985, rounded half up.
+                assertEquals(6_754L, wealth.positions.single().valueEgpMinor)
+                assertEquals(1_754L, wealth.positions.single().unrealizedEgpMinor)
                 assertEquals(wealth.summary.cashEgpMinor + wealth.summary.holdingsEgpMinor + 2_000, wealth.summary.netWorthEgpMinor)
                 assertEquals(2_000L, wealth.summary.receivablesEgpMinor)
                 assertEquals(listOf(1_000L), repository.observeDebtRepaymentRows().first().map { it.amountMinor })
                 val beforeVoice = repository.observeStatsRows().first().size
+                // The voice review step makes the user choose the category and the cash, bank or card source before saving.
                 val drafts =
-                    VoiceParser.parse(
-                        "spent 12.50 EGP groceries",
-                        ParserContext(emptyList(), emptyList(), defaultAccountId = cash, today = today),
-                    )
+                    VoiceParser
+                        .parse(
+                            "spent 12.50 EGP groceries",
+                            ParserContext(emptyList(), emptyList(), defaultAccountId = cash, today = today),
+                        ).map { it.copy(categoryId = "groceries", paymentType = app.mizan.domain.ledger.PaymentType.CASH) }
                 assertEquals(beforeVoice, repository.observeStatsRows().first().size)
                 VoiceDraftCommitter(repository::postAll).saveAll(drafts, setOf(cash), mapOf("EGP" to BigDecimal.ONE))
                 assertEquals(beforeVoice + 1, repository.observeStatsRows().first().size)

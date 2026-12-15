@@ -2,7 +2,7 @@
 
 | Design element | Backend state | Decision | Size |
 | --- | --- | --- | --- |
-| Record detail edit/duplicate | dedicated detail route, duplicate, edit and soft-delete actions are implemented; confirmed edits still require the reconciliation confirmation | keep the current action flow; verify additional transaction kinds as they enter the editor | S |
+| Record detail edit/duplicate | dedicated detail route, duplicate, edit and soft-delete actions are implemented; confirmed edits still require the reconciliation confirmation. Debt records keep their kind and debt when edited, and records linked to a debt or a holding lot cannot be duplicated; lot-linked records are edited from the holding | keep the current action flow; verify additional transaction kinds as they enter the editor | S |
 | Templates management | P13 split/source/record template CRUD is implemented | retained | M |
 | More hub | P13 hub routes to real settings, Zakat, import, export and Trash screens | retained | S |
 | Custom/all-time period selector | Records sheet supports day, week, month, year, custom and all-time; day/week default anchors are set to today | implemented for Records; stats screens must use the same shared period state | S |
@@ -56,3 +56,13 @@ Line numbers are as of the commit "Prove Step 2b rules and note follow-ups".
 - Step 5: Entry messages (`V2EntryScreen.kt` save path) and import row errors (`MizanImport.kt`, `WalletCsvImporter.kt`, `ImportAmounts.kt`) are hard-coded English, not string resources.
 - Step 4: `V2EntryScreen.kt:721` (split lines), `:750` (Transfer market suggestion), `:972` and `:978` (split sheet) and `:1192` (budget line) show raw minor units, also while Hide amounts is on.
 - Later: "1," and "1,00" show a grouping error while the number is still being typed.
+
+## Open: instrumented tests that fail at the default density (Step 4)
+
+These controls are below the fold of a lazy list at the emulator's default density (560 dpi), so they are not composed and the tests cannot find them. The tests are left failing on purpose: a user on a small or large-font phone cannot reach the control either. They pass at density 360.
+
+- `V2ExpenseEntryInstrumentedTest`: `expense_uses_three_primary_actions_and_persists_one_negative_entry` (Groceries, account chip), `duplicate_expense_displays_warning_without_posting` (Save), `paying_by_card_preserves_the_selected_allocation_account_and_only_increases_card_owed` (account chip), `edit_mode_prefills_and_replaces_the_original_record_through_trash` (Save) and `cancel_edit_keeps_the_original_record_and_does_not_create_trash` (Discard changes).
+- `V2AccountScreensInstrumentedTest.pay_card_transfer_posts_two_legs_and_no_expense` (Save in Pay card).
+- `V2StatsP8InstrumentedTest.each_reports_card_exposes_the_bitmap_share_action` (share action).
+- `V2PlanInstrumentedTest.new_planned_payment_form_explains_posting_behavior` (explanation text).
+- `P15JourneysInstrumentedTest.clean_install_skips_to_home_then_adds_an_expense_through_entry` (Entry controls).

@@ -5,11 +5,14 @@ import android.graphics.Bitmap
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.mizan.data.db.AccountBalanceRow
@@ -136,8 +139,8 @@ class V2StatsGoldenInstrumentedTest {
         compose.onNodeWithText("+EGP 1,400.00").assertIsDisplayed()
         compose.onNodeWithText("EGP 2,000.00").assertIsDisplayed()
         compose.onNodeWithText("EGP 600.00").assertIsDisplayed()
-        compose.onNodeWithText("Net cash flow by day").assertIsDisplayed()
-        compose.onNodeWithText("Cumulative").performClick()
+        // Cash Flow opens on the cumulative view; the trend card sits below the first card in a lazy list.
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Running net cash flow"))
         compose.onNodeWithText("Running net cash flow").assertIsDisplayed()
         compose.onAllNodesWithText("Net cash flow by day").assertCountEquals(0)
         compose.onNodeWithText("Trend").performClick()

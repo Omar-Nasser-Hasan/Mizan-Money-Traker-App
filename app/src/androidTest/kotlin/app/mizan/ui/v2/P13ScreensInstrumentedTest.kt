@@ -233,7 +233,7 @@ class P13ScreensInstrumentedTest {
         compose.onNodeWithText("Gold · Daleelak").assertIsDisplayed()
         capture("12-data-sources.png")
         compose.runOnIdle { view = 2 }
-        compose.onNodeWithText("Allow online recognition").assertIsDisplayed()
+        compose.onNodeWithText("Use online recognition only").assertIsDisplayed()
         capture("13-quick-entry.png")
         compose.runOnIdle { view = 3 }
         compose.onNodeWithText("Attributions").assertIsDisplayed()

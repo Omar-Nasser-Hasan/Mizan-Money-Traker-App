@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mizan contributors
 package app.mizan.ui.v2
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -11,9 +12,11 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -21,6 +24,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.mizan.data.db.FxRateEntity
@@ -215,8 +220,16 @@ class V2ExpenseEntryInstrumentedTest {
         }
 
         compose.onNodeWithText("Browse all categories").performScrollTo().performClick()
-        compose.onNodeWithText("All categories").assertIsDisplayed()
-        compose.onNodeWithText("Others").performScrollTo().assertIsDisplayed()
+        // The sheet opens half expanded, so the user drags it up by its handle before scrolling its list.
+        val titleTop =
+            compose
+                .onNodeWithText("Choose category")
+                .fetchSemanticsNode()
+                .boundsInRoot.top
+        compose.onAllNodes(isRoot()).onLast().performTouchInput { swipe(Offset(centerX, titleTop - 40f), Offset(centerX, 200f), 400) }
+        compose.onNodeWithText("All categories").performScrollTo().assertIsDisplayed()
+        // Parent categories in the list carry a "› " marker.
+        compose.onNodeWithText("› Others").performScrollTo().assertIsDisplayed()
     }
 
     @Test

@@ -43,11 +43,14 @@ class V2DebtInstrumentedTest {
     private val repository by lazy { dependencies.repository() }
     private val database by lazy { dependencies.database() }
 
+    // Each test owns its person, so debts left by earlier tests in the shared database never match.
+    private val nadia = "P10 Nadia ${UUID.randomUUID()}"
+
     @Test fun populated_debts_screen_shows_both_summary_and_person() {
         seedDebt()
         compose.setContent { MizanTheme { V2DebtsScreen(repository, false, {}) } }
         compose.onNodeWithText("You are owed").assertIsDisplayed()
-        compose.onNodeWithText("P10 Nadia").assertIsDisplayed()
+        compose.onNodeWithText(nadia).assertIsDisplayed()
         saveCapture("debts.png")
     }
 
@@ -67,7 +70,7 @@ class V2DebtInstrumentedTest {
         compose.setContent { MizanTheme { V2DebtForm(repository, id, {}, {}, onDeleted = {}) } }
         compose.waitForIdle()
         compose.onNodeWithText("Save changes").assertIsDisplayed()
-        compose.onNodeWithText("P10 Nadia").assertIsDisplayed()
+        compose.onNodeWithText(nadia).assertIsDisplayed()
         saveCapture("edit-debt.png")
     }
 
@@ -75,7 +78,7 @@ class V2DebtInstrumentedTest {
         val id = seedDebt()
         val deleted = mutableListOf<DeletedDebtUndo>()
         compose.setContent { MizanTheme { V2DebtForm(repository, id, {}, {}, onDeleted = { deleted += it }) } }
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("P10 Nadia").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(nadia).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Delete debt").performScrollTo().performClick()
         compose.onNodeWithText("Delete debt, keep records").assertIsDisplayed()
         compose.onNodeWithText("Delete debt and records").performClick()
@@ -90,7 +93,7 @@ class V2DebtInstrumentedTest {
         val before = runBlocking { balances() }
         var saved = 0
         compose.setContent { MizanTheme { V2DebtForm(repository, id, { saved++ }, {}, onDeleted = {}) } }
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("P10 Nadia").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(nadia).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Save changes").performScrollTo().performClick()
 
         compose.waitUntil(10_000) { saved == 1 }
@@ -140,7 +143,7 @@ class V2DebtInstrumentedTest {
     private suspend fun balances() = repository.observePaymentSourceBalances().first()?.let { it.cashMinor to it.bankMinor }
 
     private fun seedDebt(
-        person: String = "P10 Nadia",
+        person: String = nadia,
         dueInDays: Long = 5,
     ): String =
         runBlocking {

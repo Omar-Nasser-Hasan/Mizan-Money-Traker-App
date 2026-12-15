@@ -30,10 +30,13 @@ class V2GoalInstrumentedTest {
         EntryPointAccessors.fromApplication(ApplicationProvider.getApplicationContext(), RepositoryEntryPoint::class.java).repository()
     }
 
+    // Each test owns its goal, so goals left by earlier tests in the shared database never match.
+    private val emergencyFund = "P10 emergency fund ${UUID.randomUUID()}"
+
     @Test fun populated_goals_screen_shows_live_goal() {
         seedGoal()
         compose.setContent { MizanTheme { V2GoalsScreen(repository, false, {}) } }
-        compose.onNodeWithText("P10 emergency fund").assertIsDisplayed()
+        compose.onNodeWithText(emergencyFund).assertIsDisplayed()
         saveCapture("goals.png")
     }
 
@@ -50,7 +53,7 @@ class V2GoalInstrumentedTest {
         compose.setContent { MizanTheme { V2GoalForm(repository, id, onSaved = {}, onBack = {}) } }
         compose.waitForIdle()
         compose.onNodeWithText("Save changes").assertIsDisplayed()
-        compose.onNodeWithText("P10 emergency fund").assertIsDisplayed()
+        compose.onNodeWithText(emergencyFund).assertIsDisplayed()
         saveCapture("edit-goal.png")
     }
 
@@ -72,7 +75,7 @@ class V2GoalInstrumentedTest {
                 )
             val id = "p10-${UUID.randomUUID()}"
             repository.saveGoal(
-                GoalEntity(id, "P10 emergency fund", 500_000, icon = "flag", color = "#D8AF5A", createdAt = System.currentTimeMillis()),
+                GoalEntity(id, emergencyFund, 500_000, icon = "flag", color = "#D8AF5A", createdAt = System.currentTimeMillis()),
             )
             repository.saveGoalContribution(
                 GoalContributionEntity(

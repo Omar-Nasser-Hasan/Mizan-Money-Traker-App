@@ -36,7 +36,8 @@ class MizanImportIntegrationTest {
                 val preview = writer.preview(csv)
                 assertEquals(emptyList<String>(), preview.errors)
                 assertEquals(5, preview.events.size)
-                assertEquals(-35_000L, preview.bucketTotalsMinor.values.single())
+                // The sample spans two accounts: Bank (borrow, buy, repay) and Essential (the historic repayment).
+                assertEquals(listOf(-25_000L, -10_000L), preview.bucketTotalsMinor.values.sorted())
 
                 assertEquals(5, writer.commit(csv))
                 assertEquals(0, writer.commit(csv))

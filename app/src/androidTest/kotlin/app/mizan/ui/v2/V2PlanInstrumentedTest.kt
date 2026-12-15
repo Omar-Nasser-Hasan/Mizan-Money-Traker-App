@@ -7,6 +7,7 @@ import android.provider.MediaStore
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -29,6 +30,9 @@ import java.util.UUID
 @RunWith(AndroidJUnit4::class)
 class V2PlanInstrumentedTest {
     @get:Rule val compose = createComposeRule()
+
+    // Each test owns its payment, so payments left by earlier tests in the shared database never match.
+    private val rent = "P9 monthly rent ${UUID.randomUUID()}"
     private val repository by lazy {
         EntryPointAccessors.fromApplication(ApplicationProvider.getApplicationContext(), RepositoryEntryPoint::class.java).repository()
     }
@@ -44,7 +48,9 @@ class V2PlanInstrumentedTest {
         seedData()
         compose.setContent { MizanTheme { V2PlanScreen(repository, V2Route.PlannedPayments, false, {}, {}, {}) } }
         assertTrue(compose.onAllNodesWithText("Next 7 days").fetchSemanticsNodes().isNotEmpty())
-        compose.onNodeWithText("P9 monthly rent").assertIsDisplayed()
+        // A monthly payment is listed once per due date, so the first due date (today) picks one row.
+        val firstDue = hasText(rent) and hasText(LocalDate.now(java.time.ZoneId.of("Africa/Cairo")).toString(), substring = true)
+        compose.onNode(firstDue).assertIsDisplayed()
         saveCapture("planned.png")
     }
 
@@ -85,7 +91,7 @@ class V2PlanInstrumentedTest {
                 PlannedPaymentEntity(
                     "p9-pay-$suffix",
                     "EXPENSE",
-                    "P9 monthly rent",
+                    rent,
                     "groceries",
                     accountId,
                     currency = "EGP",

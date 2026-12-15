@@ -1,5 +1,10 @@
 # Changelog
 
+## Fix stale instrumented tests
+
+- Test-only: eleven instrumented tests asserted old behaviour and now check the current one: Mizan import across two accounts; Wallet import classifying by amount sign, not category name; the online-recognition and Browse all categories labels; the category picker sheet (dragged up, "› Others"); a recurring payment listed once per due date; the Wealth net worth hero beside the trend value; Cash Flow opening on its cumulative view; and debts, goals and planned payments isolated per test.
+- `ledger_planning_wealth_voice_inbox_and_encrypted_restore_round_trip` passes again now that editing a holding keeps its lots; it also expects the 24K, 1.5% deduction valuation and a chosen voice category.
+
 ## Test debt status updates
 
 - Tests now prove a debt's status after saving it, after editing a repayment or the loan, and after a refused duplicate: fully repaid closes it, a larger principal or a smaller repayment reopens it, and a principal below the repayments is refused. No behaviour change.

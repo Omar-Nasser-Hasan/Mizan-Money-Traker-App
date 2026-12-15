@@ -384,7 +384,7 @@ class P15QualityInstrumentedTest {
                     val opener =
                         when (name) {
                             "filters" -> "Filters"
-                            "choose-category" -> "Choose"
+                            "choose-category" -> "Browse all categories"
                             "more-details" -> "More"
                             "income-split" -> "Templates"
                             else -> null

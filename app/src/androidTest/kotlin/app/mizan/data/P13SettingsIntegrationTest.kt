@@ -198,7 +198,8 @@ class P13SettingsIntegrationTest {
                 preview.bucketTotalsMinor.forEach { (bucket, amount) ->
                     assertEquals(amount, balances.first { it.accountName == bucket.account && it.currency == bucket.currency }.entryMinor)
                 }
-                assertEquals(6750L, preview.bucketTotalsMinor[WalletBucket("Cash", "EGP")])
+                // Classification follows the amount sign, never the category name: Investments +20 is income.
+                assertEquals(10750L, preview.bucketTotalsMinor[WalletBucket("Cash", "EGP")])
                 val rows = database.ledgerDao().exportRows()
                 assertEquals(
                     1,
@@ -208,7 +209,8 @@ class P13SettingsIntegrationTest {
                         .distinct()
                         .size,
                 )
-                assertEquals(2, rows.count { it.kind == "TRANSFER" })
+                assertEquals(0, rows.count { it.kind == "TRANSFER" })
+                assertEquals(2, rows.count { it.kind == "INCOME" })
                 val id = rows.first { it.kind == "EXPENSE" }.id
                 database.ledgerDao().softDelete(id, 1)
                 assertEquals(
