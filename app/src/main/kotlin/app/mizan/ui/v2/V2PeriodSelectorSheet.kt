@@ -114,7 +114,7 @@ fun V2PeriodSelectorSheet(
                     })
                 }
                 (1..12).chunked(4).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MzChipRow {
                         row.forEach { month ->
                             val value = YearMonth.of(year, month)
                             MzChip(value.format(monthFormat), selectedMonth == value, {

@@ -219,7 +219,7 @@ fun V2DebtsScreen(
                     )
                 }
                 Text(cashMoveLabel(debt.direction), style = MzTypography.labelCaps)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                MzChipRow {
                     listOf(PaymentType.CASH, PaymentType.BANK_TRANSFER).forEach { option ->
                         MzChip(paymentLabel(option), paymentType == option, { paymentType = option })
                     }
@@ -301,95 +301,97 @@ fun V2DebtForm(
     }
     val principalResult = debtAmount(principal, currency, currencies)
     val amountMinor = (principalResult as? EntryAmount.Valid)?.minor ?: 0L
-    LazyColumn(
-        Modifier.fillMaxSize().padding(horizontal = MzSpacing.sideMargin),
-        verticalArrangement = Arrangement.spacedBy(MzSpacing.gutter),
-        contentPadding =
-            androidx.compose.foundation.layout
-                .PaddingValues(vertical = 12.dp),
-    ) {
-        item {
-            MzSegmented(
-                listOf("I lent", "I borrowed"),
-                if (direction ==
-                    "LENT"
-                ) {
-                    0
-                } else {
-                    1
-                },
-                { direction = if (it == 0) "LENT" else "BORROWED" },
-            )
-        }
-        item {
-            MzInput(person, { person = it }, "Counterparty")
-            val suggestions =
-                debts
-                    .map { it.person }
-                    .filter(String::isNotBlank)
-                    .distinct()
-                    .filterNot { it.equals(person, true) }
-                    .take(8)
-            if (suggestions.isNotEmpty()) {
-                Text("Suggestions", style = MzTypography.labelCaps)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { suggestions.forEach { MzChip(it, false, { person = it }) } }
+    Column(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth().padding(horizontal = MzSpacing.sideMargin),
+            verticalArrangement = Arrangement.spacedBy(MzSpacing.gutter),
+            contentPadding =
+                androidx.compose.foundation.layout
+                    .PaddingValues(vertical = 12.dp),
+        ) {
+            item {
+                MzSegmented(
+                    listOf("I lent", "I borrowed"),
+                    if (direction ==
+                        "LENT"
+                    ) {
+                        0
+                    } else {
+                        1
+                    },
+                    { direction = if (it == 0) "LENT" else "BORROWED" },
+                )
             }
-        }
-        item {
-            MzInput(
-                principal,
-                { principal = it },
-                stringResource(if (direction == "LENT") R.string.debt_amount_lent else R.string.debt_amount_borrowed),
-                errorText = decimals?.let { amountInputError(principalResult, currency, it) },
-                masked = hideAmounts,
-            )
-            Text("Currency", style = MzTypography.labelCaps)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                currencies.filter { it.enabled }.sortedBy { it.code == "EGP" }.forEach { item ->
-                    MzChip(
-                        item.code,
-                        currency == item.code,
-                        { currency = item.code },
+            item {
+                MzInput(person, { person = it }, "Counterparty")
+                val suggestions =
+                    debts
+                        .map { it.person }
+                        .filter(String::isNotBlank)
+                        .distinct()
+                        .filterNot { it.equals(person, true) }
+                        .take(8)
+                if (suggestions.isNotEmpty()) {
+                    Text("Suggestions", style = MzTypography.labelCaps)
+                    MzChipRow { suggestions.forEach { MzChip(it, false, { person = it }) } }
+                }
+            }
+            item {
+                MzInput(
+                    principal,
+                    { principal = it },
+                    stringResource(if (direction == "LENT") R.string.debt_amount_lent else R.string.debt_amount_borrowed),
+                    errorText = decimals?.let { amountInputError(principalResult, currency, it) },
+                    masked = hideAmounts,
+                )
+                Text("Currency", style = MzTypography.labelCaps)
+                MzChipRow {
+                    currencies.filter { it.enabled }.sortedBy { it.code == "EGP" }.forEach { item ->
+                        MzChip(
+                            item.code,
+                            currency == item.code,
+                            { currency = item.code },
+                        )
+                    }
+                }
+            }
+            item {
+                Text(cashMoveLabel(direction), style = MzTypography.labelCaps)
+                MzChipRow {
+                    listOf(PaymentType.CASH, PaymentType.BANK_TRANSFER).forEach { option ->
+                        MzChip(paymentLabel(option), paymentType == option, { paymentType = option })
+                    }
+                }
+                Text("Settlement account", style = MzTypography.labelCaps)
+                if (settlementAccounts.isEmpty()) {
+                    Text(
+                        "Add a $currency bucket to an account before creating this debt.",
+                        style = MzTypography.bodySmall,
                     )
                 }
-            }
-        }
-        item {
-            Text(cashMoveLabel(direction), style = MzTypography.labelCaps)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(PaymentType.CASH, PaymentType.BANK_TRANSFER).forEach { option ->
-                    MzChip(paymentLabel(option), paymentType == option, { paymentType = option })
+                settlementAccounts.forEach { account ->
+                    val balance = balances.first { it.accountId == account.id && it.currency == currency }
+                    val shown = decimals?.let { accountBalance(balance.openingMinor, balance.entryMinor, it) }.orEmpty()
+                    val label = "${account.name} · $shown $currency"
+                    MzChip(label, accountId == account.id, { accountId = account.id })
                 }
             }
-            Text("Settlement account", style = MzTypography.labelCaps)
-            if (settlementAccounts.isEmpty()) {
+            item {
+                MzInput(openedAt, { openedAt = it }, "Date (YYYY-MM-DD)")
+                MzInput(dueDate, { dueDate = it }, "Due date (optional)")
+                MzInput(note, {
+                    note =
+                        it
+                }, "Note", singleLine = false)
+            }
+            item {
                 Text(
-                    "Add a $currency bucket to an account before creating this debt.",
+                    "Lending moves cash out of the account and creates something owed to you. It isn't an expense.",
                     style = MzTypography.bodySmall,
                 )
             }
-            settlementAccounts.forEach { account ->
-                val balance = balances.first { it.accountId == account.id && it.currency == currency }
-                val shown = decimals?.let { accountBalance(balance.openingMinor, balance.entryMinor, it) }.orEmpty()
-                val label = "${account.name} · $shown $currency"
-                MzChip(label, accountId == account.id, { accountId = account.id })
-            }
         }
-        item {
-            MzInput(openedAt, { openedAt = it }, "Date (YYYY-MM-DD)")
-            MzInput(dueDate, { dueDate = it }, "Due date (optional)")
-            MzInput(note, {
-                note =
-                    it
-            }, "Note", singleLine = false)
-        }
-        item {
-            Text(
-                "Lending moves cash out of the account and creates something owed to you. It isn't an expense.",
-                style = MzTypography.bodySmall,
-            )
-        }
-        item {
+        MzActionBar {
             MzButton(
                 if (debtId == null) "Save debt" else "Save changes",
                 {

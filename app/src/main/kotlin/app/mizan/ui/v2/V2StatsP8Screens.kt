@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -259,14 +261,11 @@ internal fun V2StatsReportsPage(
     val tokens = LocalMzTokens.current
     var expanded by remember { mutableStateOf(emptySet<String>()) }
     val report = data.report
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding =
-            androidx.compose.foundation.layout
-                .PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
+        Column {
             ShareableCard("Cash flow table", share) {
                 Text(
                     "Counts and averages use elapsed days in the selected period.",
@@ -311,7 +310,7 @@ internal fun V2StatsReportsPage(
                 }
             }
         }
-        item {
+        Column {
             ShareableCard("Income & expenses book", share) {
                 Text("Where did it come from and go?", color = tokens.textDim, style = MzTypography.bodySmall)
                 ReportCategoryTree(
@@ -332,7 +331,7 @@ internal fun V2StatsReportsPage(
                 )
             }
         }
-        item {
+        Column {
             ShareableCard("Savings & investing", share) {
                 Text(stringResource(R.string.reports_savings_prompt), color = tokens.textDim, style = MzTypography.bodySmall)
                 Text(
@@ -380,7 +379,7 @@ internal fun V2StatsReportsPage(
                 )
             }
         }
-        item {
+        Column {
             ShareableCard("Debt to income", share) {
                 Text("Is my debt load sustainable?", color = tokens.textDim, style = MzTypography.bodySmall)
                 RatioBenchmark(data.debtToIncome, DEBT_TO_INCOME_CEILING_BPS, hideAmounts)
@@ -392,7 +391,7 @@ internal fun V2StatsReportsPage(
             }
         }
         if (data.hasCreditCards) {
-            item {
+            Column {
                 ShareableCard("Credit utilization", share) {
                     Text("Current owed versus total card limits", color = tokens.textDim, style = MzTypography.bodySmall)
                     Text(if (hideAmounts) "•••" else data.creditUtilization?.let { percent(it) } ?: "—", style = MzTypography.amountLarge)

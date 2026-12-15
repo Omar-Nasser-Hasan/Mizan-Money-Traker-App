@@ -541,7 +541,7 @@ fun V2WealthScreen(
             }
         }
         item {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MzChipRow {
                 chips.forEach { label -> MzChip(label, selected.value == label, { selected.value = label }) }
             }
         }

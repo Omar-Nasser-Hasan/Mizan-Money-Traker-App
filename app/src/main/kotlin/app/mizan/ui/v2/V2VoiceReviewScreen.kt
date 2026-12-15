@@ -451,7 +451,7 @@ internal fun VoiceReviewSheet(
                         }
                         if (showEditor) {
                             Text("Account", style = MzTypography.labelCaps)
-                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            MzChipRow {
                                 accounts.forEach { (id, name) ->
                                     MzChip(name, drafts[index].accountId == id, {
                                         onEdit(
@@ -466,7 +466,7 @@ internal fun VoiceReviewSheet(
                                 }
                             }
                             Text("Category", style = MzTypography.labelCaps)
-                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            MzChipRow {
                                 categories[drafts[index].kind].orEmpty().forEach { (id, name) ->
                                     MzChip(name, drafts[index].categoryId == id, {
                                         onEdit(index, drafts[index].copy(categoryId = id))
@@ -480,7 +480,7 @@ internal fun VoiceReviewSheet(
                                     if (drafts[index].kind == app.mizan.domain.entry.DraftKind.INCOME) "Received into" else "Paid with",
                                     style = MzTypography.labelCaps,
                                 )
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                MzChipRow {
                                     listOf(
                                         app.mizan.domain.ledger.PaymentType.CASH to "Cash",
                                         app.mizan.domain.ledger.PaymentType.DEBIT to "Debit card",

@@ -83,7 +83,6 @@ class V2DebtRecordEntryInstrumentedTest {
         assertTrue(compose.onAllNodesWithText("Transfer").fetchSemanticsNodes().isEmpty())
 
         compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("10")
-        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Save"))
         compose.onNodeWithText("Save").performClick()
         compose.waitUntil(timeoutMillis = 10_000) { completed.get() == 1 }
 

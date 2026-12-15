@@ -603,7 +603,7 @@ internal fun CashFlowPage(
         }
         item {
             ShareableCard("Cash flow trend", share) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MzChipRow {
                     MzChip("Trend", !cumulative, { cumulative = false })
                     MzChip("Cumulative", cumulative, { cumulative = true })
                 }
@@ -646,7 +646,7 @@ internal fun CashFlowPage(
                     color = tokens.text,
                     style = MzTypography.amountLarge,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                MzChipRow {
                     listOf("Cash flow", "Expenses", "Income").forEach { MzChip(it, metric == it, { metric = it }) }
                 }
                 MzMultiLine(
@@ -690,7 +690,7 @@ internal fun SpendingPage(
                 Text("Where does my money go?", color = tokens.textDim, style = MzTypography.bodySmall)
                 Text(if (hide) "••••••" else amount(snapshot.current.expenseMinor), color = tokens.text, style = MzTypography.amountLarge)
                 Text(changeText(snapshot.expenseChange, hide), color = tokens.expense, style = MzTypography.bodySmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MzChipRow {
                     MzChip("Categories", !labelsMode, {
                         labelsMode = false
                         selectedSlice = null
@@ -887,7 +887,7 @@ internal fun BalancePage(
         item {
             ShareableCard("Balance trend", share) {
                 Text("Do I have more money than before?", color = tokens.textDim, style = MzTypography.bodySmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MzChipRow {
                     MzChip("Cash only", !netWorth, { netWorth = false })
                     MzChip("Net worth", netWorth, { netWorth = true })
                 }

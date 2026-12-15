@@ -466,136 +466,138 @@ fun V2GoalForm(
             )
         }
     val sources = accounts.map { "account:${it.id}" to it.name } + assets.map { "asset:${it.id}" to it.name }
-    LazyColumn(
-        Modifier.fillMaxSize().padding(horizontal = MzSpacing.sideMargin),
-        verticalArrangement = Arrangement.spacedBy(MzSpacing.gutter),
-        contentPadding =
-            androidx.compose.foundation.layout
-                .PaddingValues(vertical = 12.dp),
-    ) {
-        item { MzInput(name, { name = it }, "Goal name") }
-        item {
-            Text("Emblem", style = MzTypography.labelCaps)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                goalIcons.forEach { candidate ->
-                    Box(
-                        Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (candidate ==
-                                    icon
-                                ) {
-                                    LocalMzTokens.current.champagne
-                                } else {
-                                    LocalMzTokens.current.raisedSurface
-                                },
-                            ).clickable { icon = candidate },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        MzIcon(
-                            candidate,
-                            "Choose $candidate emblem",
-                            tint =
-                                if (candidate ==
-                                    icon
-                                ) {
-                                    LocalMzTokens.current.onChampagne
-                                } else {
-                                    LocalMzTokens.current.textDim
-                                },
-                        )
+    Column(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth().padding(horizontal = MzSpacing.sideMargin),
+            verticalArrangement = Arrangement.spacedBy(MzSpacing.gutter),
+            contentPadding =
+                androidx.compose.foundation.layout
+                    .PaddingValues(vertical = 12.dp),
+        ) {
+            item { MzInput(name, { name = it }, "Goal name") }
+            item {
+                Text("Emblem", style = MzTypography.labelCaps)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    goalIcons.forEach { candidate ->
+                        Box(
+                            Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (candidate ==
+                                        icon
+                                    ) {
+                                        LocalMzTokens.current.champagne
+                                    } else {
+                                        LocalMzTokens.current.raisedSurface
+                                    },
+                                ).clickable { icon = candidate },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            MzIcon(
+                                candidate,
+                                "Choose $candidate emblem",
+                                tint =
+                                    if (candidate ==
+                                        icon
+                                    ) {
+                                        LocalMzTokens.current.onChampagne
+                                    } else {
+                                        LocalMzTokens.current.textDim
+                                    },
+                            )
+                        }
                     }
                 }
-            }
-            Text("Palette tone", style = MzTypography.labelCaps)
-            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                goalTones.forEach { tone ->
-                    Box(
-                        Modifier
-                            .size(
-                                34.dp,
-                            ).clip(
-                                CircleShape,
-                            ).background(
-                                androidx.compose.ui.graphics
-                                    .Color(android.graphics.Color.parseColor(tone)),
-                            ).clickable {
-                                color =
-                                    tone
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (tone ==
-                            color
+                Text("Palette tone", style = MzTypography.labelCaps)
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    goalTones.forEach { tone ->
+                        Box(
+                            Modifier
+                                .size(
+                                    34.dp,
+                                ).clip(
+                                    CircleShape,
+                                ).background(
+                                    androidx.compose.ui.graphics
+                                        .Color(android.graphics.Color.parseColor(tone)),
+                                ).clickable {
+                                    color =
+                                        tone
+                                },
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Text("✓", color = androidx.compose.ui.graphics.Color.Black)
+                            if (tone ==
+                                color
+                            ) {
+                                Text("✓", color = androidx.compose.ui.graphics.Color.Black)
+                            }
                         }
                     }
                 }
             }
-        }
-        item {
-            MzInput(
-                target,
-                { target = it },
-                "Target amount (EGP)",
-                errorText = amountInputError(targetResult, "EGP", 2),
-                masked = hideAmounts,
-            )
-            MzInput(targetDate, { targetDate = it }, "Target date (YYYY-MM-DD)")
-            Text("A target a few years ahead spreads the monthly amount over a longer horizon.", style = MzTypography.bodySmall)
-        }
-        item { Text("Funding sources", style = MzTypography.labelCaps) }
-        items(sources, key = { it.first }) { (key, label) ->
-            val selected = key in selectedSources
-            Column {
-                MzChip(if (selected) "✓  $label" else label, selected, {
-                    selectedSources =
-                        if (selected) selectedSources - key else selectedSources + (key to "100")
-                })
-                if (selected) {
-                    MzInput(selectedSources[key].orEmpty(), { value ->
+            item {
+                MzInput(
+                    target,
+                    { target = it },
+                    "Target amount (EGP)",
+                    errorText = amountInputError(targetResult, "EGP", 2),
+                    masked = hideAmounts,
+                )
+                MzInput(targetDate, { targetDate = it }, "Target date (YYYY-MM-DD)")
+                Text("A target a few years ahead spreads the monthly amount over a longer horizon.", style = MzTypography.bodySmall)
+            }
+            item { Text("Funding sources", style = MzTypography.labelCaps) }
+            items(sources, key = { it.first }) { (key, label) ->
+                val selected = key in selectedSources
+                Column {
+                    MzChip(if (selected) "✓  $label" else label, selected, {
                         selectedSources =
-                            selectedSources + (key to value.filter(Char::isDigit))
-                    }, "Allocation % · other goals use ${otherAllocations[key] ?: 0}%")
+                            if (selected) selectedSources - key else selectedSources + (key to "100")
+                    })
+                    if (selected) {
+                        MzInput(selectedSources[key].orEmpty(), { value ->
+                            selectedSources =
+                                selectedSources + (key to value.filter(Char::isDigit))
+                        }, "Allocation % · other goals use ${otherAllocations[key] ?: 0}%")
+                    }
                 }
             }
-        }
-        if (!validAllocations()) {
-            item {
-                Text(
-                    "A source can be allocated at most 100% across goals.",
-                    color = LocalMzTokens.current.warning,
-                    style = MzTypography.bodySmall,
-                )
-            }
-        }
-        item {
-            MzInput(
-                deposit,
-                { deposit = it },
-                "One-time initial deposit (EGP)",
-                errorText = amountInputError(depositResult, "EGP", 2),
-                masked = hideAmounts,
-            )
-        }
-        item {
-            MzCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Projection", style = MzTypography.title)
-                    GoalAmountLine("Monthly needed", preview.monthlyNeeded(today), hideAmounts)
+            if (!validAllocations()) {
+                item {
                     Text(
-                        "Estimated finish · ${preview.eta(
-                            today,
-                            preview.monthlyNeeded(today),
-                        ) ?: targetDate.ifBlank { "Set a target date" }}",
+                        "A source can be allocated at most 100% across goals.",
+                        color = LocalMzTokens.current.warning,
                         style = MzTypography.bodySmall,
                     )
                 }
             }
+            item {
+                MzInput(
+                    deposit,
+                    { deposit = it },
+                    "One-time initial deposit (EGP)",
+                    errorText = amountInputError(depositResult, "EGP", 2),
+                    masked = hideAmounts,
+                )
+            }
+            item {
+                MzCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Projection", style = MzTypography.title)
+                        GoalAmountLine("Monthly needed", preview.monthlyNeeded(today), hideAmounts)
+                        Text(
+                            "Estimated finish · ${preview.eta(
+                                today,
+                                preview.monthlyNeeded(today),
+                            ) ?: targetDate.ifBlank { "Set a target date" }}",
+                            style = MzTypography.bodySmall,
+                        )
+                    }
+                }
+            }
         }
-        item {
+        MzActionBar {
             MzButton(
                 if (goalId == null) "Create goal" else "Save changes",
                 {

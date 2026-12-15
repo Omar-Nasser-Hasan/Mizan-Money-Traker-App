@@ -682,7 +682,7 @@ private fun RecordFiltersSheet(
                 }
             }
             Text("Currency", style = MzTypography.labelCaps)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            MzChipRow {
                 listOf("EGP", "USD", "EUR", "KWD", "JPY").forEach { currency ->
                     MzChip(currency, query.currency == currency, {
                         val selectedCurrency = if (query.currency == currency) null else currency
@@ -727,7 +727,7 @@ private fun RecordFiltersSheet(
                     it.toLocalDateOrNull()?.let { date -> onChange(query.copy(dateEnd = date)) }
                 }, "To · YYYY-MM-DD", Modifier.weight(1f))
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            MzChipRow {
                 listOf(7, 30, 90).forEach { days ->
                     MzChip("Last $days days", false, {
                         val end = LocalDate.now(ZoneId.of("Africa/Cairo"))

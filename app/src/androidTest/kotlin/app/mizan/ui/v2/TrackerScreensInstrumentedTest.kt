@@ -66,7 +66,7 @@ class TrackerScreensInstrumentedTest {
         tap("Wallet $suffix")
         tap("1")
         tap("0")
-        tap("Save")
+        compose.onNodeWithText("Save", useUnmergedTree = true).performClick()
         compose.waitUntil(10_000) { saved == 1 }
 
         val records =

@@ -1,5 +1,13 @@
 # Changelog
 
+## Save stays in view, chips scroll, the category list opens fully
+
+- Entry, planned payment, budget, goal, debt, account, holding trade and add-holding forms keep their Save action (and Save and add another, Delete, Discard where they exist) in a fixed bar at the bottom. It stays above the keyboard and system bars at the default size and at 1.3x font, so an expense is saved in three taps: amount, category, Save.
+- Every row of chips (accounts, currencies, categories, payment methods, filters, periods) scrolls sideways, so each option can be reached with a finger or TalkBack.
+- The category sheet opens fully expanded and its list follows the height of the sheet, so "All categories" and every row are reachable without dragging the handle.
+- The Reports page is a plain scrolling column, so every card and its share action exist at once.
+- The planned-payment note "Planned payments never post automatically" sits next to Save.
+- Tests: Entry, goal and planned-payment forms show their Save action without scrolling at 1.3x font; the last of twelve account chips can be scrolled to; the category sheet opens expanded. Fourteen existing instrumented tests only changed how they find Save (it is no longer inside the scrolling list); their assertions are unchanged.
 ## Restore debt Remind button
 
 - The "Remind" button on active debt cards (next to "Add repayment", both lists) was removed by mistake in "Fix debt save, delete and restore". It is back exactly as before: it schedules the same debt reminder through the existing reminder worker, and closed debts show neither button. Due-date debt reminders were never affected.

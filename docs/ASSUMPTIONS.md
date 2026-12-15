@@ -1,5 +1,12 @@
 # Assumptions
 
+## Form actions, chip rows and the category sheet
+
+- Save, Save and add another, Delete and Discard sit in a fixed bottom bar (`MzActionBar`) outside the scrolling form. A form whose actions scrolled away could not be saved with one hand at 1.3x font; the bar costs about 120 dp of the screen. Messages that explain Save (Entry warnings, the planned-payment note) sit in the bar too.
+- Chip rows (`MzChipRow`) scroll sideways instead of wrapping, so a long account list keeps one line and each chip keeps its 48 dp target. TalkBack reaches every chip because scrolling brings it into view.
+- The category sheet skips the half-expanded state (`MzSheet(expanded = true)`). The 520 dp list cap is gone; the list is as tall as the sheet.
+- Entry lays its whole form out as one lazy item so every control exists at once and tests and TalkBack can find it, while the list still scrolls. The form is short enough that nothing is gained by lazily composing its parts.
+- Instrumented tests that looked for Save inside the scrolling list now look for it on screen. One test scrolls to the warning below the account chips because `performScrollTo` moves only the closest scroll container, which is the sideways chip row.
 ## Owned holdings and offline voice follow-up
 
 - Adding a lot to an existing holding records its quantity, purchase date, historical unit price, actual total paid and current market quote without changing cash or expense statistics. When paid cost is greater than quantity times unit price, the difference is retained as a fee/premium; the entered total paid remains the cost basis.

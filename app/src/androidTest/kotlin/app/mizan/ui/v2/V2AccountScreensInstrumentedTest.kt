@@ -239,7 +239,7 @@ class V2AccountScreensInstrumentedTest {
         assertTrue(compose.onAllNodesWithText("P6 Cash Source").fetchSemanticsNodes().isNotEmpty())
         saveCapture("pay-card-transfer.png")
         compose.onNodeWithText("1", useUnmergedTree = true).performScrollTo().performClick()
-        compose.onNodeWithText("Save", useUnmergedTree = true).performScrollTo().performClick()
+        compose.onNodeWithText("Save", useUnmergedTree = true).performClick()
         compose.waitUntil(10_000) { completed.get() == 1 }
         val posted = runBlocking { repository.observeRecentRecords(20).first().first { it.accountId == cashId || it.accountId == cardId } }
         assertTrue(posted.kind == "TRANSFER")

@@ -426,163 +426,188 @@ fun V2AccountForm(
     val enabled = currencies.filter { it.enabled }
     val firstCurrency = bucketAmounts.keys.firstOrNull() ?: "EGP"
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(MzSpacing.sideMargin),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item { Text(if (existing == null) "New account" else "Edit account", style = MzTypography.title) }
-            item { OutlinedTextField(name, { name = it }, label = { Text("Name") }, modifier = Modifier.fillMaxWidth()) }
-            item { Text("Type", style = MzTypography.bodySmall) }
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    accountTypes.chunked(3).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            row.forEach { value ->
-                                MzChip(
-                                    value.replace('_', ' '),
-                                    type == value,
-                                    { type = value },
-                                )
+        Column(Modifier.fillMaxSize()) {
+            LazyColumn(
+                Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(MzSpacing.sideMargin),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item { Text(if (existing == null) "New account" else "Edit account", style = MzTypography.title) }
+                item { OutlinedTextField(name, { name = it }, label = { Text("Name") }, modifier = Modifier.fillMaxWidth()) }
+                item { Text("Type", style = MzTypography.bodySmall) }
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        accountTypes.chunked(3).forEach { row ->
+                            MzChipRow {
+                                row.forEach { value ->
+                                    MzChip(
+                                        value.replace('_', ' '),
+                                        type == value,
+                                        { type = value },
+                                    )
+                                }
                             }
                         }
                     }
                 }
-            }
-            item { Text("Color", style = MzTypography.bodySmall) }
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    accountPalette.take(6).forEach { swatch ->
-                        Box(
-                            Modifier
-                                .size(32.dp)
-                                .background(Color(android.graphics.Color.parseColor(swatch)), CircleShape)
-                                .then(
-                                    if (color ==
-                                        swatch
-                                    ) {
-                                        Modifier.border(2.dp, LocalMzTokens.current.champagne, CircleShape)
-                                    } else {
-                                        Modifier
-                                    },
-                                ).clickable { color = swatch },
-                        )
+                item { Text("Color", style = MzTypography.bodySmall) }
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        accountPalette.take(6).forEach { swatch ->
+                            Box(
+                                Modifier
+                                    .size(32.dp)
+                                    .background(Color(android.graphics.Color.parseColor(swatch)), CircleShape)
+                                    .then(
+                                        if (color ==
+                                            swatch
+                                        ) {
+                                            Modifier.border(2.dp, LocalMzTokens.current.champagne, CircleShape)
+                                        } else {
+                                            Modifier
+                                        },
+                                    ).clickable { color = swatch },
+                            )
+                        }
                     }
                 }
-            }
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    accountPalette.drop(6).forEach { swatch ->
-                        Box(
-                            Modifier
-                                .size(32.dp)
-                                .background(Color(android.graphics.Color.parseColor(swatch)), CircleShape)
-                                .then(
-                                    if (color ==
-                                        swatch
-                                    ) {
-                                        Modifier.border(2.dp, LocalMzTokens.current.champagne, CircleShape)
-                                    } else {
-                                        Modifier
-                                    },
-                                ).clickable { color = swatch },
-                        )
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        accountPalette.drop(6).forEach { swatch ->
+                            Box(
+                                Modifier
+                                    .size(32.dp)
+                                    .background(Color(android.graphics.Color.parseColor(swatch)), CircleShape)
+                                    .then(
+                                        if (color ==
+                                            swatch
+                                        ) {
+                                            Modifier.border(2.dp, LocalMzTokens.current.champagne, CircleShape)
+                                        } else {
+                                            Modifier
+                                        },
+                                    ).clickable { color = swatch },
+                            )
+                        }
                     }
                 }
-            }
-            item { Text("Icon emblem", style = MzTypography.bodySmall) }
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(
-                        "account_balance_wallet",
-                        "account_balance",
-                        "savings",
-                        "credit_card",
-                        "payments",
-                        "currency_exchange",
-                    ).chunked(3).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            row.forEach { emblem ->
-                                Surface(
-                                    modifier = Modifier.size(48.dp).clickable { icon = emblem },
-                                    shape = CircleShape,
-                                    color = if (icon == emblem) LocalMzTokens.current.champagne else LocalMzTokens.current.raisedSurface,
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        MzIcon(
-                                            emblem,
-                                            "Select ${emblem.replace('_', ' ')} icon",
-                                            tint =
-                                                if (icon ==
-                                                    emblem
-                                                ) {
-                                                    LocalMzTokens.current.onChampagne
-                                                } else {
-                                                    LocalMzTokens.current.textDim
-                                                },
-                                        )
+                item { Text("Icon emblem", style = MzTypography.bodySmall) }
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            "account_balance_wallet",
+                            "account_balance",
+                            "savings",
+                            "credit_card",
+                            "payments",
+                            "currency_exchange",
+                        ).chunked(3).forEach { row ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                row.forEach { emblem ->
+                                    Surface(
+                                        modifier = Modifier.size(48.dp).clickable { icon = emblem },
+                                        shape = CircleShape,
+                                        color =
+                                            if (icon ==
+                                                emblem
+                                            ) {
+                                                LocalMzTokens.current.champagne
+                                            } else {
+                                                LocalMzTokens.current.raisedSurface
+                                            },
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            MzIcon(
+                                                emblem,
+                                                "Select ${emblem.replace('_', ' ')} icon",
+                                                tint =
+                                                    if (icon ==
+                                                        emblem
+                                                    ) {
+                                                        LocalMzTokens.current.onChampagne
+                                                    } else {
+                                                        LocalMzTokens.current.textDim
+                                                    },
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
-            }
-            items(bucketAmounts.toList(), key = { it.first }) { (code, amount) ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(code, Modifier.width(50.dp))
-                    OutlinedTextField(amount, { value ->
-                        bucketAmounts =
-                            bucketAmounts + (code to value)
-                    }, label = { Text("Opening balance") }, modifier = Modifier.weight(1f))
+                items(bucketAmounts.toList(), key = { it.first }) { (code, amount) ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(code, Modifier.width(50.dp))
+                        OutlinedTextField(amount, { value ->
+                            bucketAmounts =
+                                bucketAmounts + (code to value)
+                        }, label = { Text("Opening balance") }, modifier = Modifier.weight(1f))
+                    }
                 }
-            }
-            item { MzButton("Add currency", { showCurrencySheet = true }, Modifier.fillMaxWidth(), MzButtonStyle.SECONDARY) }
-            item {
-                OutlinedTextField(
-                    openingDate,
-                    { openingDate = it },
-                    label = { Text("Opening date · YYYY-MM-DD") },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            item { MzToggle(include, { include = it }, "Include in totals", Modifier.fillMaxWidth()) }
-            item {
-                MzToggle(
-                    reconciliationChoice
-                        ?: (include && reconciledByDefault(type)),
-                    { reconciliationChoice = it },
-                    stringResource(app.mizan.R.string.account_source_reconciliation_toggle),
-                    Modifier.fillMaxWidth(),
-                )
-            }
-            item {
-                Text(
-                    stringResource(app.mizan.R.string.account_source_reconciliation_help),
-                    style = MzTypography.labelCaps,
-                    color = LocalMzTokens.current.textDim,
-                )
-            }
-            if (type == "CREDIT_CARD") {
+                item { MzButton("Add currency", { showCurrencySheet = true }, Modifier.fillMaxWidth(), MzButtonStyle.SECONDARY) }
                 item {
                     OutlinedTextField(
-                        creditLimit,
-                        { creditLimit = it },
-                        label = { Text("Credit limit (EGP)") },
+                        openingDate,
+                        { openingDate = it },
+                        label = { Text("Opening date · YYYY-MM-DD") },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
+                item { MzToggle(include, { include = it }, "Include in totals", Modifier.fillMaxWidth()) }
                 item {
-                    OutlinedTextField(
-                        statement,
-                        { statement = it },
-                        label = { Text("Statement day") },
-                        modifier = Modifier.fillMaxWidth(),
+                    MzToggle(
+                        reconciliationChoice
+                            ?: (include && reconciledByDefault(type)),
+                        { reconciliationChoice = it },
+                        stringResource(app.mizan.R.string.account_source_reconciliation_toggle),
+                        Modifier.fillMaxWidth(),
                     )
                 }
-                item { OutlinedTextField(due, { due = it }, label = { Text("Payment due day") }, modifier = Modifier.fillMaxWidth()) }
+                item {
+                    Text(
+                        stringResource(app.mizan.R.string.account_source_reconciliation_help),
+                        style = MzTypography.labelCaps,
+                        color = LocalMzTokens.current.textDim,
+                    )
+                }
+                if (type == "CREDIT_CARD") {
+                    item {
+                        OutlinedTextField(
+                            creditLimit,
+                            { creditLimit = it },
+                            label = { Text("Credit limit (EGP)") },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    item {
+                        OutlinedTextField(
+                            statement,
+                            { statement = it },
+                            label = { Text("Statement day") },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    item { OutlinedTextField(due, { due = it }, label = { Text("Payment due day") }, modifier = Modifier.fillMaxWidth()) }
+                }
+                if (existing !=
+                    null
+                ) {
+                    item {
+                        TextButton(onClick = {
+                            scope.launch {
+                                repository.archiveAccount(existing.id, true)
+                                if (snackbar.showSnackbar("Account archived", "Undo") == SnackbarResult.ActionPerformed) {
+                                    repository.archiveAccount(existing.id, false)
+                                } else {
+                                    onBack()
+                                }
+                            }
+                        }) { Text("Archive account") }
+                    }
+                }
             }
-            item {
+            MzActionBar {
                 MzButton(
                     "Save account",
                     {
@@ -635,22 +660,6 @@ fun V2AccountForm(
                                     )
                             ),
                 )
-            }
-            if (existing !=
-                null
-            ) {
-                item {
-                    TextButton(onClick = {
-                        scope.launch {
-                            repository.archiveAccount(existing.id, true)
-                            if (snackbar.showSnackbar("Account archived", "Undo") == SnackbarResult.ActionPerformed) {
-                                repository.archiveAccount(existing.id, false)
-                            } else {
-                                onBack()
-                            }
-                        }
-                    }) { Text("Archive account") }
-                }
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))

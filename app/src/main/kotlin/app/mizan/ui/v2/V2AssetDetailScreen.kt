@@ -664,7 +664,7 @@ fun V2AssetDetailScreen(
                 )
                 Text("Type", style = MzTypography.bodySmall)
                 AssetType.entries.chunked(2).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MzChipRow {
                         row.forEach { option ->
                             MzChip(
                                 option.name.lowercase().replaceFirstChar(Char::uppercase),
@@ -687,7 +687,7 @@ fun V2AssetDetailScreen(
                 MzInput(editName, { editName = it }, "Name")
                 if (selectedEditType == AssetType.GOLD) {
                     Text("Gold form", style = MzTypography.bodySmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MzChipRow {
                         listOf("GRAM", "BAR", "COIN").forEach { form ->
                             MzChip(form.lowercase().replaceFirstChar(Char::uppercase), editGoldForm == form, {
                                 editGoldForm = form
@@ -699,7 +699,7 @@ fun V2AssetDetailScreen(
                         }
                     }
                     Text("Karat", style = MzTypography.bodySmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MzChipRow {
                         listOf("24K", "21K", "18K").forEach { karat ->
                             MzChip(karat, editIdentifier == karat, {
                                 editIdentifier = karat
@@ -716,7 +716,7 @@ fun V2AssetDetailScreen(
                     )
                 }
                 Text("Price mode", style = MzTypography.bodySmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MzChipRow {
                     if (selectedEditType == AssetType.GOLD) {
                         MzChip("Auto", editPriceMode == "AUTO", { editPriceMode = "AUTO" })
                         MzChip("Manual", editPriceMode == "MANUAL", { editPriceMode = "MANUAL" })

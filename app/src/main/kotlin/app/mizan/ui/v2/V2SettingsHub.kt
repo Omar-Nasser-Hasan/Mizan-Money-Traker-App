@@ -102,7 +102,7 @@ fun V2SettingsHub(
                 MzCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         Text(stringResource(R.string.p13_appearance), style = MzTypography.title)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        MzChipRow {
                             listOf(
                                 "DARK" to R.string.p13_dark,
                                 "LIGHT" to R.string.p13_light,

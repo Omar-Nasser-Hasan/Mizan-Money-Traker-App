@@ -401,7 +401,7 @@ private fun AccountsCarousel(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     androidx.compose.material3.Text(account.name, style = MzTypography.title)
                     AmountText(accountBuckets.sumOf { it.egpMinor }, "EGP", hideAmounts = hideAmounts)
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MzChipRow {
                         accountBuckets.forEach { MzChip(it.currency, false, {}) }
                     }
                 }

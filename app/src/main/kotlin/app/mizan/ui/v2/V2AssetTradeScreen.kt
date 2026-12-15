@@ -159,212 +159,213 @@ fun V2AssetTradeScreen(
         } else {
             "Buying moves cash into a holding. It is not an expense."
         }
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = MzSpacing.sideMargin, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item {
-            MzSegmented(listOf("Buy", "Sell"), if (selling) 1 else 0, { selling = it == 1 })
-        }
-        item {
-            Column {
-                MzCard(Modifier.fillMaxWidth().clickable { assetMenu = true }) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            MzIcon(
-                                if (asset.type == "GOLD") "token" else "show_chart",
-                                asset.name,
-                                tint = LocalMzTokens.current.investment,
+    Column(Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = MzSpacing.sideMargin, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                MzSegmented(listOf("Buy", "Sell"), if (selling) 1 else 0, { selling = it == 1 })
+            }
+            item {
+                Column {
+                    MzCard(Modifier.fillMaxWidth().clickable { assetMenu = true }) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                MzIcon(
+                                    if (asset.type == "GOLD") "token" else "show_chart",
+                                    asset.name,
+                                    tint = LocalMzTokens.current.investment,
+                                )
+                                Column {
+                                    Text(asset.name, style = MzTypography.body.copy(fontWeight = FontWeight.SemiBold))
+                                    Text(
+                                        "${asset.symbolOrKarats} · $currency/${asset.unit}",
+                                        style = MzTypography.bodySmall,
+                                        color = LocalMzTokens.current.textDim,
+                                    )
+                                }
+                            }
+                            MzIcon("expand_more", "Choose asset", tint = LocalMzTokens.current.textDim)
+                        }
+                    }
+                    DropdownMenu(expanded = assetMenu, onDismissRequest = { assetMenu = false }) {
+                        assets.forEach { choice ->
+                            DropdownMenuItem(
+                                text = { Text("${choice.name} · ${choice.symbolOrKarats}") },
+                                onClick = {
+                                    selectedAssetId = choice.id
+                                    assetMenu = false
+                                },
                             )
+                        }
+                    }
+                }
+            }
+            item {
+                MzCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(
+                                if (selling) "TOTAL RECEIVED" else "TOTAL PAID",
+                                style = MzTypography.labelCaps,
+                                color = LocalMzTokens.current.textDim,
+                            )
+                            Text(currency, style = MzTypography.bodySmall, color = LocalMzTokens.current.textDim)
+                        }
+                        AmountText(preview?.cashMinor ?: 0L, currency, hideAmounts = hideAmounts, textStyle = MzTypography.hero)
+                        Text(
+                            quoteDescription,
+                            style = MzTypography.bodySmall,
+                            color =
+                                if (quoteAgeHours?.let { it >= 24L } == true) {
+                                    LocalMzTokens.current.warning
+                                } else {
+                                    LocalMzTokens.current.textDim
+                                },
+                        )
+                    }
+                }
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MzInput(quantity, { quantity = it }, "QUANTITY · ${asset.unit}", Modifier.weight(1f))
+                    MzInput(unitPrice, { unitPrice = it }, "UNIT PRICE · $currency", Modifier.weight(1f))
+                }
+            }
+            item {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    MzInput(fee, { fee = it }, "FEE · $currency", Modifier.weight(1f))
+                    MzInput(bookedDate, { bookedDate = it }, "DATE · YYYY-MM-DD", Modifier.weight(1f))
+                }
+            }
+            item {
+                Column {
+                    MzCard(Modifier.fillMaxWidth().clickable { accountMenu = true }) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Column {
-                                Text(asset.name, style = MzTypography.body.copy(fontWeight = FontWeight.SemiBold))
                                 Text(
-                                    "${asset.symbolOrKarats} · $currency/${asset.unit}",
+                                    if (selling) "To account" else "From account or credit card",
                                     style = MzTypography.bodySmall,
                                     color = LocalMzTokens.current.textDim,
                                 )
+                                Text(
+                                    selectedAccount?.name ?: "Choose an account",
+                                    style = MzTypography.body.copy(fontWeight = FontWeight.SemiBold),
+                                )
                             }
+                            MzIcon("expand_more", "Choose account", tint = LocalMzTokens.current.textDim)
                         }
-                        MzIcon("expand_more", "Choose asset", tint = LocalMzTokens.current.textDim)
                     }
-                }
-                DropdownMenu(expanded = assetMenu, onDismissRequest = { assetMenu = false }) {
-                    assets.forEach { choice ->
-                        DropdownMenuItem(
-                            text = { Text("${choice.name} · ${choice.symbolOrKarats}") },
-                            onClick = {
-                                selectedAssetId = choice.id
-                                assetMenu = false
-                            },
-                        )
+                    DropdownMenu(expanded = accountMenu, onDismissRequest = { accountMenu = false }) {
+                        eligibleAccounts.forEach { account ->
+                            DropdownMenuItem(text = { Text("${account.name} · ${account.defaultCurrency}") }, onClick = {
+                                selectedAccountId = account.id
+                                paidWithChoice = null
+                                accountMenu = false
+                            })
+                        }
                     }
                 }
             }
-        }
-        item {
-            MzCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(
-                            if (selling) "TOTAL RECEIVED" else "TOTAL PAID",
-                            style = MzTypography.labelCaps,
-                            color = LocalMzTokens.current.textDim,
-                        )
-                        Text(currency, style = MzTypography.bodySmall, color = LocalMzTokens.current.textDim)
-                    }
-                    AmountText(preview?.cashMinor ?: 0L, currency, hideAmounts = hideAmounts, textStyle = MzTypography.hero)
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        quoteDescription,
+                        stringResource(if (selling) R.string.trade_received_into else R.string.trade_paid_with),
+                        style = MzTypography.labelCaps,
+                    )
+                    MzChipRow {
+                        MzChip(stringResource(R.string.trade_method_cash), paidWith == PaymentType.CASH, {
+                            paidWithChoice = PaymentType.CASH
+                        })
+                        MzChip(
+                            stringResource(R.string.trade_method_bank),
+                            paidWith != PaymentType.CASH && paidWith != PaymentType.CREDIT,
+                            { paidWithChoice = PaymentType.BANK_TRANSFER },
+                        )
+                        if (!selling) {
+                            MzChip(stringResource(R.string.trade_method_card), paidWith == PaymentType.CREDIT, {
+                                paidWithChoice = PaymentType.CREDIT
+                            })
+                        }
+                    }
+                }
+            }
+            item {
+                MzCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(
+                            if (selling) "Sale proceeds" else "Price impact",
+                            style = MzTypography.body.copy(fontWeight = FontWeight.SemiBold),
+                        )
+                        val dealerValue = preview?.currentDealerValueMinor
+                        if (dealerValue != null && preview?.marketImpactMinor != null) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Today's dealer buy value", style = MzTypography.bodySmall, color = LocalMzTokens.current.textDim)
+                                AmountText(dealerValue, currency, hideAmounts = hideAmounts, textStyle = MzTypography.bodySmall)
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(
+                                    "Compared with ${if (selling) "proceeds" else "price paid"}",
+                                    style = MzTypography.bodySmall,
+                                    color = LocalMzTokens.current.textDim,
+                                )
+                                AmountText(
+                                    kotlin.math.abs(preview.marketImpactMinor),
+                                    currency,
+                                    style = if (preview.marketImpactMinor >= 0) AmountStyle.INCOME else AmountStyle.EXPENSE,
+                                    hideAmounts = hideAmounts,
+                                    textStyle = MzTypography.bodySmall,
+                                )
+                            }
+                        } else {
+                            Text(
+                                "Save a market price to compare this trade with today's dealer buy value.",
+                                style = MzTypography.bodySmall,
+                                color = LocalMzTokens.current.textDim,
+                            )
+                        }
+                        Text(tradeKindNote, style = MzTypography.bodySmall, color = LocalMzTokens.current.textDim)
+                        if (!selling && selectedAccount?.type == "CREDIT_CARD") {
+                            Text(
+                                "This adds the purchase to the card balance. It is not an expense; pay the card separately when you choose.",
+                                style = MzTypography.bodySmall,
+                                color = LocalMzTokens.current.warning,
+                            )
+                        }
+                    }
+                }
+            }
+            if (selling && parsedQuantity != null && parsedQuantity > position.quantity) {
+                item {
+                    Text(
+                        "You cannot sell more than ${position.quantity.stripTrailingZeros().toPlainString()} ${asset.unit}.",
+                        color = LocalMzTokens.current.expense,
                         style = MzTypography.bodySmall,
-                        color =
-                            if (quoteAgeHours?.let { it >= 24L } == true) {
-                                LocalMzTokens.current.warning
-                            } else {
-                                LocalMzTokens.current.textDim
-                            },
                     )
                 }
             }
-        }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MzInput(quantity, { quantity = it }, "QUANTITY · ${asset.unit}", Modifier.weight(1f))
-                MzInput(unitPrice, { unitPrice = it }, "UNIT PRICE · $currency", Modifier.weight(1f))
-            }
-        }
-        item {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                MzInput(fee, { fee = it }, "FEE · $currency", Modifier.weight(1f))
-                MzInput(bookedDate, { bookedDate = it }, "DATE · YYYY-MM-DD", Modifier.weight(1f))
-            }
-        }
-        item {
-            Column {
-                MzCard(Modifier.fillMaxWidth().clickable { accountMenu = true }) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column {
-                            Text(
-                                if (selling) "To account" else "From account or credit card",
-                                style = MzTypography.bodySmall,
-                                color = LocalMzTokens.current.textDim,
-                            )
-                            Text(
-                                selectedAccount?.name ?: "Choose an account",
-                                style = MzTypography.body.copy(fontWeight = FontWeight.SemiBold),
-                            )
-                        }
-                        MzIcon("expand_more", "Choose account", tint = LocalMzTokens.current.textDim)
-                    }
-                }
-                DropdownMenu(expanded = accountMenu, onDismissRequest = { accountMenu = false }) {
-                    eligibleAccounts.forEach { account ->
-                        DropdownMenuItem(text = { Text("${account.name} · ${account.defaultCurrency}") }, onClick = {
-                            selectedAccountId = account.id
-                            paidWithChoice = null
-                            accountMenu = false
-                        })
-                    }
+            error?.let { message -> item { Text(message, color = LocalMzTokens.current.expense, style = MzTypography.bodySmall) } }
+            if (eligibleAccounts.isEmpty()) {
+                item {
+                    MzEmptyState("No matching cash account", "Add an account in $currency to record this trade.", "Add account", {})
                 }
             }
         }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    stringResource(if (selling) R.string.trade_received_into else R.string.trade_paid_with),
-                    style = MzTypography.labelCaps,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    MzChip(stringResource(R.string.trade_method_cash), paidWith == PaymentType.CASH, {
-                        paidWithChoice = PaymentType.CASH
-                    })
-                    MzChip(
-                        stringResource(R.string.trade_method_bank),
-                        paidWith != PaymentType.CASH && paidWith != PaymentType.CREDIT,
-                        { paidWithChoice = PaymentType.BANK_TRANSFER },
-                    )
-                    if (!selling) {
-                        MzChip(stringResource(R.string.trade_method_card), paidWith == PaymentType.CREDIT, {
-                            paidWithChoice = PaymentType.CREDIT
-                        })
-                    }
-                }
-            }
-        }
-        item {
-            MzCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(
-                        if (selling) "Sale proceeds" else "Price impact",
-                        style = MzTypography.body.copy(fontWeight = FontWeight.SemiBold),
-                    )
-                    val dealerValue = preview?.currentDealerValueMinor
-                    if (dealerValue != null && preview?.marketImpactMinor != null) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Today's dealer buy value", style = MzTypography.bodySmall, color = LocalMzTokens.current.textDim)
-                            AmountText(dealerValue, currency, hideAmounts = hideAmounts, textStyle = MzTypography.bodySmall)
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(
-                                "Compared with ${if (selling) "proceeds" else "price paid"}",
-                                style = MzTypography.bodySmall,
-                                color = LocalMzTokens.current.textDim,
-                            )
-                            AmountText(
-                                kotlin.math.abs(preview.marketImpactMinor),
-                                currency,
-                                style = if (preview.marketImpactMinor >= 0) AmountStyle.INCOME else AmountStyle.EXPENSE,
-                                hideAmounts = hideAmounts,
-                                textStyle = MzTypography.bodySmall,
-                            )
-                        }
-                    } else {
-                        Text(
-                            "Save a market price to compare this trade with today's dealer buy value.",
-                            style = MzTypography.bodySmall,
-                            color = LocalMzTokens.current.textDim,
-                        )
-                    }
-                    Text(tradeKindNote, style = MzTypography.bodySmall, color = LocalMzTokens.current.textDim)
-                    if (!selling && selectedAccount?.type == "CREDIT_CARD") {
-                        Text(
-                            "This adds the purchase to the card balance. It is not an expense; pay the card separately when you choose.",
-                            style = MzTypography.bodySmall,
-                            color = LocalMzTokens.current.warning,
-                        )
-                    }
-                }
-            }
-        }
-        if (selling && parsedQuantity != null && parsedQuantity > position.quantity) {
-            item {
-                Text(
-                    "You cannot sell more than ${position.quantity.stripTrailingZeros().toPlainString()} ${asset.unit}.",
-                    color = LocalMzTokens.current.expense,
-                    style = MzTypography.bodySmall,
-                )
-            }
-        }
-        error?.let { message -> item { Text(message, color = LocalMzTokens.current.expense, style = MzTypography.bodySmall) } }
-        if (eligibleAccounts.isEmpty()) {
-            item {
-                MzEmptyState("No matching cash account", "Add an account in $currency to record this trade.", "Add account", {})
-            }
-        }
-        item {
-            Spacer(Modifier.height(4.dp))
+        MzActionBar {
             MzButton(
                 if (selling) "Post sale" else "Save acquisition",
                 onClick = {

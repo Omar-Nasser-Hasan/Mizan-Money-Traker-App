@@ -6,11 +6,13 @@ package app.mizan.ui.v2
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Button
@@ -35,6 +38,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -139,6 +143,40 @@ fun MzChip(
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** A row of chips that scrolls sideways, so every option stays reachable at any width or font size. */
+@Composable
+@Suppress("ktlint:standard:function-naming")
+fun MzChipRow(
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    Row(
+        modifier = modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        content = content,
+    )
+}
+
+/** The fixed bottom bar of a form: it stays above the keyboard and system bars while the form scrolls. */
+@Composable
+@Suppress("ktlint:standard:function-naming")
+fun MzActionBar(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val tokens = LocalMzTokens.current
+    Surface(modifier = modifier.fillMaxWidth(), color = tokens.canvas) {
+        Column {
+            HorizontalDivider(color = tokens.outline.copy(alpha = 0.35f))
+            Column(
+                modifier = Modifier.padding(horizontal = MzSpacing.sideMargin, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                content = content,
             )
         }
     }
@@ -457,12 +495,14 @@ fun MzSkeleton(
 fun MzSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
+    expanded: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val tokens = LocalMzTokens.current
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         modifier = modifier,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = expanded),
         shape =
             androidx.compose.foundation.shape
                 .RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),

@@ -103,13 +103,19 @@ class V2ExpenseEntryInstrumentedTest {
 
         fun tap(label: String) {
             primaryActions++
-            compose.onNodeWithText(label, substring = false, useUnmergedTree = true).performScrollTo().performClick()
+            val node = compose.onNodeWithText(label, substring = false, useUnmergedTree = true)
+            if (label != "Save") node.performScrollTo()
+            node.performClick()
         }
 
         // The defined three conceptual actions are amount, category, then Save. Calculator digits
         // are deliberately represented by one amount interaction, as documented in the product spec.
         tap("1")
         tap("Groceries")
+        // Account chips scroll sideways, so performScrollTo moves only that row; the form scrolls to the warning below it first.
+        compose
+            .onNodeWithText("$accountName will go below zero. Allowed", substring = false, useUnmergedTree = true)
+            .performScrollTo()
         compose.onNodeWithText(accountName, substring = false, useUnmergedTree = true).performScrollTo()
         compose.onNodeWithText(accountName, substring = false, useUnmergedTree = true).assertIsDisplayed()
         compose
@@ -166,7 +172,7 @@ class V2ExpenseEntryInstrumentedTest {
         }
         compose.onNodeWithText("1", substring = false, useUnmergedTree = true).performScrollTo().performClick()
         compose.onNodeWithText("Groceries", substring = false, useUnmergedTree = true).performScrollTo().performClick()
-        compose.onNodeWithText("Save", substring = false, useUnmergedTree = true).performScrollTo().performClick()
+        compose.onNodeWithText("Save", substring = false, useUnmergedTree = true).performClick()
         compose.waitUntil(timeoutMillis = 10_000) { completed.get() == 1 }
         runBlocking {
             val inserted =
@@ -202,7 +208,7 @@ class V2ExpenseEntryInstrumentedTest {
         tapInList("Debit card")
         tapInList("1")
         tapInList("Groceries")
-        tapInList("Save")
+        compose.onNodeWithText("Save", useUnmergedTree = true).performClick()
         compose.waitUntil(timeoutMillis = 10_000) { completed.get() == 1 }
 
         val totals = runBlocking { repository.observePaymentSourceBalances().first()!! }
@@ -359,7 +365,7 @@ class V2ExpenseEntryInstrumentedTest {
         }
         compose.onNodeWithText("1", useUnmergedTree = true).performScrollTo().performClick()
         compose.onNodeWithText("Groceries", useUnmergedTree = true).performScrollTo().performClick()
-        compose.onNodeWithText("Save", useUnmergedTree = true).performScrollTo().performClick()
+        compose.onNodeWithText("Save", useUnmergedTree = true).performClick()
         compose.onNodeWithText("Possible duplicate", substring = true, useUnmergedTree = true).assertIsDisplayed()
         assertEquals(0, completed.get())
         assertTrue(
@@ -413,7 +419,7 @@ class V2ExpenseEntryInstrumentedTest {
                 .fetchSemanticsNodes()
                 .isNotEmpty()
         }
-        compose.onNodeWithText("Save", useUnmergedTree = true).performScrollTo().performClick()
+        compose.onNodeWithText("Save", useUnmergedTree = true).performClick()
         compose.waitUntil(timeoutMillis = 10_000) { completed.get() == 1 }
 
         val current =
@@ -458,7 +464,7 @@ class V2ExpenseEntryInstrumentedTest {
         compose.waitUntil(timeoutMillis = 10_000) {
             compose.onAllNodesWithContentDescription("− USD 5.00", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
-        tapInList("Save")
+        compose.onNodeWithText("Save", useUnmergedTree = true).performClick()
         compose.waitUntil(timeoutMillis = 10_000) { completed.get() == 1 }
 
         assertEquals(listOf("USD" to -500L), runBlocking { entriesOf(account) })
@@ -501,7 +507,7 @@ class V2ExpenseEntryInstrumentedTest {
         compose.waitUntil(timeoutMillis = 10_000) {
             compose.onAllNodesWithContentDescription("− USD 7.00", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
-        tapInList("Save")
+        compose.onNodeWithText("Save", useUnmergedTree = true).performClick()
         compose.waitUntil(timeoutMillis = 10_000) { completed.get() == 1 }
 
         assertEquals(listOf("USD" to -700L), runBlocking { entriesOf(account) })
@@ -576,7 +582,7 @@ class V2ExpenseEntryInstrumentedTest {
                 .isNotEmpty()
         }
         compose.onNode(hasSetTextAction() and hasContentDescription("Amount or calculation")).performTextReplacement("5")
-        compose.onNodeWithText("Discard changes", useUnmergedTree = true).performScrollTo().performClick()
+        compose.onNodeWithText("Discard changes", useUnmergedTree = true).performClick()
         compose.onNodeWithText("Discard", useUnmergedTree = true).performClick()
         compose.waitUntil(timeoutMillis = 10_000) { completed.get() == 1 }
 
@@ -610,7 +616,6 @@ class V2ExpenseEntryInstrumentedTest {
         compose.onNodeWithContentDescription("− EGP 1,000.00", useUnmergedTree = true).assertExists()
         scrollTo(hasText("Groceries"))
         compose.onNodeWithText("Groceries").performClick()
-        scrollTo(hasText("Save"))
         compose.onNodeWithText("Save").performClick()
         compose.waitUntil(timeoutMillis = 10_000) { completed.get() == 1 }
 
@@ -639,15 +644,12 @@ class V2ExpenseEntryInstrumentedTest {
         amountField().performTextInput("1,5")
         compose.onNodeWithText("Use commas only for thousands, as in 1,000 or 12,500.").assertExists()
         amountField().assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error))
-        scrollTo(hasText("Save"))
         compose.onNodeWithText("Save").assertIsNotEnabled()
-        scrollTo(hasText("Save and add another"))
         compose.onNodeWithText("Save and add another").assertIsNotEnabled()
 
         scrollTo(hasContentDescription("Amount or calculation"))
         amountField().performTextReplacement("١٬٠٠٠")
         compose.onNodeWithContentDescription("− EGP 1,000.00", useUnmergedTree = true).assertExists()
-        scrollTo(hasText("Save"))
         compose.onNodeWithText("Save").assertIsEnabled()
     }
 
@@ -666,14 +668,11 @@ class V2ExpenseEntryInstrumentedTest {
         amountField().performTextInput("100")
         scrollTo(fee)
         compose.onNode(fee).performTextInput("1,5")
-        scrollTo(hasText("Save"))
         compose.onNodeWithText("Save").assertIsNotEnabled()
-        scrollTo(hasText("Save and add another"))
         compose.onNodeWithText("Save and add another").assertIsNotEnabled()
 
         scrollTo(fee)
         compose.onNode(fee).performTextReplacement("1.50")
-        scrollTo(hasText("Save"))
         compose.onNodeWithText("Save").assertIsEnabled()
     }
 

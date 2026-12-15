@@ -127,7 +127,7 @@ fun V2PlanScreen(
                 verticalArrangement = Arrangement.spacedBy(MzSpacing.gutter),
             ) {
                 item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MzChipRow {
                         BudgetPeriod.entries.forEach { period ->
                             MzChip(period.name.lowercase().replaceFirstChar(Char::uppercase), budgetPeriod == period.name, {
                                 budgetPeriod =
@@ -275,7 +275,7 @@ fun V2PlanScreen(
                                     style = MzTypography.bodySmall,
                                 )
                                 if (!occurrence.isReadOnly && occurrence.payment != null) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    MzChipRow {
                                         MzChip(
                                             "Mark paid",
                                             false,
@@ -412,106 +412,108 @@ fun V2BudgetForm(
                 }.getOrDefault(1).coerceAtLeast(1)
             }
         }
-    LazyColumn(
-        Modifier.fillMaxSize().padding(horizontal = MzSpacing.sideMargin),
-        verticalArrangement = Arrangement.spacedBy(MzSpacing.gutter),
-        contentPadding =
-            androidx.compose.foundation.layout
-                .PaddingValues(vertical = 12.dp),
-    ) {
-        item { MzInput(name, { name = it }, "Name") }
-        item {
-            Text("Applies to", style = MzTypography.labelCaps)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("CATEGORY" to "Categories", "ACCOUNT" to "Accounts", "ALL" to "Everything").forEach { (value, title) ->
-                    MzChip(
-                        title,
-                        budgetScope == value,
-                        {
-                            budgetScope = value
-                            scopeIds = emptySet()
-                        },
-                    )
-                }
-            }
-        }
-        if (budgetScope ==
-            "CATEGORY"
+    Column(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth().padding(horizontal = MzSpacing.sideMargin),
+            verticalArrangement = Arrangement.spacedBy(MzSpacing.gutter),
+            contentPadding =
+                androidx.compose.foundation.layout
+                    .PaddingValues(vertical = 12.dp),
         ) {
-            items(categories, key = { it.id }) { item ->
-                ScopePicker(item.name, item.id in scopeIds) {
-                    scopeIds =
-                        scopeIds.toggle(item.id)
-                }
-            }
-        }
-        if (budgetScope ==
-            "ACCOUNT"
-        ) {
-            items(accounts, key = { it.id }) { item ->
-                ScopePicker(item.name, item.id in scopeIds) {
-                    scopeIds =
-                        scopeIds.toggle(item.id)
-                }
-            }
-        }
-        item {
-            Text("Period", style = MzTypography.labelCaps)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                BudgetPeriod.entries.forEach { candidate ->
-                    MzChip(
-                        candidate.name.lowercase().replaceFirstChar(Char::uppercase),
-                        period == candidate.name,
-                        { period = candidate.name },
-                    )
-                }
-            }
-        }
-        if (period ==
-            BudgetPeriod.ONE_TIME.name
-        ) {
+            item { MzInput(name, { name = it }, "Name") }
             item {
-                MzInput(start, { start = it }, "Start date (YYYY-MM-DD)")
-                MzInput(end, { end = it }, "End date (YYYY-MM-DD)")
-            }
-        }
-        item {
-            MzInput(
-                amount,
-                { amount = it },
-                "Limit (EGP)",
-                errorText = amountInputError(limitResult, "EGP", egpDecimals ?: 0),
-                masked = hideAmounts,
-            )
-            AmountLine("Daily allowance", if (days > 0) cents / days else 0, hideAmounts, MzTypography.bodySmall)
-        }
-        item {
-            Text("Rollover", style = MzTypography.labelCaps)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(Rollover.NONE to "None", Rollover.UNDER to "Unused only", Rollover.BOTH to "Over and under").forEach { (value, label) ->
-                    MzChip(
-                        label,
-                        rollover == value.name,
-                        { rollover = value.name },
-                    )
+                Text("Applies to", style = MzTypography.labelCaps)
+                MzChipRow {
+                    listOf("CATEGORY" to "Categories", "ACCOUNT" to "Accounts", "ALL" to "Everything").forEach { (value, title) ->
+                        MzChip(
+                            title,
+                            budgetScope == value,
+                            {
+                                budgetScope = value
+                                scopeIds = emptySet()
+                            },
+                        )
+                    }
                 }
             }
-            Text(
-                when (rollover) {
-                    "NONE" -> "The budget resets to its limit each period."
-                    "UNDER" -> "Unused budget carries forward; overspending does not."
-                    else -> "Both unused budget and overspending carry forward."
-                },
-                style = MzTypography.bodySmall,
-            )
+            if (budgetScope ==
+                "CATEGORY"
+            ) {
+                items(categories, key = { it.id }) { item ->
+                    ScopePicker(item.name, item.id in scopeIds) {
+                        scopeIds =
+                            scopeIds.toggle(item.id)
+                    }
+                }
+            }
+            if (budgetScope ==
+                "ACCOUNT"
+            ) {
+                items(accounts, key = { it.id }) { item ->
+                    ScopePicker(item.name, item.id in scopeIds) {
+                        scopeIds =
+                            scopeIds.toggle(item.id)
+                    }
+                }
+            }
+            item {
+                Text("Period", style = MzTypography.labelCaps)
+                MzChipRow {
+                    BudgetPeriod.entries.forEach { candidate ->
+                        MzChip(
+                            candidate.name.lowercase().replaceFirstChar(Char::uppercase),
+                            period == candidate.name,
+                            { period = candidate.name },
+                        )
+                    }
+                }
+            }
+            if (period ==
+                BudgetPeriod.ONE_TIME.name
+            ) {
+                item {
+                    MzInput(start, { start = it }, "Start date (YYYY-MM-DD)")
+                    MzInput(end, { end = it }, "End date (YYYY-MM-DD)")
+                }
+            }
+            item {
+                MzInput(
+                    amount,
+                    { amount = it },
+                    "Limit (EGP)",
+                    errorText = amountInputError(limitResult, "EGP", egpDecimals ?: 0),
+                    masked = hideAmounts,
+                )
+                AmountLine("Daily allowance", if (days > 0) cents / days else 0, hideAmounts, MzTypography.bodySmall)
+            }
+            item {
+                Text("Rollover", style = MzTypography.labelCaps)
+                MzChipRow {
+                    listOf(Rollover.NONE to "None", Rollover.UNDER to "Unused only", Rollover.BOTH to "Over and under").forEach { (value, label) ->
+                        MzChip(
+                            label,
+                            rollover == value.name,
+                            { rollover = value.name },
+                        )
+                    }
+                }
+                Text(
+                    when (rollover) {
+                        "NONE" -> "The budget resets to its limit each period."
+                        "UNDER" -> "Unused budget carries forward; overspending does not."
+                        else -> "Both unused budget and overspending carry forward."
+                    },
+                    style = MzTypography.bodySmall,
+                )
+            }
+            item {
+                MzToggle(alert80, { alert80 = it }, "Alert at 80%")
+                AmountLine("Amount", cents * 80 / 100, hideAmounts, MzTypography.bodySmall)
+                MzToggle(alert100, { alert100 = it }, "Alert at 100%")
+                AmountLine("Amount", cents, hideAmounts, MzTypography.bodySmall)
+            }
         }
-        item {
-            MzToggle(alert80, { alert80 = it }, "Alert at 80%")
-            AmountLine("Amount", cents * 80 / 100, hideAmounts, MzTypography.bodySmall)
-            MzToggle(alert100, { alert100 = it }, "Alert at 100%")
-            AmountLine("Amount", cents, hideAmounts, MzTypography.bodySmall)
-        }
-        item {
+        MzActionBar {
             MzButton("Save budget", {
                 if (name.isBlank() || cents <= 0 || (budgetScope != "ALL" && scopeIds.isEmpty())) return@MzButton
                 val id = budgetId ?: UUID.randomUUID().toString()
@@ -637,144 +639,146 @@ fun V2PlannedPaymentForm(
     val amountResult =
         decimals?.let { EntryCalculator.parse(amount, it) } ?: EntryAmount.Invalid(EntryAmount.Error.EMPTY)
     val minor = (amountResult as? EntryAmount.Valid)?.minor ?: 0L
-    LazyColumn(
-        Modifier.fillMaxSize().padding(horizontal = MzSpacing.sideMargin),
-        verticalArrangement = Arrangement.spacedBy(MzSpacing.gutter),
-        contentPadding =
-            androidx.compose.foundation.layout
-                .PaddingValues(vertical = 12.dp),
-    ) {
-        item {
-            MzSegmented(listOf("Income", "Expense", "Transfer"), listOf("INCOME", "EXPENSE", "TRANSFER").indexOf(kind), {
-                kind =
-                    listOf("INCOME", "EXPENSE", "TRANSFER")[it]
-            })
-        }
-        item {
-            MzInput(name, { name = it }, "Name")
-            MzInput(
-                amount,
-                { amount = it },
-                "Amount",
-                errorText = amountInputError(amountResult, currency, decimals ?: 0),
-                masked = hideAmounts,
-            )
-        }
-        item {
-            Text("Currency", style = MzTypography.labelCaps)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                currencies.filter { it.enabled }.forEach { candidate ->
-                    MzChip(
-                        candidate.code,
-                        currency == candidate.code,
-                        { currency = candidate.code },
-                    )
-                }
-            }
-        }
-        item {
-            Text("Account", style = MzTypography.labelCaps)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                accounts.forEach { candidate ->
-                    MzChip(
-                        candidate.name,
-                        accountId == candidate.id,
-                        { accountId = candidate.id },
-                    )
-                }
-            }
-        }
-        if (kind ==
-            "TRANSFER"
+    Column(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth().padding(horizontal = MzSpacing.sideMargin),
+            verticalArrangement = Arrangement.spacedBy(MzSpacing.gutter),
+            contentPadding =
+                androidx.compose.foundation.layout
+                    .PaddingValues(vertical = 12.dp),
         ) {
             item {
-                Text("To account", style = MzTypography.labelCaps)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    accounts
-                        .filter {
-                            it.id !=
-                                accountId
-                        }.forEach { candidate -> MzChip(candidate.name, targetId == candidate.id, { targetId = candidate.id }) }
+                MzSegmented(listOf("Income", "Expense", "Transfer"), listOf("INCOME", "EXPENSE", "TRANSFER").indexOf(kind), {
+                    kind =
+                        listOf("INCOME", "EXPENSE", "TRANSFER")[it]
+                })
+            }
+            item {
+                MzInput(name, { name = it }, "Name")
+                MzInput(
+                    amount,
+                    { amount = it },
+                    "Amount",
+                    errorText = amountInputError(amountResult, currency, decimals ?: 0),
+                    masked = hideAmounts,
+                )
+            }
+            item {
+                Text("Currency", style = MzTypography.labelCaps)
+                MzChipRow {
+                    currencies.filter { it.enabled }.forEach { candidate ->
+                        MzChip(
+                            candidate.code,
+                            currency == candidate.code,
+                            { currency = candidate.code },
+                        )
+                    }
                 }
             }
-        }
-        if (kind !=
-            "TRANSFER"
-        ) {
             item {
-                Text("Category", style = MzTypography.labelCaps)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    (
-                        if (kind ==
-                            "INCOME"
-                        ) {
-                            incomeCategories
-                        } else {
-                            categories
+                Text("Account", style = MzTypography.labelCaps)
+                MzChipRow {
+                    accounts.forEach { candidate ->
+                        MzChip(
+                            candidate.name,
+                            accountId == candidate.id,
+                            { accountId = candidate.id },
+                        )
+                    }
+                }
+            }
+            if (kind ==
+                "TRANSFER"
+            ) {
+                item {
+                    Text("To account", style = MzTypography.labelCaps)
+                    MzChipRow {
+                        accounts
+                            .filter {
+                                it.id !=
+                                    accountId
+                            }.forEach { candidate -> MzChip(candidate.name, targetId == candidate.id, { targetId = candidate.id }) }
+                    }
+                }
+            }
+            if (kind !=
+                "TRANSFER"
+            ) {
+                item {
+                    Text("Category", style = MzTypography.labelCaps)
+                    MzChipRow {
+                        (
+                            if (kind ==
+                                "INCOME"
+                            ) {
+                                incomeCategories
+                            } else {
+                                categories
+                            }
+                        ).forEach { candidate ->
+                            MzChip(candidate.name, categoryId == candidate.id, {
+                                categoryId =
+                                    candidate.id
+                            })
                         }
-                    ).forEach { candidate ->
-                        MzChip(candidate.name, categoryId == candidate.id, {
-                            categoryId =
+                    }
+                }
+            }
+            item {
+                Text("Payee", style = MzTypography.labelCaps)
+                MzChipRow {
+                    MzChip(
+                        "None",
+                        payeeId == null,
+                        { payeeId = null },
+                    )
+                    ; payees.forEach { candidate ->
+                        MzChip(candidate.name, payeeId == candidate.id, {
+                            payeeId =
                                 candidate.id
                         })
                     }
                 }
             }
-        }
-        item {
-            Text("Payee", style = MzTypography.labelCaps)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                MzChip(
-                    "None",
-                    payeeId == null,
-                    { payeeId = null },
-                )
-                ; payees.forEach { candidate ->
-                    MzChip(candidate.name, payeeId == candidate.id, {
-                        payeeId =
-                            candidate.id
-                    })
+            item {
+                Text("Payment method", style = MzTypography.labelCaps)
+                MzChipRow {
+                    listOf("CASH", "CARD", "BANK_TRANSFER", "OTHER").forEach { candidate ->
+                        MzChip(
+                            candidate.replace('_', ' ').lowercase(),
+                            paymentType == candidate,
+                            { paymentType = candidate },
+                        )
+                    }
                 }
             }
-        }
-        item {
-            Text("Payment method", style = MzTypography.labelCaps)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("CASH", "CARD", "BANK_TRANSFER", "OTHER").forEach { candidate ->
-                    MzChip(
-                        candidate.replace('_', ' ').lowercase(),
-                        paymentType == candidate,
-                        { paymentType = candidate },
-                    )
+            item {
+                Text("Recurrence", style = MzTypography.labelCaps)
+                MzChipRow {
+                    Frequency.entries.forEach { candidate ->
+                        MzChip(
+                            candidate.name.lowercase().replaceFirstChar(Char::uppercase),
+                            frequency == candidate.name,
+                            { frequency = candidate.name },
+                        )
+                    }
                 }
+                MzInput(interval, {
+                    interval =
+                        it.filter(Char::isDigit).ifEmpty { "1" }
+                }, "Every (interval)")
+            }
+            item {
+                MzInput(firstDate, { firstDate = it }, "First date (YYYY-MM-DD)")
+                MzInput(endDate, { endDate = it }, "End date (optional)")
+                MzInput(lead, {
+                    lead =
+                        it.filter(Char::isDigit)
+                }, "Notify days before")
             }
         }
-        item {
-            Text("Recurrence", style = MzTypography.labelCaps)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Frequency.entries.forEach { candidate ->
-                    MzChip(
-                        candidate.name.lowercase().replaceFirstChar(Char::uppercase),
-                        frequency == candidate.name,
-                        { frequency = candidate.name },
-                    )
-                }
-            }
-            MzInput(interval, {
-                interval =
-                    it.filter(Char::isDigit).ifEmpty { "1" }
-            }, "Every (interval)")
-        }
-        item {
-            MzInput(firstDate, { firstDate = it }, "First date (YYYY-MM-DD)")
-            MzInput(endDate, { endDate = it }, "End date (optional)")
-            MzInput(lead, {
-                lead =
-                    it.filter(Char::isDigit)
-            }, "Notify days before")
-        }
-        item { Text("Planned payments never post automatically", style = MzTypography.bodySmall) }
-        item {
+        MzActionBar {
+            Text("Planned payments never post automatically", style = MzTypography.bodySmall)
             MzButton("Save planned payment", {
                 if (name.isBlank() || minor <= 0L || accountId.isBlank()) return@MzButton
                 val entity =

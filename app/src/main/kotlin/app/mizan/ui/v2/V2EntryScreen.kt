@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mizan contributors
-@file:Suppress("ktlint:standard:function-naming")
+@file:Suppress("ktlint:standard:function-naming", "ktlint:standard:max-line-length")
 
 package app.mizan.ui.v2
 
@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -636,298 +635,326 @@ fun V2EntryScreen(
         return
     }
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize().padding(horizontal = MzSpacing.sideMargin),
-        verticalArrangement = Arrangement.spacedBy(MzSpacing.gutter),
-    ) {
-        item { MzButton("Mic · Voice entry", onOpenVoice, Modifier.fillMaxWidth(), MzButtonStyle.GHOST) }
-        item {
-            if (debtRecord) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(stringResource(debtKindLabel(kind)), style = MzTypography.title)
-                    Text(
-                        stringResource(R.string.entry_debt_locked_note),
-                        color = LocalMzTokens.current.textDim,
-                        style = MzTypography.bodySmall,
-                    )
-                }
-            } else {
-                MzSegmented(
-                    options =
-                        entryKinds.map {
-                            if (it ==
-                                "INVESTMENT"
-                            ) {
-                                stringResource(app.mizan.R.string.entry_kind_investment)
-                            } else {
-                                it.lowercase().replaceFirstChar(Char::uppercase)
+    Column(modifier = modifier.fillMaxSize()) {
+        // The form is one lazy item so every control is composed (and reachable by scroll-to-node) while the list still scrolls.
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = MzSpacing.sideMargin)) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(MzSpacing.gutter)) {
+                    Column { MzButton("Mic · Voice entry", onOpenVoice, Modifier.fillMaxWidth(), MzButtonStyle.GHOST) }
+                    Column {
+                        if (debtRecord) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(stringResource(debtKindLabel(kind)), style = MzTypography.title)
+                                Text(
+                                    stringResource(R.string.entry_debt_locked_note),
+                                    color = LocalMzTokens.current.textDim,
+                                    style = MzTypography.bodySmall,
+                                )
                             }
-                        },
-                    selectedIndex = entryKinds.indexOf(kind).coerceAtLeast(0),
-                    onSelected = { kind = entryKinds[it] },
-                )
-            }
-        }
-        if (kind == "INVESTMENT") {
-            item {
-                Text(
-                    stringResource(app.mizan.R.string.entry_kind_investment_description),
-                    style = MzTypography.bodySmall,
-                    color = LocalMzTokens.current.textDim,
-                )
-            }
-        }
-        if (recordTemplates.isNotEmpty()) {
-            item {
-                MzChip("Templates", false, { showRecordTemplates = true })
-            }
-        }
-        item {
-            MzInput(
-                expression,
-                { expression = it },
-                stringResource(R.string.entry_amount_label),
-                errorText = amountError,
-                masked = hideAmounts,
-            )
-        }
-        item {
-            AmountText(
-                amount,
-                currency,
-                when (kind) {
-                    "EXPENSE" -> AmountStyle.EXPENSE
-                    "INVESTMENT" -> AmountStyle.INVESTMENT
-                    else -> AmountStyle.NEUTRAL
-                },
-                hideAmounts,
-                textStyle = MzTypography.hero,
-            )
-        }
-        item {
-            MzKeypad(onKey = { key ->
-                when (key) {
-                    "⌫" -> {
-                        expression = expression.dropLast(1)
-                    }
-
-                    "=" -> {
-                        decimalsOrNull?.let { known ->
-                            EntryCalculator.resultText(expression, known)?.let { expression = it }
+                        } else {
+                            MzSegmented(
+                                options =
+                                    entryKinds.map {
+                                        if (it ==
+                                            "INVESTMENT"
+                                        ) {
+                                            stringResource(app.mizan.R.string.entry_kind_investment)
+                                        } else {
+                                            it.lowercase().replaceFirstChar(Char::uppercase)
+                                        }
+                                    },
+                                selectedIndex = entryKinds.indexOf(kind).coerceAtLeast(0),
+                                onSelected = { kind = entryKinds[it] },
+                            )
                         }
                     }
-
-                    else -> {
-                        expression += key
+                    if (kind == "INVESTMENT") {
+                        Column {
+                            Text(
+                                stringResource(app.mizan.R.string.entry_kind_investment_description),
+                                style = MzTypography.bodySmall,
+                                color = LocalMzTokens.current.textDim,
+                            )
+                        }
                     }
-                }
-            })
-        }
-        if (kind == "EXPENSE" || kind == "INVESTMENT") {
-            item { Text("Paid with", style = MzTypography.labelCaps) }
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(
-                        PaymentType.CASH to "Cash",
-                        PaymentType.DEBIT to "Debit card",
-                        PaymentType.CREDIT to "Credit card",
-                    ).forEach { (candidate, label) ->
-                        MzChip(label, paymentType == candidate, { paymentType = candidate })
+                    if (recordTemplates.isNotEmpty()) {
+                        Column {
+                            MzChip("Templates", false, { showRecordTemplates = true })
+                        }
                     }
-                }
-            }
-        } else if (debtRecord) {
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(PaymentType.CASH, PaymentType.BANK_TRANSFER).forEach { option ->
-                        MzChip(
-                            stringResource(if (option == PaymentType.CASH) R.string.trade_method_cash else R.string.trade_method_bank),
-                            paymentType == option,
-                            { paymentType = option },
+                    Column {
+                        MzInput(
+                            expression,
+                            { expression = it },
+                            stringResource(R.string.entry_amount_label),
+                            errorText = amountError,
+                            masked = hideAmounts,
                         )
                     }
-                }
-            }
-        } else if (kind == "INCOME") {
-            item { Text("Received into", style = MzTypography.labelCaps) }
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(PaymentType.CASH to "Cash", PaymentType.DEBIT to "Bank").forEach { (candidate, label) ->
-                        MzChip(label, paymentType == candidate, { paymentType = candidate })
-                    }
-                }
-            }
-        }
-        item {
-            Text("Account", style = MzTypography.labelCaps)
-        }
-        item {
-            if (paymentAccounts.isEmpty() && (kind == "EXPENSE" || paysCard)) {
-                Text(
-                    stringResource(app.mizan.R.string.entry_add_account),
-                    style = MzTypography.bodySmall,
-                    color = LocalMzTokens.current.textDim,
-                )
-            } else {
-                AccountChips(paymentAccounts, accountId) {
-                    chosenAccountId = it
-                    if (!debtRecord) chosenCurrency = null
-                }
-            }
-        }
-        if (buckets.size > 1 && !debtRecord) {
-            item {
-                CurrencyChips(buckets.map { it.currency }, currency) { chosenCurrency = it }
-            }
-        }
-        if (kind == "EXPENSE") {
-            item { Text("Category", style = MzTypography.labelCaps) }
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(
-                        Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        categories.take(6).forEach { category ->
-                            MzChip(category.name, category.id == categoryId, { categoryId = category.id })
-                        }
-                    }
-                    MzButton("Browse all categories", { showCategoryPicker = true }, Modifier.fillMaxWidth(), MzButtonStyle.GHOST)
-                }
-            }
-            if (wouldOverdraw) {
-                item {
-                    Text(
-                        "${account?.name ?: "This account"} will go below zero. Allowed",
-                        color = LocalMzTokens.current.warning,
-                        style = MzTypography.bodySmall,
-                    )
-                }
-            }
-            item {
-                V2EntryBudgetLine(
-                    repository = repository,
-                    budgets = budgets,
-                    accountId = accountId,
-                    categoryId = categoryId,
-                    bookedDate = bookedDate,
-                )
-            }
-        }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                MzChip(bookedDate.toString(), false, { showDatePicker = true })
-                MzChip("More", showMore, { showMore = true })
-            }
-        }
-        if (kind == "INCOME") {
-            item { Text("Source", style = MzTypography.labelCaps) }
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    sources.forEach { source ->
-                        MzChip(
-                            source.name,
-                            source.id == sourceId,
-                            {
-                                sourceId = source.id
-                                templateId = source.defaultTemplateId
-                                source.defaultCategoryId?.let { categoryId = it }
+                    Column {
+                        AmountText(
+                            amount,
+                            currency,
+                            when (kind) {
+                                "EXPENSE" -> AmountStyle.EXPENSE
+                                "INVESTMENT" -> AmountStyle.INVESTMENT
+                                else -> AmountStyle.NEUTRAL
                             },
+                            hideAmounts,
+                            textStyle = MzTypography.hero,
                         )
                     }
-                }
-            }
-            item { Text("Split", style = MzTypography.labelCaps) }
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    MzChip(
-                        templates.firstOrNull { it.id == templateId }?.name
-                            ?: if (customSplitLines != null) "Custom" else "All to ${account?.name ?: "account"}",
-                        true,
-                        { showSplitSheet = true },
-                    )
-                    MzChip("Templates", false, { showSplitSheet = true })
-                }
-            }
-            if (allocations.isNotEmpty()) {
-                item {
-                    allocations.forEach { allocation ->
-                        Text(
-                            "${accounts.firstOrNull { it.id == allocation.accountId }?.name}: ${allocation.amountMinor} minor",
-                            style = MzTypography.bodySmall,
-                        )
+                    Column {
+                        MzKeypad(onKey = { key ->
+                            when (key) {
+                                "⌫" -> {
+                                    expression = expression.dropLast(1)
+                                }
+
+                                "=" -> {
+                                    decimalsOrNull?.let { known ->
+                                        EntryCalculator.resultText(expression, known)?.let { expression = it }
+                                    }
+                                }
+
+                                else -> {
+                                    expression += key
+                                }
+                            }
+                        })
+                    }
+                    if (kind == "EXPENSE" || kind == "INVESTMENT") {
+                        Column { Text("Paid with", style = MzTypography.labelCaps) }
+                        Column {
+                            MzChipRow {
+                                listOf(
+                                    PaymentType.CASH to "Cash",
+                                    PaymentType.DEBIT to "Debit card",
+                                    PaymentType.CREDIT to "Credit card",
+                                ).forEach { (candidate, label) ->
+                                    MzChip(label, paymentType == candidate, { paymentType = candidate })
+                                }
+                            }
+                        }
+                    } else if (debtRecord) {
+                        Column {
+                            MzChipRow {
+                                listOf(PaymentType.CASH, PaymentType.BANK_TRANSFER).forEach { option ->
+                                    MzChip(
+                                        stringResource(
+                                            if (option ==
+                                                PaymentType.CASH
+                                            ) {
+                                                R.string.trade_method_cash
+                                            } else {
+                                                R.string.trade_method_bank
+                                            },
+                                        ),
+                                        paymentType == option,
+                                        { paymentType = option },
+                                    )
+                                }
+                            }
+                        }
+                    } else if (kind == "INCOME") {
+                        Column { Text("Received into", style = MzTypography.labelCaps) }
+                        Column {
+                            MzChipRow {
+                                listOf(PaymentType.CASH to "Cash", PaymentType.DEBIT to "Bank").forEach { (candidate, label) ->
+                                    MzChip(label, paymentType == candidate, { paymentType = candidate })
+                                }
+                            }
+                        }
+                    }
+                    Column {
+                        Text("Account", style = MzTypography.labelCaps)
+                    }
+                    Column {
+                        if (paymentAccounts.isEmpty() && (kind == "EXPENSE" || paysCard)) {
+                            Text(
+                                stringResource(app.mizan.R.string.entry_add_account),
+                                style = MzTypography.bodySmall,
+                                color = LocalMzTokens.current.textDim,
+                            )
+                        } else {
+                            AccountChips(paymentAccounts, accountId) {
+                                chosenAccountId = it
+                                if (!debtRecord) chosenCurrency = null
+                            }
+                        }
+                    }
+                    if (buckets.size > 1 && !debtRecord) {
+                        Column {
+                            CurrencyChips(buckets.map { it.currency }, currency) { chosenCurrency = it }
+                        }
+                    }
+                    if (kind == "EXPENSE") {
+                        Column { Text("Category", style = MzTypography.labelCaps) }
+                        Column {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                MzChipRow {
+                                    categories.take(6).forEach { category ->
+                                        MzChip(category.name, category.id == categoryId, { categoryId = category.id })
+                                    }
+                                }
+                                MzButton(
+                                    "Browse all categories",
+                                    { showCategoryPicker = true },
+                                    Modifier.fillMaxWidth(),
+                                    MzButtonStyle.GHOST,
+                                )
+                            }
+                        }
+                        if (wouldOverdraw) {
+                            Column {
+                                Text(
+                                    "${account?.name ?: "This account"} will go below zero. Allowed",
+                                    color = LocalMzTokens.current.warning,
+                                    style = MzTypography.bodySmall,
+                                )
+                            }
+                        }
+                        Column {
+                            V2EntryBudgetLine(
+                                repository = repository,
+                                budgets = budgets,
+                                accountId = accountId,
+                                categoryId = categoryId,
+                                bookedDate = bookedDate,
+                            )
+                        }
+                    }
+                    Column {
+                        MzChipRow {
+                            MzChip(bookedDate.toString(), false, { showDatePicker = true })
+                            MzChip("More", showMore, { showMore = true })
+                        }
+                    }
+                    if (kind == "INCOME") {
+                        Column { Text("Source", style = MzTypography.labelCaps) }
+                        Column {
+                            MzChipRow {
+                                sources.forEach { source ->
+                                    MzChip(
+                                        source.name,
+                                        source.id == sourceId,
+                                        {
+                                            sourceId = source.id
+                                            templateId = source.defaultTemplateId
+                                            source.defaultCategoryId?.let { categoryId = it }
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                        Column { Text("Split", style = MzTypography.labelCaps) }
+                        Column {
+                            MzChipRow {
+                                MzChip(
+                                    templates.firstOrNull { it.id == templateId }?.name
+                                        ?: if (customSplitLines != null) "Custom" else "All to ${account?.name ?: "account"}",
+                                    true,
+                                    { showSplitSheet = true },
+                                )
+                                MzChip("Templates", false, { showSplitSheet = true })
+                            }
+                        }
+                        if (allocations.isNotEmpty()) {
+                            Column {
+                                allocations.forEach { allocation ->
+                                    Text(
+                                        "${accounts.firstOrNull { it.id == allocation.accountId }?.name}: ${allocation.amountMinor} minor",
+                                        style = MzTypography.bodySmall,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (kind == "TRANSFER") {
+                        Column { Text("To account", style = MzTypography.labelCaps) }
+                        Column {
+                            AccountChips(accounts.filter { !paysCard || it.id == targetId }, targetId) {
+                                chosenTargetId = it
+                                chosenTargetCurrency = null
+                            }
+                        }
+                        if (!paysCard) {
+                            Column {
+                                MzChip("Swap from and to", false, onClick = {
+                                    val previousAccountId = accountId
+                                    val previousCurrency = currency
+                                    chosenAccountId = targetId
+                                    chosenTargetId = previousAccountId
+                                    chosenCurrency = targetCurrency
+                                    chosenTargetCurrency = previousCurrency
+                                })
+                            }
+                        }
+                        if (targetBuckets.size > 1) {
+                            Column {
+                                CurrencyChips(targetBuckets.map { it.currency }, targetCurrency) { chosenTargetCurrency = it }
+                            }
+                        }
+                        Column {
+                            MzInput(
+                                value = receivedExpression,
+                                onValueChange = { received = Triple(currency, targetCurrency, it) },
+                                label = "Amount received in $targetCurrency (market suggestion: ${suggestedReceived ?: "unavailable"})",
+                                errorText = receivedError,
+                                masked = hideAmounts,
+                            )
+                        }
+                        Column {
+                            MzInput(
+                                value = feeExpression,
+                                onValueChange = { feeExpression = it },
+                                label = "Optional fee in $currency",
+                                errorText = feeError,
+                                masked = hideAmounts,
+                            )
+                        }
+                        Column {
+                            val quote =
+                                if (sourceMarketRate != null && targetMarketRate != null) {
+                                    MoneyMath
+                                        .destinationUnitsPerSourceUnit(
+                                            sourceMarketRate!!.egpPerUnit,
+                                            targetMarketRate!!.egpPerUnit,
+                                        ).stripTrailingZeros()
+                                        .toPlainString()
+                                } else {
+                                    "unavailable"
+                                }
+                            val ageHours =
+                                sourceMarketRate?.fetchedAt?.let { fetchedAt ->
+                                    Duration.between(Instant.ofEpochMilli(fetchedAt), Instant.now()).toHours().coerceAtLeast(0)
+                                }
+                            Text(
+                                "Market rate: 1 $currency = $quote $targetCurrency${ageHours?.let { " · ${it}h old" } ?: ""}",
+                                style = MzTypography.bodySmall,
+                            )
+                        }
+                        Column { Text("Not income or expense", color = LocalMzTokens.current.textDim, style = MzTypography.bodySmall) }
                     }
                 }
             }
         }
-        if (kind == "TRANSFER") {
-            item { Text("To account", style = MzTypography.labelCaps) }
-            item {
-                AccountChips(accounts.filter { !paysCard || it.id == targetId }, targetId) {
-                    chosenTargetId = it
-                    chosenTargetCurrency = null
-                }
-            }
-            if (!paysCard) {
-                item {
-                    MzChip("Swap from and to", false, onClick = {
-                        val previousAccountId = accountId
-                        val previousCurrency = currency
-                        chosenAccountId = targetId
-                        chosenTargetId = previousAccountId
-                        chosenCurrency = targetCurrency
-                        chosenTargetCurrency = previousCurrency
-                    })
-                }
-            }
-            if (targetBuckets.size > 1) {
-                item {
-                    CurrencyChips(targetBuckets.map { it.currency }, targetCurrency) { chosenTargetCurrency = it }
-                }
-            }
-            item {
-                MzInput(
-                    value = receivedExpression,
-                    onValueChange = { received = Triple(currency, targetCurrency, it) },
-                    label = "Amount received in $targetCurrency (market suggestion: ${suggestedReceived ?: "unavailable"})",
-                    errorText = receivedError,
-                    masked = hideAmounts,
-                )
-            }
-            item {
-                MzInput(
-                    value = feeExpression,
-                    onValueChange = { feeExpression = it },
-                    label = "Optional fee in $currency",
-                    errorText = feeError,
-                    masked = hideAmounts,
-                )
-            }
-            item {
-                val quote =
-                    if (sourceMarketRate != null && targetMarketRate != null) {
-                        MoneyMath
-                            .destinationUnitsPerSourceUnit(
-                                sourceMarketRate!!.egpPerUnit,
-                                targetMarketRate!!.egpPerUnit,
-                            ).stripTrailingZeros()
-                            .toPlainString()
-                    } else {
-                        "unavailable"
-                    }
-                val ageHours =
-                    sourceMarketRate?.fetchedAt?.let { fetchedAt ->
-                        Duration.between(Instant.ofEpochMilli(fetchedAt), Instant.now()).toHours().coerceAtLeast(0)
-                    }
-                Text(
-                    "Market rate: 1 $currency = $quote $targetCurrency${ageHours?.let { " · ${it}h old" } ?: ""}",
-                    style = MzTypography.bodySmall,
-                )
-            }
-            item { Text("Not income or expense", color = LocalMzTokens.current.textDim, style = MzTypography.bodySmall) }
-        }
-        if (editTransactionId != null) {
-            item {
+        MzActionBar {
+            if (message.isNotBlank()) Text(message, color = LocalMzTokens.current.warning, style = MzTypography.bodySmall)
+            MzButton(
+                "Save",
+                { scope.launch { saveEntry(keepOpen = false) } },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = save.allowed,
+            )
+            MzButton(
+                "Save and add another",
+                { scope.launch { saveEntry(keepOpen = true) } },
+                modifier = Modifier.fillMaxWidth(),
+                style = MzButtonStyle.SECONDARY,
+                enabled = save.allowed,
+            )
+            if (editTransactionId != null) {
                 MzButton(
                     stringResource(R.string.entry_discard_action),
                     { confirmDiscardEdit = true },
@@ -936,24 +963,6 @@ fun V2EntryScreen(
                 )
             }
         }
-        item {
-            MzButton(
-                "Save",
-                { scope.launch { saveEntry(keepOpen = false) } },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = save.allowed,
-            )
-        }
-        item {
-            MzButton(
-                "Save and add another",
-                { scope.launch { saveEntry(keepOpen = true) } },
-                modifier = Modifier.fillMaxWidth(),
-                style = MzButtonStyle.SECONDARY,
-                enabled = save.allowed,
-            )
-        }
-        if (message.isNotBlank()) item { Text(message, color = LocalMzTokens.current.warning) }
     }
     if (confirmDiscardEdit) {
         AlertDialog(
@@ -1024,14 +1033,14 @@ fun V2EntryScreen(
             }
             if (kind != "EXPENSE") {
                 Text("Payment type", style = MzTypography.labelCaps)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                MzChipRow {
                     PaymentType.entries.forEach { candidate ->
                         MzChip(candidate.name.lowercase().replace('_', ' '), paymentType == candidate, { paymentType = candidate })
                     }
                 }
             }
             Text("Status", style = MzTypography.labelCaps)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            MzChipRow {
                 TxnStatus.entries.forEach { candidate ->
                     MzChip(candidate.name.lowercase(), status == candidate, { status = candidate })
                 }
@@ -1064,7 +1073,7 @@ fun V2EntryScreen(
             })
             customSplitLines?.let { customLines ->
                 Text("Custom allocation", style = MzTypography.labelCaps)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                MzChipRow {
                     MzChip("Percent", customSplitMode == SplitMode.PERCENT, {
                         customSplitMode = SplitMode.PERCENT
                         customSplitLines = customLines.map { it.copy(mode = SplitMode.PERCENT) }
@@ -1135,9 +1144,9 @@ fun V2EntryScreen(
         }
     }
     if (showCategoryPicker) {
-        MzSheet(onDismissRequest = { showCategoryPicker = false }) {
+        MzSheet(onDismissRequest = { showCategoryPicker = false }, expanded = true) {
             Column(
-                Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text("Choose category", style = MzTypography.title)
@@ -1220,7 +1229,7 @@ private fun AccountChips(
     selectedId: String,
     onSelected: (String) -> Unit,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    MzChipRow {
         accounts.forEach { account ->
             MzChip(account.name, account.id == selectedId, { onSelected(account.id) })
         }
@@ -1233,7 +1242,7 @@ private fun CurrencyChips(
     selected: String,
     onSelected: (String) -> Unit,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    MzChipRow {
         currencies.forEach { currency ->
             MzChip(currency, currency == selected, { onSelected(currency) })
         }
