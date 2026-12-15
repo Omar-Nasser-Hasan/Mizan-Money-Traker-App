@@ -566,6 +566,10 @@
     <string name="wealth_egp_cash">EGP cash</string>
     <string name="wealth_other_currencies">Other currencies</string>
     <string name="no_rate">No rate</string>
+    <string name="trash_restore_over_repayment">This repayment can\'t be restored: the debt has been repaid by other records since, and restoring it would repay more than is owed.</string>
+    <string name="trash_restore_edit_history">This record was replaced by an edit. Use Undo right after the edit to bring it back.</string>
+    <string name="record_updated">Record updated</string>
+    <string name="planned_transfer_one_currency">A planned transfer must be in one currency: the destination account uses a different currency.</string>
     <string name="no_rate_excluded_note">No rate yet for %1$s. These balances are left out of EGP totals until a rate is fetched or pinned.</string>
     <string name="goal_incomplete_value">Some linked values have no rate or price yet, so progress may be higher.</string>
     <string name="wealth_cash_fx">Cash &amp; FX</string>

@@ -68,6 +68,8 @@ fun v2MizanApp(
     val debtDeletedWithRecords = stringResource(R.string.debt_deleted_with_records)
     val debtDeletedRecordsKept = stringResource(R.string.debt_deleted_records_kept)
     val debtDeleteUndo = stringResource(R.string.debt_delete_undo)
+    val recordUpdated = stringResource(R.string.record_updated)
+    val recordUpdateUndo = stringResource(R.string.p13_undo)
     val preferences by repository.settings.snapshots.collectAsStateWithLifecycle(
         app.mizan.data.settings
             .SettingsSnapshot(),
@@ -577,6 +579,15 @@ fun v2MizanApp(
                 zakatPayment = activeRoute == V2Route.ZakatEntry,
                 modifier = Modifier.padding(padding),
                 onOpenVoice = { navigation = navigation.navigate(V2Route.VoiceReview) },
+                onEdited = { edit ->
+                    scope.launch {
+                        if (snackbarHostState.showSnackbar(recordUpdated, recordUpdateUndo, duration = SnackbarDuration.Long) ==
+                            SnackbarResult.ActionPerformed
+                        ) {
+                            repository.undoReplace(edit)
+                        }
+                    }
+                },
                 onDone = { navigation = navigation.back() },
             )
         } else if (activeRoute is V2Route.RecordDetail) {

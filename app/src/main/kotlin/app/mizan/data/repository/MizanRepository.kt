@@ -497,9 +497,7 @@ class MizanRepository
                     "TRANSFER" -> {
                         val target = requireNotNull(payment.toAccountId) { "Planned transfer needs a destination account" }
                         val targetAccount = requireNotNull(accounts.find(target)) { "Transfer account is unavailable" }
-                        val targetCurrency = targetAccount.defaultCurrency
-                        val targetDecimals = requireNotNull(currencies.find(targetCurrency)) { "Unknown destination currency" }.decimals
-                        val targetRate = requireNotNull(effectiveRate(targetCurrency, date)) { "No booking rate for $targetCurrency" }
+                        require(targetAccount.defaultCurrency == payment.currency) { "A planned transfer must be in one currency" }
                         LedgerService().postTransfer(
                             TransferRequest(
                                 payment.accountId,
@@ -508,10 +506,10 @@ class MizanRepository
                                 sourceDecimals,
                                 sourceRate,
                                 target,
-                                targetCurrency,
+                                payment.currency,
                                 payment.amountMinor,
-                                targetDecimals,
-                                targetRate,
+                                sourceDecimals,
+                                sourceRate,
                                 bookedAt,
                                 date,
                                 "Planned: ${payment.name}",
@@ -525,31 +523,7 @@ class MizanRepository
                         error("Unsupported planned payment kind")
                     }
                 }
-            val now = clock.millis()
-            database.withTransaction {
-                ledger.persistBatch(
-                    listOf(
-                        TxnEntity(
-                            posting.transaction.id,
-                            posting.transaction.kind.name,
-                            posting.transaction.bookedAt.toEpochMilli(),
-                            posting.transaction.bookedDate.toString(),
-                            posting.transaction.categoryId,
-                            posting.transaction.payeeId,
-                            posting.transaction.note,
-                            posting.transaction.status.name,
-                            posting.transaction.paymentType.name,
-                            plannedId = plannedId,
-                            createdAt = now,
-                            updatedAt = now,
-                        ),
-                    ),
-                    posting.entries.map {
-                        EntryEntity(it.id, it.txnId, it.accountId, it.currency, it.amountMinor, it.rateToBase.toPlainString(), it.baseMinor)
-                    },
-                )
-                planning.upsertOccurrence(PlannedOccurrenceEntity(plannedId, dueDate, "PAID", posting.transaction.id))
-            }
+            post(posting, plannedOccurrence = plannedId to dueDate)
         }
 
         fun observeDebts() = planning.observeDebts()
@@ -1506,7 +1480,13 @@ class MizanRepository
             archived: Boolean,
         ) = planning.setBudgetArchived(id, archived)
 
-        suspend fun savePlannedPayment(value: PlannedPaymentEntity) = planning.upsertPlanned(value)
+        suspend fun savePlannedPayment(value: PlannedPaymentEntity) {
+            if (value.kind == "TRANSFER") {
+                val target = requireNotNull(value.toAccountId?.let { accounts.find(it) }) { "Planned transfer needs a destination account" }
+                require(target.defaultCurrency == value.currency) { "A planned transfer must be in one currency" }
+            }
+            planning.upsertPlanned(value)
+        }
 
         suspend fun setPlannedActive(
             id: String,
@@ -1757,16 +1737,27 @@ class MizanRepository
                     }
                 }
                 tracker.reverse(id)
+                reopenOccurrence(transaction)
                 refreshDebtStatus(transaction.debtId)
             }
+        }
+
+        /** A deleted record no longer pays its planned occurrence: it is due again, and remembered for Undo. */
+        private suspend fun reopenOccurrence(transaction: TxnEntity) {
+            val occurrence = planning.occurrenceForTxn(transaction.id) ?: return
+            // Records paid before the due date was stored on them learn it here, so Undo can find the occurrence.
+            ledger.setPlannedLink(transaction.id, occurrence.plannedId, occurrence.dueDate)
+            planning.deleteOccurrence(occurrence.plannedId, occurrence.dueDate)
         }
 
         /** Restoring a record of a deleted debt restores the debt and the records that were deleted with it. */
         suspend fun restoreRecord(id: String) {
             database.withTransaction {
                 val transaction = ledger.findDeletedTransaction(id) ?: return@withTransaction
+                if (transaction.replacedById != null) throw RestoreRefusedException(RestoreRefusal.REPLACED_ORIGINAL)
                 val debtId = transaction.debtId
                 if (debtId == null || planning.debt(debtId)?.status != DEBT_DELETED) {
+                    if (debtId != null) checkRepaymentFits(transaction, debtId)
                     restoreTransaction(id)
                     refreshDebtStatus(debtId)
                     return@withTransaction
@@ -1779,9 +1770,25 @@ class MizanRepository
             }
         }
 
+        /** A repayment that was deleted may have been replaced by others since; it must still fit in what is owed. */
+        private suspend fun checkRepaymentFits(
+            transaction: TxnEntity,
+            debtId: String,
+        ) {
+            if (transaction.kind != TxnKind.DEBT_REPAY_IN.name && transaction.kind != TxnKind.DEBT_REPAY_OUT.name) return
+            val debt = planning.debt(debtId) ?: return
+            val amount = ledger.entriesForTransaction(transaction.id).sumOf { abs(it.amountMinor) }
+            if (planning.repayments(debtId) + amount > debt.principalMinor) throw RestoreRefusedException(RestoreRefusal.OVER_REPAYMENT)
+        }
+
         private suspend fun restoreTransaction(id: String) {
             val transaction = ledger.findDeletedTransaction(id) ?: return
             ledger.restore(id, clock.millis())
+            val plannedId = transaction.plannedId
+            val dueDate = transaction.plannedDueDate
+            if (plannedId != null && dueDate != null && planning.occurrence(plannedId, dueDate)?.status != "PAID") {
+                planning.upsertOccurrence(PlannedOccurrenceEntity(plannedId, dueDate, "PAID", id))
+            }
             transaction.assetTxnId?.let { linkedLotId ->
                 if (assetDao.assetTransaction(linkedLotId)?.deletedAt != null) assetDao.setAssetTransactionDeletedAt(linkedLotId, null)
             }
@@ -1917,7 +1924,7 @@ class MizanRepository
                 plannedOccurrence?.let { (plannedId, dueDate) ->
                     check(planning.occurrence(plannedId, dueDate)?.status != "PAID") { "Planned occurrence was already paid" }
                 }
-                val written = write(listOfNotNull(posting, posting.feePosting))
+                val written = write(listOfNotNull(posting, posting.feePosting), plannedLink = plannedOccurrence)
                 written.forEach { tracker.record(it) }
                 writeExtras(posting.transaction.id, labelIds, receiptUris)
                 plannedOccurrence?.let { (plannedId, dueDate) ->
@@ -1933,20 +1940,27 @@ class MizanRepository
             database.withTransaction { write(postings).forEach { tracker.record(it) } }
         }
 
-        /** Replaces a record atomically while retaining the original in Trash for the normal undo window. */
+        /**
+         * Replaces a record atomically. The original is kept as edit history (never listed in Trash, never restored on its own)
+         * so that [undoReplace] can bring it back; the replacement keeps its debt and the planned occurrence it paid.
+         */
         suspend fun replaceRecord(
             previousTransactionId: String,
             posting: LedgerPosting,
             labelIds: Set<String> = emptySet(),
             receiptUris: List<String> = emptyList(),
-        ) {
+        ): RecordEdit =
             database.withTransaction {
                 val previous = ledger.findTransaction(previousTransactionId)
                 require(previous?.assetTxnId == null) { "A record linked to a holding lot is edited from the holding" }
                 val debt = previous?.debtId?.let { linkedDebt -> checkedDebtEdit(requireNotNull(previous), linkedDebt, posting) }
                 val before = previous?.let { tracker.read(previousTransactionId) }
                 val takenBack = previous?.let { tracker.reverse(previousTransactionId) }
-                write(listOfNotNull(posting, posting.feePosting), previous?.debtId)
+                val occurrence = planning.occurrenceForTxn(previousTransactionId)
+                val plannedId = previous?.plannedId ?: occurrence?.plannedId
+                val dueDate = previous?.plannedDueDate ?: occurrence?.dueDate
+                val link = if (plannedId != null && dueDate != null) plannedId to dueDate else null
+                val written = write(listOfNotNull(posting, posting.feePosting), previous?.debtId, link)
                 if (before == null) {
                     tracker.record(posting.transaction.id)
                 } else {
@@ -1957,9 +1971,50 @@ class MizanRepository
                 posting.feePosting?.let { tracker.record(it.transaction.id) }
                 writeExtras(posting.transaction.id, labelIds, receiptUris)
                 ledger.softDelete(previousTransactionId, clock.millis())
+                if (previous != null) ledger.setReplacedBy(previousTransactionId, posting.transaction.id)
+                // Editing a paid record keeps its occurrence paid, now by the replacement.
+                if (occurrence != null) planning.upsertOccurrence(occurrence.copy(txnId = posting.transaction.id))
                 if (debt != null) applyDebtEdit(debt, posting)
                 refreshDebtStatus(previous?.debtId)
+                RecordEdit(previousTransactionId, posting.transaction.id, written.getOrNull(1))
             }
+
+        /** Undo of an edit: the replacement (and any fee typed with it) goes away and the original is exactly as it was. */
+        suspend fun undoReplace(edit: RecordEdit) {
+            database.withTransaction {
+                val previous = ledger.findDeletedTransaction(edit.previousId)
+                if (previous?.replacedById != edit.newId || ledger.findTransaction(edit.newId) == null) return@withTransaction
+                val now = clock.millis()
+                listOfNotNull(edit.newId, edit.feeId).forEach { id ->
+                    ledger.softDelete(id, now)
+                    tracker.reverse(id)
+                }
+                ledger.restore(edit.previousId, now)
+                ledger.setReplacedBy(edit.previousId, null)
+                tracker.reapply(edit.previousId)
+                planning.occurrenceForTxn(edit.newId)?.let { planning.upsertOccurrence(it.copy(txnId = edit.previousId)) }
+                previous.debtId?.let { debtId -> restoreDebtFrom(previous, debtId) }
+            }
+        }
+
+        /** An origin record defines its debt's principal, account, date and method; going back to it puts them back. */
+        private suspend fun restoreDebtFrom(
+            record: TxnEntity,
+            debtId: String,
+        ) {
+            val debt = planning.debt(debtId) ?: return
+            if (debt.status != DEBT_DELETED && (record.kind == TxnKind.DEBT_LEND.name || record.kind == TxnKind.DEBT_BORROW.name)) {
+                val entry = ledger.entriesForTransaction(record.id).single()
+                planning.upsertDebt(
+                    debt.copy(
+                        principalMinor = abs(entry.amountMinor),
+                        accountId = entry.accountId,
+                        openedAt = record.bookedDate,
+                        paymentType = record.paymentType,
+                    ),
+                )
+            }
+            refreshDebtStatus(debtId)
         }
 
         /** A debt record keeps its kind, its debt and its currency; only amount, date, note, account and method change. */
@@ -2002,10 +2057,11 @@ class MizanRepository
         private suspend fun write(
             postings: List<LedgerPosting>,
             debtId: String? = null,
+            plannedLink: Pair<String, String>? = null,
         ): List<String> {
             val now = clock.millis()
             ledger.persistBatch(
-                postings.map { current ->
+                postings.mapIndexed { index, current ->
                     TxnEntity(
                         id = current.transaction.id,
                         kind = current.transaction.kind.name,
@@ -2020,6 +2076,9 @@ class MizanRepository
                         updatedAt = now,
                         isCardPayment = paysCard(current),
                         debtId = debtId,
+                        // Only the record itself pays the occurrence; a fee typed with it does not.
+                        plannedId = plannedLink?.takeIf { index == 0 }?.first,
+                        plannedDueDate = plannedLink?.takeIf { index == 0 }?.second,
                     )
                 },
                 postings.flatMap { current ->
@@ -2340,3 +2399,17 @@ class MizanRepository
             }
         }
     }
+
+/** What an edit did, enough for [MizanRepository.undoReplace] to take it back. */
+data class RecordEdit(
+    val previousId: String,
+    val newId: String,
+    val feeId: String? = null,
+)
+
+enum class RestoreRefusal { REPLACED_ORIGINAL, OVER_REPAYMENT }
+
+/** A record cannot come back from Trash: it is edit history, or restoring it would repay a debt more than once. */
+class RestoreRefusedException(
+    val reason: RestoreRefusal,
+) : IllegalStateException("Record cannot be restored: $reason")

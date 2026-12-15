@@ -313,12 +313,13 @@ class P15JourneysInstrumentedTest {
                 repository.post(original)
                 val edited = expense(1_500)
                 repository.replaceRecord(original.transaction.id, edited)
+                // The replaced original is edit history, not something the user deleted.
                 assertTrue(
                     db
                         .ledgerDao()
                         .observeTrash()
                         .first()
-                        .any { it.id == original.transaction.id },
+                        .none { it.id == original.transaction.id },
                 )
                 repository.deleteRecord(edited.transaction.id)
                 assertTrue(repository.observeStatsRows().first().isEmpty())

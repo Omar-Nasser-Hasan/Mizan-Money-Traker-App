@@ -245,3 +245,7 @@
 - **Months are calendar months** for budgets and for the previous-period comparison (a month-to-date is compared with the same number of days from the 1st of the month before, clamped to its length).
 - **A currency with no rate ever** has no EGP value: it is excluded from totals and shown with "No rate". The opening rate falls back to the earliest known rate, else the bucket is excluded from opening-balance series.
 - **Replaced originals.** v18 marks a trashed record as replaced when an active record of the same kind was created within 5 seconds of its deletion (what an edit used to leave behind). This only hides it from Trash.
+- **Edit history.** An edit soft-deletes the original and marks it `replacedById`; it is never shown in Trash and never restored on its own, and the usual 30-day purge removes it. Undo right after the edit is the only way back. The undo snackbar belongs to the session: leaving the app drops it.
+- **A planned transfer is in one currency**: its destination account's default currency must equal the payment's currency. Planned transfers saved before this rule are left unchanged; they are refused when they come due (the notification action does nothing) until they are edited.
+- **Paying a planned occurrence twice** (a record restored from Trash after the occurrence was paid again) leaves the occurrence linked to the newer payment; both records stay in the ledger.
+- **Editing a paid planned record** keeps its occurrence paid; deleting it reopens the occurrence as due.

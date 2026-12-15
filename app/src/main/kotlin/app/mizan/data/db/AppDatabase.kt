@@ -923,6 +923,15 @@ interface PlanningDao {
         dueDate: String,
     ): PlannedOccurrenceEntity?
 
+    @Query("SELECT * FROM planned_occurrences WHERE txnId = :txnId LIMIT 1")
+    suspend fun occurrenceForTxn(txnId: String): PlannedOccurrenceEntity?
+
+    @Query("DELETE FROM planned_occurrences WHERE plannedId = :plannedId AND dueDate = :dueDate")
+    suspend fun deleteOccurrence(
+        plannedId: String,
+        dueDate: String,
+    )
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertBudgetAlert(value: BudgetAlertEntity): Long
 
@@ -1169,7 +1178,23 @@ interface LedgerDao {
     @Query("DELETE FROM transactions WHERE id = :id AND deletedAt IS NOT NULL")
     suspend fun purgeDeletedRecord(id: String)
 
-    @Query("SELECT id, kind, bookedDate, note, deletedAt FROM transactions WHERE deletedAt IS NOT NULL ORDER BY deletedAt DESC")
+    @Query("UPDATE transactions SET replacedById = :replacedById WHERE id = :id")
+    suspend fun setReplacedBy(
+        id: String,
+        replacedById: String?,
+    )
+
+    @Query("UPDATE transactions SET plannedId = :plannedId, plannedDueDate = :dueDate WHERE id = :id")
+    suspend fun setPlannedLink(
+        id: String,
+        plannedId: String,
+        dueDate: String,
+    )
+
+    /** The originals of edits are history, not something the user deleted, so Trash does not list them. */
+    @Query(
+        "SELECT id, kind, bookedDate, note, deletedAt FROM transactions WHERE deletedAt IS NOT NULL AND replacedById IS NULL ORDER BY deletedAt DESC",
+    )
     fun observeTrash(): Flow<List<TrashRow>>
 
     @Query("SELECT COUNT(*) FROM transactions WHERE deletedAt IS NULL AND bookedDate = :date")

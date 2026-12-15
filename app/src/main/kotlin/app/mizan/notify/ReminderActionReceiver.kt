@@ -32,7 +32,8 @@ class ReminderActionReceiver : BroadcastReceiver() {
                     .fromApplication(context.applicationContext, WorkerEntryPoint::class.java)
                     .repository()
             if (intent.action == ACTION_PAID) {
-                repository.markPlannedPaid(plannedId, dueDate)
+                // A payment that cannot be posted (a transfer across currencies) stays due and is paid from Plan instead.
+                runCatching { repository.markPlannedPaid(plannedId, dueDate) }
             } else {
                 repository.markPlannedOccurrence(plannedId, dueDate, status)
             }

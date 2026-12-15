@@ -341,7 +341,9 @@ fun V2RecordDetailScreen(
                                     actionLabel = uiResources.getString(R.string.p13_undo),
                                 )
                             if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
-                                repository.restoreRecord(transactionId)
+                                runCatching { repository.restoreRecord(transactionId) }.exceptionOrNull()?.let {
+                                    snackbar.showSnackbar(uiResources.getString(restoreErrorMessage(it)))
+                                }
                             } else {
                                 onBack()
                             }

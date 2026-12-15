@@ -47,6 +47,7 @@ import app.mizan.data.db.LabelEntity
 import app.mizan.data.db.PlannedPaymentEntity
 import app.mizan.data.db.RecordTemplateEntity
 import app.mizan.data.repository.MizanRepository
+import app.mizan.data.repository.RecordEdit
 import app.mizan.domain.ledger.AccountType
 import app.mizan.domain.ledger.DebtRequest
 import app.mizan.domain.ledger.EntryAmount
@@ -97,6 +98,7 @@ fun V2EntryScreen(
     plannedDueDate: String? = null,
     modifier: Modifier = Modifier,
     onOpenVoice: () -> Unit = {},
+    onEdited: (RecordEdit) -> Unit = {},
     onDone: () -> Unit,
 ) {
     val uiResources = LocalContext.current.resources
@@ -610,7 +612,7 @@ fun V2EntryScreen(
                 )
             }
         } else {
-            repository.replaceRecord(editTransactionId, posting, selectedLabelIds, receiptUris)
+            onEdited(repository.replaceRecord(editTransactionId, posting, selectedLabelIds, receiptUris))
         }
         repository.setLastUsedAccountId(current.id)
         if (keepOpen) clearForAnother() else onDone()

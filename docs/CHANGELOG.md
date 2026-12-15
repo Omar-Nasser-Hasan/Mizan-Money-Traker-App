@@ -1,5 +1,15 @@
 # Changelog
 
+## Area 1 fixes (b): planned payments and edit history
+
+- **Editing no longer leaves a second copy** (finding 1). The original of an edit is edit history: it is not listed in Trash and cannot be restored on its own (`RestoreRefusedException`). After saving an edit, Entry shows "Record updated" with Undo, which removes the replacement and brings the original back with its tracker effect, debt principal and planned-payment link as they were. Originals that earlier edits left in Trash are hidden by the v18 migration, not deleted.
+- **Mark paid from a notification moves the tracker** (finding 2). `markPlannedPaid` now goes through the same posting path as Entry's Mark paid, so the Cash/Bank/Card tracker, the card-payment mark and the stored effect are all written; before it wrote the record directly and skipped them.
+- **A paid record keeps its planned link** (finding 9). Records store the planned payment and the due date they paid. Editing a paid record keeps the occurrence paid, now by the replacement; Entry's Mark paid used to drop the link.
+- **Deleting a paid record reopens its occurrence** (finding 10); Undo (or restoring from Trash) marks it paid again. Records paid before the due date was stored learn it when deleted.
+- **A planned transfer is in one currency** (finding 11). Plan's form blocks a destination in another currency with a message, the repository refuses it, and a posted planned transfer credits the destination with the same amount in the same currency instead of an unconverted amount in the destination's.
+- **Restoring a repayment cannot over-repay a debt** (finding 18): the restore is refused with a message (Trash, Records, Record detail) when other repayments have used up what is owed.
+- Tests (instrumented, real Room): Mark paid for an expense, income and card payment, twice; refused cross-currency transfers; Entry's Mark paid keeps the link; edit keeps paid and relinks; delete reopens and restore re-pays (also for records paid before v18); an edited original is not in Trash and cannot be restored; Undo of an edit for a plain record, a paid record and a debt origin; over-repayment restore.
+
 ## Area 1 fixes (a): budgets, periods and rates
 
 - **Previous period follows the period kind** (finding 5). `StatPeriods.previous(period, shape)` takes a `PeriodShape`: a month-to-date compares with the first days of last month (clamped to its length), a year-to-date with the first days of last year, a week with the first days of the week before, a day with the day before, and a custom or All range with the same number of days just before it. Before, any range starting on the 1st was treated as a month, so a year-to-date or a week starting on the 1st compared with a month.

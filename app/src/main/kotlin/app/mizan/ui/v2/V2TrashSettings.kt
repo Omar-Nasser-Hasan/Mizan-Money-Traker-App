@@ -32,6 +32,8 @@ import androidx.work.workDataOf
 import app.mizan.R
 import app.mizan.data.db.TrashRow
 import app.mizan.data.repository.MizanRepository
+import app.mizan.data.repository.RestoreRefusal
+import app.mizan.data.repository.RestoreRefusedException
 import app.mizan.worker.PurgeRecordWorker
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -45,15 +47,18 @@ fun V2TrashScreen(repository: MizanRepository) {
     val scope = rememberCoroutineScope()
     val manager = WorkManager.getInstance(LocalContext.current)
     var error by remember { mutableStateOf(false) }
+    var errorRes by remember { mutableStateOf(R.string.p13_error) }
     var pending by remember { mutableStateOf<String?>(null) }
     var undo by remember { mutableStateOf<(() -> Unit)?>(null) }
-    V2TrashContent(records, error, undo, onRestore = { id ->
+    V2TrashContent(records, error, undo, errorRes = errorRes, onRestore = { id ->
         scope.launch {
-            error =
+            val outcome =
                 runCatching {
                     manager.cancelUniqueWork("purge-record-$id")
                     repository.restoreRecord(id)
-                }.isFailure
+                }
+            error = outcome.isFailure
+            errorRes = restoreErrorMessage(outcome.exceptionOrNull())
             if (!error) {
                 undo = {
                     scope.launch { repository.deleteRecord(id) }
@@ -102,10 +107,11 @@ fun V2TrashContent(
     onUndo: (() -> Unit)? = null,
     onRestore: (String) -> Unit,
     onDelete: (String) -> Unit,
+    errorRes: Int = R.string.p13_error,
 ) {
     V2SettingsList {
         item { Text(stringResource(R.string.p13_trash_note), color = LocalMzTokens.current.text) }
-        if (error) item { Text(stringResource(R.string.p13_error), color = LocalMzTokens.current.expense) }
+        if (error) item { Text(stringResource(errorRes), color = LocalMzTokens.current.expense) }
         if (onUndo != null) item { MzButton(stringResource(R.string.p13_undo), onUndo) }
         if (records == null) {
             items(3) { MzSkeleton(Modifier.fillMaxWidth(), 80.dp) }
@@ -126,3 +132,11 @@ fun V2TrashContent(
         }
     }
 }
+
+/** The message for a restore that did not happen: a specific reason when the app refused it, else the generic one. */
+internal fun restoreErrorMessage(failure: Throwable?): Int =
+    when ((failure as? RestoreRefusedException)?.reason) {
+        RestoreRefusal.OVER_REPAYMENT -> R.string.trash_restore_over_repayment
+        RestoreRefusal.REPLACED_ORIGINAL -> R.string.trash_restore_edit_history
+        null -> R.string.p13_error
+    }

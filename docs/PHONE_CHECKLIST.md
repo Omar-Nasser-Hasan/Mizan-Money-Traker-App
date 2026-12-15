@@ -90,3 +90,5 @@ Overlapping entries may share one check and the same evidence. Do not repeat per
 - Amounts: import a CSV with one row whose amount is "1,5"; expect "1 row can't be imported", that row's number and fault, and a disabled Import button.
 - Budgets: create a monthly budget with rollover "Under" mid-month; expect its limit to be the plain limit, with no carry until a full month has passed. Set the week start to Sunday and expect a weekly budget to start on Sunday.
 - Accounts: add an account in a currency with no rate; expect "No rate" on its card, its balance in its own currency, and the balance left out of the EGP totals on Home, Wealth and Stats.
+- Edit history: edit an expense and save; expect "Record updated" with Undo, nothing new in Trash, and Undo to bring the old record back. Edit another and leave the snackbar; expect Trash to stay empty and Records to show the edited one only.
+- Planned payments: tap Mark paid on a planned expense's notification; expect the record in Records and the Cash or Bank tracker to move; delete that record and expect the payment to be due again in Plan.

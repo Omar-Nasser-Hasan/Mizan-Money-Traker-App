@@ -286,7 +286,9 @@ fun V2RecordsScreen(
                                         if (result ==
                                             androidx.compose.material3.SnackbarResult.ActionPerformed
                                         ) {
-                                            repository.restoreRecord(entry.id)
+                                            runCatching { repository.restoreRecord(entry.id) }.exceptionOrNull()?.let {
+                                                snackbar.showSnackbar(uiResources.getString(restoreErrorMessage(it)))
+                                            }
                                         }
                                     }
                                 },

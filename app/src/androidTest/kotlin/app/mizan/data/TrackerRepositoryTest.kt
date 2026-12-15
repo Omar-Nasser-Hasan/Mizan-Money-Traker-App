@@ -8,12 +8,16 @@ import app.mizan.data.db.AppDatabase
 import app.mizan.data.db.CurrencyEntity
 import app.mizan.data.db.DebtEntity
 import app.mizan.data.db.EntryEntity
+import app.mizan.data.db.PlannedPaymentEntity
 import app.mizan.data.db.TxnEntity
 import app.mizan.data.repository.MizanRepository
+import app.mizan.data.repository.RestoreRefusal
+import app.mizan.data.repository.RestoreRefusedException
 import app.mizan.domain.assets.Asset
 import app.mizan.domain.assets.AssetTransaction
 import app.mizan.domain.assets.AssetTransactionKind
 import app.mizan.domain.assets.AssetType
+import app.mizan.domain.ledger.DebtRequest
 import app.mizan.domain.ledger.ExpenseRequest
 import app.mizan.domain.ledger.IncomeAllocation
 import app.mizan.domain.ledger.InvestmentRequest
@@ -21,13 +25,16 @@ import app.mizan.domain.ledger.LedgerService
 import app.mizan.domain.ledger.PaymentType
 import app.mizan.domain.ledger.SplitIncomeRequest
 import app.mizan.domain.ledger.TransferRequest
+import app.mizan.domain.ledger.TxnKind
 import app.mizan.domain.ports.GoldPriceProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -479,6 +486,260 @@ class TrackerRepositoryTest {
 
             repository.restoreRecord(repayment)
             assertEquals("CLOSED", status("paid"))
+        }
+
+    // Planned payments and edit history.
+
+    private val dueDate = "2026-10-19"
+
+    private fun planned(
+        id: String,
+        kind: String,
+        account: String,
+        to: String? = null,
+        amountMinor: Long = 1_000,
+        currency: String = "EGP",
+    ) = PlannedPaymentEntity(id, kind, "Planned", null, account, to, currency, amountMinor, null, "CASH", "MONTHLY", 1, dueDate, null, 0)
+
+    private suspend fun occurrence(id: String) = database.planningDao().occurrence(id, dueDate)
+
+    private suspend fun onlyRecordId() =
+        database
+            .ledgerDao()
+            .observeRecent(10)
+            .first()
+            .single()
+            .id
+
+    @Test
+    fun markPaidFromANotificationMovesTheTrackerAndKeepsThePlannedLink() =
+        runBlocking {
+            repository.savePlannedPayment(planned("rent", "EXPENSE", "CASH"))
+
+            repository.markPlannedPaid("rent", dueDate)
+
+            assertBalances(99_000, 200_000, 50_000)
+            val id = onlyRecordId()
+            val record = requireNotNull(database.ledgerDao().findTransaction(id))
+            assertEquals("rent", record.plannedId)
+            assertEquals(dueDate, record.plannedDueDate)
+            assertEquals("PAID", occurrence("rent")?.status)
+            assertEquals(id, occurrence("rent")?.txnId)
+            assertTrue(database.paymentSourceBalanceDao().effect(id) != null)
+        }
+
+    @Test
+    fun markPaidOnAnIncomeAddsToTheTracker() =
+        runBlocking {
+            repository.savePlannedPayment(planned("pay", "INCOME", "BANK", amountMinor = 5_000))
+
+            repository.markPlannedPaid("pay", dueDate)
+
+            assertBalances(100_000, 205_000, 50_000)
+        }
+
+    @Test
+    fun markPaidOnACardPaymentIsMarkedAndLowersTheAmountOwed() =
+        runBlocking {
+            repository.savePlannedPayment(planned("card", "TRANSFER", "BANK", "CREDIT_CARD", amountMinor = 20_000))
+
+            repository.markPlannedPaid("card", dueDate)
+
+            assertEquals(true, database.ledgerDao().findTransaction(onlyRecordId())?.isCardPayment)
+            assertBalances(100_000, 180_000, 30_000)
+        }
+
+    @Test
+    fun markPaidTwiceCreatesOneRecord() =
+        runBlocking {
+            repository.savePlannedPayment(planned("rent", "EXPENSE", "CASH"))
+
+            repository.markPlannedPaid("rent", dueDate)
+            repository.markPlannedPaid("rent", dueDate)
+
+            assertBalances(99_000, 200_000, 50_000)
+            assertEquals(
+                1,
+                database
+                    .ledgerDao()
+                    .observeRecent(10)
+                    .first()
+                    .size,
+            )
+        }
+
+    @Test
+    fun aPlannedTransferAcrossCurrenciesIsRefusedWhereverItIsMade() =
+        runBlocking {
+            database.currencyDao().upsertAll(listOf(CurrencyEntity("USD", "Dollar", "$", 2, true)))
+            repository.saveAccount("USD", "USD", "BANK", "#000000", "wallet", "USD", 0)
+
+            assertThrows(IllegalArgumentException::class.java) {
+                runBlocking { repository.savePlannedPayment(planned("fx", "TRANSFER", "CASH", "USD")) }
+            }
+            // One saved before the rule existed is refused when it comes due and posts nothing.
+            database.planningDao().upsertPlanned(planned("old-fx", "TRANSFER", "CASH", "USD"))
+            assertThrows(IllegalArgumentException::class.java) { runBlocking { repository.markPlannedPaid("old-fx", dueDate) } }
+            assertBalances(100_000, 200_000, 50_000)
+            assertNull(occurrence("old-fx"))
+        }
+
+    @Test
+    fun anEntryMarkPaidKeepsThePlannedLinkOnTheRecord() =
+        runBlocking {
+            val posting = expense("CASH", 1_000, PaymentType.CASH)
+
+            repository.post(posting, plannedOccurrence = "rent" to dueDate)
+
+            val record = requireNotNull(database.ledgerDao().findTransaction(posting.transaction.id))
+            assertEquals("rent" to dueDate, record.plannedId to record.plannedDueDate)
+            assertEquals(posting.transaction.id, occurrence("rent")?.txnId)
+        }
+
+    @Test
+    fun editingAPaidRecordKeepsItPaidAndLinkedToTheReplacement() =
+        runBlocking {
+            val original = expense("CASH", 1_000, PaymentType.CASH)
+            repository.post(original, plannedOccurrence = "rent" to dueDate)
+
+            val edit = repository.replaceRecord(original.transaction.id, expense("CASH", 1_500, PaymentType.CASH))
+
+            val replacement = requireNotNull(database.ledgerDao().findTransaction(edit.newId))
+            assertEquals("rent" to dueDate, replacement.plannedId to replacement.plannedDueDate)
+            assertEquals("PAID", occurrence("rent")?.status)
+            assertEquals(edit.newId, occurrence("rent")?.txnId)
+            assertBalances(98_500, 200_000, 50_000)
+        }
+
+    @Test
+    fun deletingAPaidRecordReopensItAndUndoMarksItPaidAgain() =
+        runBlocking {
+            repository.savePlannedPayment(planned("rent", "EXPENSE", "CASH"))
+            repository.markPlannedPaid("rent", dueDate)
+            val id = onlyRecordId()
+
+            repository.deleteRecord(id)
+
+            assertNull(occurrence("rent"))
+            assertBalances(100_000, 200_000, 50_000)
+            repository.restoreRecord(id)
+            assertEquals("PAID", occurrence("rent")?.status)
+            assertEquals(id, occurrence("rent")?.txnId)
+            assertBalances(99_000, 200_000, 50_000)
+        }
+
+    @Test
+    fun aRecordPaidBeforeTheDueDateWasStoredStillReopensAndComesBack() =
+        runBlocking {
+            val posting = expense("CASH", 1_000, PaymentType.CASH)
+            repository.post(posting)
+            database.planningDao().upsertOccurrence(
+                app.mizan.data.db
+                    .PlannedOccurrenceEntity("rent", dueDate, "PAID", posting.transaction.id),
+            )
+
+            repository.deleteRecord(posting.transaction.id)
+            assertNull(occurrence("rent"))
+            repository.restoreRecord(posting.transaction.id)
+
+            assertEquals("PAID", occurrence("rent")?.status)
+        }
+
+    @Test
+    fun anEditedOriginalIsNotInTrashAndCannotBeRestoredOnItsOwn() =
+        runBlocking {
+            val original = expense("CASH", 1_000, PaymentType.CASH)
+            repository.post(original)
+
+            repository.replaceRecord(original.transaction.id, expense("CASH", 1_500, PaymentType.CASH))
+
+            assertTrue(
+                database
+                    .ledgerDao()
+                    .observeTrash()
+                    .first()
+                    .isEmpty(),
+            )
+            val refused =
+                assertThrows(RestoreRefusedException::class.java) { runBlocking { repository.restoreRecord(original.transaction.id) } }
+            assertEquals(RestoreRefusal.REPLACED_ORIGINAL, refused.reason)
+            assertEquals(
+                1,
+                database
+                    .ledgerDao()
+                    .observeRecent(10)
+                    .first()
+                    .size,
+            )
+            assertBalances(98_500, 200_000, 50_000)
+        }
+
+    @Test
+    fun undoingAnEditBringsBackTheOriginalAndTheTracker() =
+        runBlocking {
+            val original = expense("CASH", 1_000, PaymentType.CASH)
+            repository.post(original)
+
+            val edit = repository.replaceRecord(original.transaction.id, expense("BANK", 1_500, PaymentType.DEBIT))
+            assertBalances(100_000, 198_500, 50_000)
+            repository.undoReplace(edit)
+
+            assertBalances(99_000, 200_000, 50_000)
+            assertEquals(original.transaction.id, onlyRecordId())
+            assertNull(database.ledgerDao().findTransaction(edit.newId))
+            assertNull(requireNotNull(database.ledgerDao().findTransaction(original.transaction.id)).replacedById)
+        }
+
+    @Test
+    fun undoingAnEditOfAPaidRecordRelinksTheOccurrenceToTheOriginal() =
+        runBlocking {
+            val original = expense("CASH", 1_000, PaymentType.CASH)
+            repository.post(original, plannedOccurrence = "rent" to dueDate)
+
+            repository.undoReplace(repository.replaceRecord(original.transaction.id, expense("CASH", 1_500, PaymentType.CASH)))
+
+            assertEquals(original.transaction.id, occurrence("rent")?.txnId)
+            assertEquals("PAID", occurrence("rent")?.status)
+        }
+
+    @Test
+    fun undoingAnEditOfADebtOriginPutsThePrincipalBack() =
+        runBlocking {
+            repository.saveDebt(debt("loan", 5_000))
+            val origin = database.ledgerDao().allTransactionsForDebt("loan").single { it.kind == "DEBT_LEND" }
+            val edited =
+                service.postDebt(
+                    DebtRequest("BANK", "EGP", 7_000, 2, BigDecimal.ONE, TxnKind.DEBT_LEND, now, day, "edited", PaymentType.BANK_TRANSFER),
+                )
+
+            val edit = repository.replaceRecord(origin.id, edited)
+            assertEquals(7_000L, repository.debt("loan")?.principalMinor)
+            repository.undoReplace(edit)
+
+            assertEquals(5_000L, repository.debt("loan")?.principalMinor)
+            assertEquals("CASH", repository.debt("loan")?.accountId)
+            assertBalances(95_000, 200_000, 50_000)
+        }
+
+    @Test
+    fun restoringARepaymentThatNoLongerFitsTheDebtIsRefused() =
+        runBlocking {
+            repository.saveDebt(debt("loan", 5_000))
+            repository.repayDebt("loan", 3_000, paymentType = PaymentType.CASH)
+            val first =
+                database
+                    .ledgerDao()
+                    .allTransactionsForDebt("loan")
+                    .single { it.kind == "DEBT_REPAY_IN" }
+                    .id
+            repository.deleteRecord(first)
+            repository.repayDebt("loan", 4_000, paymentType = PaymentType.CASH)
+
+            val refused = assertThrows(RestoreRefusedException::class.java) { runBlocking { repository.restoreRecord(first) } }
+
+            assertEquals(RestoreRefusal.OVER_REPAYMENT, refused.reason)
+            assertEquals(4_000L, repository.debtRepayments("loan"))
+            assertEquals("ACTIVE", status("loan"))
         }
 
     private suspend fun lendAndRepay(): String {

@@ -676,6 +676,9 @@ fun V2PlannedPaymentForm(
     var currency by rememberSaveable(paymentId) { mutableStateOf("EGP") }
     var accountId by rememberSaveable(paymentId) { mutableStateOf("") }
     var targetId by rememberSaveable(paymentId) { mutableStateOf("") }
+    // One currency, because the destination is credited with the same amount that leaves the source.
+    val transferCurrencyMismatch =
+        kind == "TRANSFER" && accounts.firstOrNull { it.id == targetId }?.let { it.defaultCurrency != currency } == true
     var categoryId by rememberSaveable(paymentId) { mutableStateOf<String?>(null) }
     var payeeId by rememberSaveable(paymentId) { mutableStateOf<String?>(null) }
     var paymentType by rememberSaveable(paymentId) { mutableStateOf("CASH") }
@@ -841,6 +844,15 @@ fun V2PlannedPaymentForm(
                     }
                 }
             }
+            if (transferCurrencyMismatch) {
+                item {
+                    Text(
+                        stringResource(R.string.planned_transfer_one_currency),
+                        color = LocalMzTokens.current.expense,
+                        style = MzTypography.bodySmall,
+                    )
+                }
+            }
             item {
                 Text(stringResource(R.string.plan_recurrence), style = MzTypography.labelCaps)
                 MzChipRow {
@@ -868,37 +880,43 @@ fun V2PlannedPaymentForm(
         }
         MzActionBar {
             Text(stringResource(R.string.plan_planned_payments_never_post_automatically), style = MzTypography.bodySmall)
-            MzButton(stringResource(R.string.plan_save_planned_payment), {
-                if (name.isBlank() || minor <= 0L || accountId.isBlank()) return@MzButton
-                val entity =
-                    PlannedPaymentEntity(
-                        paymentId ?: UUID.randomUUID().toString(),
-                        kind,
-                        name.trim(),
-                        categoryId.takeIf {
-                            kind !=
-                                "TRANSFER"
-                        },
-                        accountId,
-                        targetId.takeIf { kind == "TRANSFER" },
-                        currency,
-                        minor,
-                        payeeId,
-                        paymentType,
-                        frequency,
-                        interval.toIntOrNull()?.coerceAtLeast(1) ?: 1,
-                        firstDate,
-                        endDate.ifBlank { null },
-                        lead.toIntOrNull()?.coerceAtLeast(0) ?: 0,
-                        autoPost = false,
-                        active = true,
-                    )
-                scope.launch {
-                    repository.savePlannedPayment(entity)
-                    PlanningReminderScheduler.refresh(context)
-                    onSaved()
-                }
-            }, Modifier.fillMaxWidth(), enabled = loaded && name.isNotBlank() && minor > 0 && accountId.isNotBlank())
+            MzButton(
+                stringResource(R.string.plan_save_planned_payment),
+                {
+                    if (name.isBlank() || minor <= 0L || accountId.isBlank() || transferCurrencyMismatch) return@MzButton
+                    val entity =
+                        PlannedPaymentEntity(
+                            paymentId ?: UUID.randomUUID().toString(),
+                            kind,
+                            name.trim(),
+                            categoryId.takeIf {
+                                kind !=
+                                    "TRANSFER"
+                            },
+                            accountId,
+                            targetId.takeIf { kind == "TRANSFER" },
+                            currency,
+                            minor,
+                            payeeId,
+                            paymentType,
+                            frequency,
+                            interval.toIntOrNull()?.coerceAtLeast(1) ?: 1,
+                            firstDate,
+                            endDate.ifBlank { null },
+                            lead.toIntOrNull()?.coerceAtLeast(0) ?: 0,
+                            autoPost = false,
+                            active = true,
+                        )
+                    scope.launch {
+                        repository.savePlannedPayment(entity)
+                        PlanningReminderScheduler.refresh(context)
+                        onSaved()
+                    }
+                },
+                Modifier.fillMaxWidth(),
+                enabled =
+                    loaded && name.isNotBlank() && minor > 0 && accountId.isNotBlank() && !transferCurrencyMismatch,
+            )
             if (paymentId !=
                 null
             ) {
