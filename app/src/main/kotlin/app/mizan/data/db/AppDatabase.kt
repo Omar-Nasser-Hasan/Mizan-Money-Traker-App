@@ -15,6 +15,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.RoomDatabase
+import androidx.room.Upsert
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
@@ -620,7 +621,8 @@ interface AccountDao {
     @Query("SELECT * FROM account_buckets WHERE accountId = :accountId ORDER BY currency")
     fun observeBuckets(accountId: String): Flow<List<AccountBucketEntity>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    /** Updates in place: replacing the row would delete its buckets through the cascade. */
+    @Upsert
     suspend fun upsert(account: AccountEntity)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -1441,7 +1443,8 @@ interface AssetDao {
     @Query("SELECT * FROM price_snapshots ORDER BY key, asOf")
     fun observePriceHistory(): Flow<List<PriceSnapshotEntity>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    /** Updates in place: replacing the row would delete every lot of the holding through the cascade. */
+    @Upsert
     suspend fun upsertAsset(value: AssetEntity)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

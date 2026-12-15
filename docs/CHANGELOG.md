@@ -1,5 +1,10 @@
 # Changelog
 
+## Keep asset lots when editing a holding
+
+- **Warning:** earlier versions deleted every lot (buy and sell) of a holding when you edited its name, identifier, currency or resale deduction, because the save replaced the holding row and the lots went with it. Lots lost that way are not recoverable except from a backup made before the edit.
+- Saving a holding or an account now updates the row in place, so lots and currency buckets are kept.
+
 ## Card payment and moving money
 
 - Pay card takes money from one Cash or Bank account and posts it as a transfer to that card: the account and the card balance change, and the tracker lowers Cash or Bank and Card owed. It is never an expense.
