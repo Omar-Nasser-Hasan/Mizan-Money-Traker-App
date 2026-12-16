@@ -68,10 +68,11 @@ import app.mizan.data.db.StatsEntryRow
 import app.mizan.data.db.StatsRecordRow
 import app.mizan.data.prices.priceKey
 import app.mizan.data.repository.MizanRepository
+import app.mizan.data.repository.safePosition
+import app.mizan.data.repository.toDomainTrade
 import app.mizan.domain.assets.AssetTransaction
 import app.mizan.domain.assets.AssetTransactionKind
 import app.mizan.domain.assets.AssetValuation
-import app.mizan.domain.assets.AverageCost
 import app.mizan.domain.money.MoneyMath
 import app.mizan.domain.plan.BudgetStatus
 import app.mizan.domain.plan.DEFAULT_WEEK_START
@@ -799,25 +800,9 @@ private data class HomeUiData(
         ): Long =
             assets.sumOf { asset ->
                 val position =
-                    AverageCost.position(
-                        trades
-                            .filter {
-                                it.assetId == asset.id && it.deletedAt == null
-                            }.map {
-                                AssetTransaction(
-                                    it.id,
-                                    it.assetId,
-                                    AssetTransactionKind.valueOf(it.kind),
-                                    LocalDate.parse(it.date),
-                                    BigDecimal(it.quantity),
-                                    BigDecimal(it.unitPrice),
-                                    it.feeMinor,
-                                    it.totalMinor,
-                                    it.txnId,
-                                    it.note,
-                                )
-                            },
-                    )
+                    safePosition(
+                        trades.filter { it.assetId == asset.id && it.deletedAt == null }.map { it.toDomainTrade() },
+                    ) ?: return@sumOf 0L
                 val key = asset.priceKey()
                 val price = prices.firstOrNull { it.key == key }
                 val lastTrade = trades.filter { it.assetId == asset.id && it.deletedAt == null }.maxByOrNull { it.date }

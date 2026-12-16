@@ -26,6 +26,16 @@ class VoiceParserTest {
             today = today,
         )
 
+    @Test fun `confidence adds the category bonus even when an account was found`() {
+        val draft = VoiceParser.parse("spent 5 on lunch from fun", context).single()
+        assertEquals(100, draft.confidence)
+    }
+
+    @Test fun `forgot is not the income word got`() {
+        assertEquals(DraftKind.EXPENSE, VoiceParser.parse("spent 40 on a forgot password fee", context).single().kind)
+        assertEquals(DraftKind.INCOME, VoiceParser.parse("got 40 from fun", context).single().kind)
+    }
+
     @Test fun `eighty English and Egyptian Arabic fixtures are exact`() {
         val english =
             listOf("lunch" to "food", "taxi" to "transport", "fuel" to "fuel", "coffee" to "food", "electricity" to "utilities")

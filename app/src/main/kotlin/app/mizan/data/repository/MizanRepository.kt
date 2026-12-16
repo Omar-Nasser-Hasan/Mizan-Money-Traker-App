@@ -64,6 +64,7 @@ import app.mizan.data.io.PdfExport
 import app.mizan.data.io.XlsxExport
 import app.mizan.data.prices.priceKey
 import app.mizan.domain.assets.Asset
+import app.mizan.domain.assets.AssetLotRules
 import app.mizan.domain.assets.AssetTransaction
 import app.mizan.domain.assets.AssetTransactionKind
 import app.mizan.domain.assets.AssetType
@@ -952,6 +953,15 @@ class MizanRepository
             )
         }
 
+        /** Refuses a trade change that would leave a sale larger than the holding on its date. Call inside the write transaction. */
+        private suspend fun requireLotsHold(
+            assetId: String,
+            change: (List<AssetTransaction>) -> List<AssetTransaction>,
+        ) {
+            val history = assetDao.activeTransactions(assetId).map { it.toDomainTrade() }
+            AssetLotRules.firstViolation(change(history))?.let { throw AssetLotRefusedException(it) }
+        }
+
         suspend fun archiveAsset(id: String) = assetDao.archiveAsset(id, clock.millis())
 
         suspend fun restoreAsset(id: String) = assetDao.setAssetArchived(id, false, clock.millis())
@@ -1053,6 +1063,7 @@ class MizanRepository
                 )
             val now = clock.millis()
             database.withTransaction {
+                requireLotsHold(trade.assetId) { it + trade }
                 assetDao.persistTrade(
                     TxnEntity(
                         posting.transaction.id,
@@ -1194,6 +1205,15 @@ class MizanRepository
             val priceKey =
                 asset.priceKey()
             database.withTransaction {
+                requireLotsHold(asset.id) { history ->
+                    history.map {
+                        if (it.id == transactionId) {
+                            it.copy(date = date, quantity = quantity, unitPrice = unitCost, totalMinor = totalPaidMinor)
+                        } else {
+                            it
+                        }
+                    }
+                }
                 check(
                     assetDao.updateOwnedAssetTransaction(
                         transactionId,
@@ -1263,6 +1283,15 @@ class MizanRepository
             val priceKey =
                 asset.priceKey()
             database.withTransaction {
+                requireLotsHold(asset.id) { history ->
+                    history.map {
+                        if (it.id == transactionId) {
+                            it.copy(date = date, quantity = quantity, unitPrice = unitCost, totalMinor = totalPaidMinor)
+                        } else {
+                            it
+                        }
+                    }
+                }
                 val before = tracker.read(existing.txnId)
                 val takenBack = tracker.reverse(existing.txnId)
                 check(
@@ -1712,6 +1741,13 @@ class MizanRepository
         suspend fun deleteRecord(id: String) {
             database.withTransaction {
                 val transaction = ledger.findTransaction(id) ?: return@withTransaction
+                // Deleting a purchase that a later sale relies on would leave the sale without its holding.
+                transaction.assetTxnId?.let { lotId ->
+                    val lot = assetDao.assetTransaction(lotId)
+                    if (lot != null && lot.txnId == id && ledger.activeAssetLinkCount(lotId, id) == 0) {
+                        requireLotsHold(lot.assetId) { history -> history.filterNot { it.id == lotId } }
+                    }
+                }
                 val deletedAt = clock.millis()
                 ledger.softDelete(id, deletedAt)
                 transaction.assetTxnId?.let { linkedLotId ->
@@ -1775,7 +1811,12 @@ class MizanRepository
                 planning.upsertOccurrence(PlannedOccurrenceEntity(plannedId, dueDate, "PAID", id))
             }
             transaction.assetTxnId?.let { linkedLotId ->
-                if (assetDao.assetTransaction(linkedLotId)?.deletedAt != null) assetDao.setAssetTransactionDeletedAt(linkedLotId, null)
+                val lot = assetDao.assetTransaction(linkedLotId)
+                if (lot?.deletedAt != null) {
+                    // A sale that comes back must still fit the holding it was made from.
+                    requireLotsHold(lot.assetId) { it + lot.toDomainTrade() }
+                    assetDao.setAssetTransactionDeletedAt(linkedLotId, null)
+                }
             }
             tracker.reapply(id)
         }

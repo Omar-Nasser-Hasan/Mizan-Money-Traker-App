@@ -277,7 +277,11 @@ fun V2RecordsScreen(
                                 onEdit = { onEdit(entry.id) },
                                 onDelete = {
                                     scope.launch {
-                                        repository.deleteRecord(entry.id)
+                                        val refused = runCatching { repository.deleteRecord(entry.id) }.exceptionOrNull()
+                                        if (refused != null) {
+                                            snackbar.showSnackbar(uiResources.getString(restoreErrorMessage(refused)))
+                                            return@launch
+                                        }
                                         val result =
                                             snackbar.showSnackbar(
                                                 uiResources.getString(R.string.record_record_deleted),

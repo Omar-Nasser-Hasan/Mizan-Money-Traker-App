@@ -269,7 +269,9 @@ private fun PriceLine(
     }
     if (quote != null) {
         Text(
-            "${quote.source} · ${priceAgeText(quote.asOf)}${if (isStale(quote.asOf)) " · stale" else ""}",
+            "${quote.source} · ${priceAgeText(
+                quote.asOf,
+            )}${if (isStale(quote.asOf)) " · ${stringResource(R.string.prices_stale)}" else ""}",
             style = MzTypography.bodySmall,
             color = LocalMzTokens.current.textDim,
         )
@@ -282,7 +284,10 @@ private fun priceAgeText(asOf: Long): String {
     return if (hours < 24) stringResource(R.string.asset_h_old, hours) else stringResource(R.string.prices_d_old, hours / 24)
 }
 
-private fun isStale(asOf: Long): Boolean = Duration.between(Instant.ofEpochMilli(asOf), Instant.now()).toHours() >= 2
+/** SPEC 8.2: a price is stale after 24 hours; the 2 hours is only how often it is refreshed. */
+internal fun isStale(asOf: Long): Boolean = Duration.between(Instant.ofEpochMilli(asOf), Instant.now()).toHours() >= PRICE_STALE_HOURS
+
+internal const val PRICE_STALE_HOURS = 24L
 
 @Composable
 private fun goldPriceMode(

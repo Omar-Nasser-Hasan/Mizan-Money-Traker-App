@@ -59,6 +59,37 @@ class StatsTest {
         assertEquals(500L, result.averageExpensePerDay)
     }
 
+    @Test fun compare_rounds_half_up_not_down() {
+        // (1_000_150 - 1_000_000) / 1_000_000 = 1.5 basis points: truncation gives 1, HALF_UP gives 2.
+        assertEquals(2L, compare(1_000_150, 1_000_000).percentBasisPoints)
+        assertEquals(-2L, compare(999_850, 1_000_000).percentBasisPoints)
+    }
+
+    @Test fun averages_round_half_up_not_down() {
+        val report =
+            CashFlowReport(CashFlow(incomeMinor = 5, expenseMinor = 7), incomeCount = 2, expenseCount = 2, elapsedDays = 2)
+        assertEquals(3L, report.averageIncomePerDay)
+        assertEquals(4L, report.averageExpensePerDay)
+        assertEquals(3L, report.averageIncomePerRecord)
+        assertEquals(4L, report.averageExpensePerRecord)
+    }
+
+    @Test fun weekday_profile_divides_by_how_often_each_weekday_occurs() {
+        val through = LocalDate.of(2026, 4, 30)
+        val from = through.minusDays(89)
+        // 90 days hold 13 of the weekday the window starts on and 12 of the weekday after the last day.
+        val thirteen = generateSequence(from) { it.plusDays(1) }.first { it.dayOfWeek == from.dayOfWeek }
+        val twelve = generateSequence(from) { it.plusDays(1) }.first { it.dayOfWeek == through.dayOfWeek.plus(1) }
+        val rows =
+            listOf(
+                StatRecord("a", thirteen, StatKind.EXPENSE, -1_300, "cash"),
+                StatRecord("b", twelve, StatKind.EXPENSE, -1_200, "cash"),
+            )
+        val profile = StatsEngine.weekdayProfile(rows, through)
+        assertEquals(100L, profile[thirteen.dayOfWeek])
+        assertEquals(100L, profile[twelve.dayOfWeek])
+    }
+
     @Test fun compare_does_not_overflow_for_large_minor_values() {
         assertEquals(10_000L, compare(Long.MAX_VALUE, Long.MAX_VALUE / 2).percentBasisPoints)
     }

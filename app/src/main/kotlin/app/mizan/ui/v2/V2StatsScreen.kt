@@ -66,10 +66,11 @@ import app.mizan.data.db.StatsRecordRow
 import app.mizan.data.io.StatsImageExport
 import app.mizan.data.prices.priceKey
 import app.mizan.data.repository.MizanRepository
+import app.mizan.data.repository.safePosition
+import app.mizan.data.repository.toDomainTrade
 import app.mizan.domain.assets.AssetTransaction
 import app.mizan.domain.assets.AssetTransactionKind
 import app.mizan.domain.assets.AssetValuation
-import app.mizan.domain.assets.AverageCost
 import app.mizan.domain.ledger.AmountRange
 import app.mizan.domain.ledger.EntryAmount
 import app.mizan.domain.ledger.EntryCalculator
@@ -1471,23 +1472,7 @@ internal data class StatsSnapshot(
                                             .toLocalDate() <= date
                                 }.maxByOrNull { it.asOf } ?: return@sumOf 0L
                         val decimals = currencies.firstOrNull { it.code == price.currency }?.decimals ?: return@sumOf 0L
-                        val position =
-                            AverageCost.position(
-                                history.map { trade ->
-                                    AssetTransaction(
-                                        trade.id,
-                                        trade.assetId,
-                                        AssetTransactionKind.valueOf(trade.kind),
-                                        LocalDate.parse(trade.date),
-                                        BigDecimal(trade.quantity),
-                                        BigDecimal(trade.unitPrice),
-                                        trade.feeMinor,
-                                        trade.totalMinor,
-                                        trade.txnId,
-                                        trade.note,
-                                    )
-                                },
-                            )
+                        val position = safePosition(history.map { it.toDomainTrade() }) ?: return@sumOf 0L
                         val quoteMinor =
                             AssetValuation.valueMinor(
                                 position.quantity,

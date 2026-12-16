@@ -1,5 +1,18 @@
 # Changelog
 
+## Area 2 fixes (a): assets, wealth and stats
+
+- **A sale can no longer be backdated before its purchase** (finding 1). `AssetLotRules` replays a lot list and refuses a sale larger than the holding on its date; the repository checks it, inside the write, for a new trade, an edited lot, deleting a lot-linked record and restoring a deleted one, and answers with "This would leave a sale larger than the holding on its date. Change or remove the later sale first." The trade screen also checks the typed date. Same-day buys count before same-day sales.
+- **A bad history no longer crashes a screen.** Wealth, Home, Stats, Goals and the asset detail read positions through `safePosition`; an asset whose history cannot be replayed is left out and named in a note on Wealth. If the Wealth figures fail altogether the screen shows "Wealth could not be calculated. Close this screen and open it again." instead of closing.
+- **XIRR is faster** (finding 11): one `ln` per iteration, 20-digit precision, the loop stops on interval width, and it checks for cancellation each iteration. Results agree with the previous implementation to within 1 basis point (a frozen copy of the old one is a test).
+- **Wealth cold start.** Dates are parsed once into a `WealthIndex` (sorted trades, prices and rates, prefix sums of entries) and every trend point is a binary search, instead of re-reading every record per date. All three stages stop at once when the ledger changes, and an equal ledger emission, or the startup price refresh, no longer restarts the chain.
+- **A holding in a currency with no rate is never counted 1:1** (finding 12): no EGP value, left out of net worth, "No rate" badge. Zakat shows its total as incomplete when a bucket or holding has no rate.
+- **CPI refresh backs off** (finding 13): a failed attempt is recorded and not retried for 24 hours.
+- **Stats rounding** (finding 14): comparisons and averages round HALF_UP (they truncated); the weekday profile divides each weekday by how many times it occurred in the window.
+- **One price rule** (finding 15): the newest price wins. `PriceResolver` and `GoldSpotFormula` (unused) are gone.
+- Review fixes: the Other-currencies card shows the rate its value uses; Prices marks a quote stale after 24 hours (SPEC 8.2), not 2; Voice entry scores a recognised account and category at 100 and no longer reads "forgot" as "got" (income).
+- Tests: lot rules (backdated sale, delete or edit of a relied-on lot, same-day order); XIRR equivalence, speed and cancellation; Wealth builders with a broken history, a no-rate holding, a pinned rate and entries by date; view model failure state, cancellation and no restart; refresh back-off; Prices stale; Zakat incomplete; HALF_UP golden values and weekday counts; Voice confidence and "forgot".
+
 ## Area 1 fixes (c): split income, gold coins and goals
 
 - **A split can no longer silently post to one account** (finding 3). A remainder account that has no line of its own now receives what the lines leave. A split that cannot be applied (percentages over 100%, an invalid line) shows a message in Entry and disables Save; before, Entry swallowed the error and posted the whole income to one account.

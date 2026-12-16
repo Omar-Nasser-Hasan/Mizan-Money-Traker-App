@@ -101,7 +101,7 @@ fun V2ZakatScreen(
                         byAccount.filterKeys { kinds[it] == "CREDIT_CARD" }.values.sumOf { it.coerceAtLeast(0) }
                 val cards = byAccount.filterKeys { kinds[it] == "CREDIT_CARD" }.values.sumOf { (-it).coerceAtLeast(0) }
                 val paid = repayments.associate { it.debtId to it.repaidMinor }
-                var incomplete = false
+                var incomplete = hasUnvaluedHoldings(balances, positions)
 
                 fun debtValue(debt: app.mizan.data.db.DebtEntity): Long {
                     val rate =
@@ -118,7 +118,7 @@ fun V2ZakatScreen(
                         incomplete = true
                         return 0
                     }
-                    val decimals = currencies.first { it.code == debt.currency }.decimals
+                    val decimals = currencies.firstOrNull { it.code == debt.currency }?.decimals ?: 2
                     return MoneyMath.baseMinor(
                         DebtBalance(
                             debt.principalMinor,
@@ -164,6 +164,12 @@ fun V2ZakatScreen(
         }
     }, onPay)
 }
+
+/** A balance or holding with no rate has no EGP value, so the Zakat total is incomplete (it is never counted 1:1). */
+internal fun hasUnvaluedHoldings(
+    balances: List<app.mizan.data.db.AccountBalanceRow>,
+    positions: List<V2WealthPosition>,
+): Boolean = balances.any { !it.hasRate && it.balanceMinor != 0L } || positions.any { it.noRate }
 
 @Composable
 fun V2ZakatContent(

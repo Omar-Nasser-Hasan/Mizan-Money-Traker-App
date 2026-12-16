@@ -405,11 +405,7 @@ What exists (checked Oct 16, 2026):
 - I found no official free API. SPIKE-G1 must find a stable machine-readable source (for example the JSON the iSagha site or app itself loads, or a parseable public page), respecting terms and rate limits, personal use only.
 - Published lists follow fixed ratios, up to rounding: 24K ≈ 21K × 24/21, 18K ≈ 21K × 18/21, gold pound = 8 × 21K (an 8 g coin of 21K gold).
 
-Fallback order (implemented behind `GoldPriceProvider`):
-
-1. The dealer source from the spike (best).
-2. Spot-derived: `egpPerGram24 = spotUsdPerOz × usdEgp / 31.1035`, scaled by karat/24, times `(1 + localPremiumPct)`. `localPremiumPct` is recalibrated every time you enter a manual dealer price (premium = manual ÷ computed − 1). Spot source: any free key-based API (for example goldpricez.com's free tier: international spot converted to EGP, no SLA, attribution required).
-3. Manual: type today's 21K buy price; the app derives every karat and the pound with the ratios above.
+Sources (implemented behind `GoldPriceProvider`): the dealer source from the spike, a price derived from the 21K price with the ratios above, and a manual price typed by you. **The newest price wins**: every snapshot is stored with its time, and a holding is valued with the most recent one whatever its source. There is no spot-based premium formula.
 
 Valuation: holdings use the dealer **buy** price (what a dealer pays you), minus the asset's `resaleDeductionPct` (0 for bars and coins; set it for jewelry). Purchases record what you actually paid, making charges included, so P/L reflects real resale economics. Refresh: on app open if older than 2 hours; WorkManager every 6 hours; stale badge after 24 hours.
 

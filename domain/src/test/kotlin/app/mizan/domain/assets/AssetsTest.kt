@@ -5,7 +5,6 @@ import app.mizan.domain.ledger.AssetCashRequest
 import app.mizan.domain.ledger.LedgerService
 import app.mizan.domain.ledger.TxnKind
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Test
 import java.math.BigDecimal
@@ -43,31 +42,6 @@ class AssetsTest {
         assertEquals(0, prices.getValue("24K").compareTo(BigDecimal("114.285714285700")))
         assertEquals(0, prices.getValue("18K").compareTo(BigDecimal("85.714285714300")))
         assertEquals(0, prices.getValue("POUND").compareTo(BigDecimal("800")))
-    }
-
-    @Test fun `old fallback is retained and visibly stale`() {
-        val resolved =
-            PriceResolver.resolve(
-                null,
-                null,
-                PriceCandidate(BigDecimal("3000"), LocalDate.parse("2026-01-01"), "Last known", false),
-                LocalDate.parse("2026-02-02"),
-                24,
-            )
-        assertNotNull(resolved)
-        assertFalse(resolved!!.manual)
-        assertEquals(true, resolved.stale)
-        assertEquals(true, resolved.fallback)
-    }
-
-    @Test fun `price source order is dealer then spot then manual`() {
-        val day = LocalDate.parse("2026-02-02")
-        val manual = PriceCandidate(BigDecimal("100"), day, "Manual", true)
-        val spot = PriceCandidate(BigDecimal("110"), day, "Spot-derived", false)
-        val dealer = PriceCandidate(BigDecimal("120"), day, "Dealer", false)
-        assertEquals(BigDecimal("120"), PriceResolver.resolve(dealer, spot, manual, day, 1)?.price)
-        assertEquals(BigDecimal("110"), PriceResolver.resolve(null, spot, manual, day, 1)?.price)
-        assertEquals(BigDecimal("100"), PriceResolver.resolve(null, null, manual, day, 1)?.price)
     }
 
     @Test fun `ten grams of 21k changes net worth by value minus cost and is not an expense`() {
@@ -148,25 +122,6 @@ class AssetsTest {
                 previousNetWorthEgpMinor = 100_000,
             )
         assertEquals(1_000L, summary.monthChange?.percentBasisPoints)
-    }
-
-    @Test fun `spot formula applies karat and local premium without floating point`() {
-        val base24 = GoldSpotFormula.dealerEquivalentPerGram(BigDecimal("2400"), BigDecimal("50"), 24, BigDecimal.ZERO)
-        val premium21 = GoldSpotFormula.dealerEquivalentPerGram(BigDecimal("2400"), BigDecimal("50"), 21, BigDecimal("10"))
-        assertEquals(
-            0,
-            premium21.compareTo(
-                base24.multiply(BigDecimal(21)).divide(BigDecimal(24), 12, java.math.RoundingMode.HALF_UP).multiply(BigDecimal("1.10")),
-            ),
-        )
-        assertEquals(
-            0,
-            GoldSpotFormula
-                .premiumPct(
-                    premium21,
-                    base24.multiply(BigDecimal(21)).divide(BigDecimal(24), 12, java.math.RoundingMode.HALF_UP),
-                ).compareTo(BigDecimal("10.0")),
-        )
     }
 
     private fun trade(

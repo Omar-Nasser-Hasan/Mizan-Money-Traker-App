@@ -334,7 +334,11 @@ fun V2RecordDetailScreen(
                     }, Modifier.weight(1f), MzButtonStyle.SECONDARY)
                     MzButton(stringResource(R.string.record_delete), {
                         scope.launch {
-                            repository.deleteRecord(transactionId)
+                            val refused = runCatching { repository.deleteRecord(transactionId) }.exceptionOrNull()
+                            if (refused != null) {
+                                snackbar.showSnackbar(uiResources.getString(restoreErrorMessage(refused)))
+                                return@launch
+                            }
                             val result =
                                 snackbar.showSnackbar(
                                     uiResources.getString(R.string.record_record_deleted),

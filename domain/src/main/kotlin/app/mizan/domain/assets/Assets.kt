@@ -72,8 +72,14 @@ object AssetValuation {
 
 /** Moving average cost; sells release cost at the average cost immediately before the sale. */
 object AverageCost {
+    /** Same-day buys come before sells, so a buy and a sell on one date never depend on the order of their ids. */
+    internal fun ordered(transactions: List<AssetTransaction>): List<AssetTransaction> =
+        transactions.sortedWith(
+            compareBy<AssetTransaction> { it.date }.thenBy { if (it.kind == AssetTransactionKind.SELL) 1 else 0 }.thenBy { it.id },
+        )
+
     fun position(transactions: List<AssetTransaction>): AverageCostPosition =
-        transactions.sortedWith(compareBy<AssetTransaction> { it.date }.thenBy { it.id }).fold(AverageCostPosition()) { state, txn ->
+        ordered(transactions).fold(AverageCostPosition()) { state, txn ->
             require(txn.quantity > BigDecimal.ZERO) { "Asset quantity must be positive" }
             require(txn.totalMinor >= 0) { "Asset total must not be negative" }
             when (txn.kind) {
@@ -106,41 +112,27 @@ object AverageCost {
         }
 }
 
-data class ResolvedPrice(
-    val price: BigDecimal,
-    val asOf: LocalDate,
-    val source: String,
-    val manual: Boolean,
-    val stale: Boolean,
-    val fallback: Boolean,
+/** The first sale that is larger than what was held on its date, or null when the whole history is possible. */
+data class LotViolation(
+    val transactionId: String,
+    val date: LocalDate,
+    val heldQuantity: BigDecimal,
+    val soldQuantity: BigDecimal,
 )
 
-data class PriceCandidate(
-    val price: BigDecimal,
-    val asOf: LocalDate,
-    val source: String,
-    val manual: Boolean,
-)
-
-/** Gold fallback order from the spec: dealer, spot-derived, then a manual dealer price. */
-object PriceResolver {
-    fun resolve(
-        dealer: PriceCandidate?,
-        spotDerived: PriceCandidate?,
-        manual: PriceCandidate?,
-        today: LocalDate,
-        staleAfterDays: Long,
-    ): ResolvedPrice? {
-        require(staleAfterDays >= 0)
-        val chosen = dealer ?: spotDerived ?: manual ?: return null
-        return ResolvedPrice(
-            price = chosen.price,
-            asOf = chosen.asOf,
-            source = chosen.source,
-            manual = chosen.manual,
-            stale = !chosen.manual && ChronoUnit.DAYS.between(chosen.asOf, today) > staleAfterDays,
-            fallback = chosen !== dealer,
-        )
+/** Checks a trade history before it is written, so [AverageCost.position] never meets an impossible one. */
+object AssetLotRules {
+    fun firstViolation(transactions: List<AssetTransaction>): LotViolation? {
+        var held = BigDecimal.ZERO
+        for (txn in AverageCost.ordered(transactions)) {
+            if (txn.kind == AssetTransactionKind.BUY) {
+                held = held.add(txn.quantity)
+            } else if (txn.kind == AssetTransactionKind.SELL) {
+                if (txn.quantity > held) return LotViolation(txn.id, txn.date, held, txn.quantity)
+                held = held.subtract(txn.quantity)
+            }
+        }
+        return null
     }
 }
 
@@ -159,139 +151,110 @@ object GoldRatios {
     }
 }
 
-/** Secondary fallback from §8.2; a key-backed spot provider may supply the two input values later. */
-object GoldSpotFormula {
-    private val gramsPerTroyOunce = BigDecimal("31.1035")
-
-    fun dealerEquivalentPerGram(
-        spotUsdPerOunce: BigDecimal,
-        usdEgp: BigDecimal,
-        karat: Int,
-        localPremiumPct: BigDecimal,
-    ): BigDecimal {
-        require(spotUsdPerOunce > BigDecimal.ZERO && usdEgp > BigDecimal.ZERO)
-        require(karat in setOf(24, 22, 21, 18))
-        require(localPremiumPct > BigDecimal("-100"))
-        return spotUsdPerOunce
-            .multiply(usdEgp)
-            .divide(gramsPerTroyOunce, 12, RoundingMode.HALF_UP)
-            .multiply(BigDecimal(karat))
-            .divide(BigDecimal(24), 12, RoundingMode.HALF_UP)
-            .multiply(BigDecimal.ONE.add(localPremiumPct.movePointLeft(2)))
-    }
-
-    fun premiumPct(
-        manualDealer21K: BigDecimal,
-        computed21K: BigDecimal,
-    ): BigDecimal {
-        require(manualDealer21K > BigDecimal.ZERO && computed21K > BigDecimal.ZERO)
-        return manualDealer21K.divide(computed21K, 12, RoundingMode.HALF_UP).subtract(BigDecimal.ONE).movePointRight(2)
-    }
-}
-
 data class XirrCashFlow(
     val date: LocalDate,
     val amount: BigDecimal,
 )
 
 object Xirr {
-    private val mc = MathContext.DECIMAL128
+    private val mc = MathContext(20, RoundingMode.HALF_EVEN)
+    private val work = MathContext(32, RoundingMode.HALF_EVEN)
     private val minRate = BigDecimal("-0.999999")
     private val maxRate = BigDecimal("1000")
+    private val two = BigDecimal(2)
+    private val ln2 = BigDecimal("0.693147180559945309417232121458176568075500134360255254")
+    private val tiny = BigDecimal("1E-34")
+    private val widthLimit = BigDecimal("1E-11")
+    private val npvLimit = BigDecimal("1E-8")
 
-    /** Bisection is deterministic and robust for normal investment cash flows. */
-    fun calculate(cashFlows: List<XirrCashFlow>): BigDecimal? {
+    /**
+     * Bisection is deterministic and robust for normal investment cash flows. ln(1 + rate) is computed once per
+     * iteration; [ensureActive] is called every iteration and flow so a caller can cancel a long calculation.
+     */
+    fun calculate(
+        cashFlows: List<XirrCashFlow>,
+        ensureActive: () -> Unit = {},
+    ): BigDecimal? {
         if (cashFlows.size < 2 || cashFlows.none { it.amount < BigDecimal.ZERO } ||
             cashFlows.none { it.amount > BigDecimal.ZERO }
         ) {
             return null
         }
         val ordered = cashFlows.sortedBy { it.date }
-        if (ChronoUnit.DAYS.between(ordered.first().date, ordered.last().date) < 30) return null
+        val start = ordered.first().date
+        if (ChronoUnit.DAYS.between(start, ordered.last().date) < 30) return null
+        val years = ordered.map { BigDecimal.valueOf(ChronoUnit.DAYS.between(start, it.date)).divide(BigDecimal(365), work) }
+
+        fun npv(rate: BigDecimal): BigDecimal {
+            ensureActive()
+            val logGrowth = naturalLog(BigDecimal.ONE.add(rate, work))
+            var total = BigDecimal.ZERO
+            ordered.forEachIndexed { index, flow ->
+                ensureActive()
+                total = total.add(flow.amount.divide(exponential(logGrowth.multiply(years[index], work)), mc), mc)
+            }
+            return total
+        }
         var low = minRate
         var high = maxRate
-        var lowValue = npv(ordered, low)
-        val highValue = npv(ordered, high)
-        if (lowValue.signum() == highValue.signum()) return null
-        repeat(160) {
-            val middle = low.add(high, mc).divide(BigDecimal(2), mc)
-            val value = npv(ordered, middle)
-            if (value.abs() < BigDecimal("0.00000001")) return middle
-            if (value.signum() == lowValue.signum()) {
-                low = middle
-                lowValue = value
-            } else {
-                high = middle
-            }
+        val lowValue = npv(low)
+        if (lowValue.signum() == npv(high).signum()) return null
+        var middle = low.add(high, mc).divide(two, mc)
+        while (high.subtract(low) > widthLimit) {
+            middle = low.add(high, mc).divide(two, mc)
+            val value = npv(middle)
+            if (value.abs() < npvLimit) return middle
+            if (value.signum() == lowValue.signum()) low = middle else high = middle
         }
-        return low.add(high, mc).divide(BigDecimal(2), mc)
+        return low.add(high, mc).divide(two, mc)
     }
 
-    private fun npv(
-        cashFlows: List<XirrCashFlow>,
-        rate: BigDecimal,
-    ): BigDecimal {
-        val start = cashFlows.first().date
-        return cashFlows.fold(BigDecimal.ZERO) { total, flow ->
-            val days = ChronoUnit.DAYS.between(start, flow.date)
-            val growth = rationalPower(BigDecimal.ONE.add(rate, mc), days, 365)
-            total.add(flow.amount.divide(growth, mc), mc)
-        }
-    }
-
-    private fun rationalPower(
-        base: BigDecimal,
-        numerator: Long,
-        denominator: Int,
-    ): BigDecimal {
-        if (numerator == 0L) return BigDecimal.ONE
-        val exponent = BigDecimal.valueOf(numerator).divide(BigDecimal(denominator), mc)
-        return exponential(naturalLog(base).multiply(exponent, mc))
-    }
-
-    /** BigDecimal-only logarithm, using repeated square roots to make the atanh series converge quickly. */
+    /** ln(x) = k ln 2 + ln(m) with m in [0.75, 1.5), and ln(m) from the fast-converging atanh series. */
     private fun naturalLog(value: BigDecimal): BigDecimal {
         var reduced = value
-        var multiplier = BigDecimal.ONE
-        var roots = 0
-        while ((reduced <= BigDecimal("0.75") || reduced >= BigDecimal("1.5")) && roots < 32) {
-            reduced = squareRoot(reduced)
-            multiplier = multiplier.multiply(BigDecimal(2))
-            roots++
+        var powers = 0
+        val upper = BigDecimal("1.5")
+        val lower = BigDecimal("0.75")
+        while (reduced > upper) {
+            reduced = reduced.divide(two, work)
+            powers++
         }
-        val y = reduced.subtract(BigDecimal.ONE, mc).divide(reduced.add(BigDecimal.ONE, mc), mc)
+        while (reduced < lower) {
+            reduced = reduced.multiply(two, work)
+            powers--
+        }
+        val y = reduced.subtract(BigDecimal.ONE, work).divide(reduced.add(BigDecimal.ONE, work), work)
+        val ySquared = y.multiply(y, work)
         var term = y
         var sum = y
         var divisor = 3L
-        repeat(160) {
-            term = term.multiply(y, mc).multiply(y, mc)
-            sum = sum.add(term.divide(BigDecimal.valueOf(divisor), mc), mc)
+        while (term.abs() > tiny) {
+            term = term.multiply(ySquared, work)
+            sum = sum.add(term.divide(BigDecimal.valueOf(divisor), work), work)
             divisor += 2
         }
-        return sum.multiply(BigDecimal(2), mc).multiply(multiplier, mc)
+        return sum.multiply(two, work).add(ln2.multiply(BigDecimal(powers), work), work)
     }
 
-    private fun squareRoot(value: BigDecimal): BigDecimal {
-        var guess = if (value > BigDecimal.ONE) value.divide(BigDecimal(2), mc) else BigDecimal.ONE
-        repeat(80) { guess = guess.add(value.divide(guess, mc), mc).divide(BigDecimal(2), mc) }
-        return guess
-    }
-
+    /** e^x: halve x until it is small, sum the Taylor series, then square the result back up. */
     private fun exponential(value: BigDecimal): BigDecimal {
-        if (value == BigDecimal.ZERO) return BigDecimal.ONE
-        val parts =
-            value
-                .abs()
-                .setScale(0, RoundingMode.CEILING)
-                .toInt()
-                .coerceAtLeast(1)
-        val small = value.divide(BigDecimal(parts), mc)
+        if (value.signum() == 0) return BigDecimal.ONE
+        var reduced = value
+        var squarings = 0
+        val half = BigDecimal("0.5")
+        while (reduced.abs() > half) {
+            reduced = reduced.divide(two, work)
+            squarings++
+        }
         var sum = BigDecimal.ONE
         var term = BigDecimal.ONE
-        for (index in 1..160) {
-            term = term.multiply(small, mc).divide(BigDecimal(index), mc)
-            sum = sum.add(term, mc)
+        var index = 1L
+        while (term.abs() > tiny) {
+            term = term.multiply(reduced, work).divide(BigDecimal.valueOf(index), work)
+            sum = sum.add(term, work)
+            index++
         }
-        return sum.pow(parts, mc)
+        repeat(squarings) { sum = sum.multiply(sum, work) }
+        return sum.round(mc)
     }
 }

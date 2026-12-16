@@ -251,3 +251,13 @@
 - **Editing a paid planned record** keeps its occurrence paid; deleting it reopens the occurrence as due.
 - **Outlook and receivables.** A due date on money owed to you is not income you can count on, so Outlook and its forecast add it only when "Include typical income (assumption)" is on (it is labelled as an assumption on screen). Money you owe on its due date is always an outflow.
 - **Split remainder.** The remainder of a split goes to the template's remainder account, or the first line's account when none is set; a remainder account that has no line receives its own allocation. Rounding leftovers of the percentage lines go to the largest percentage line.
+
+## Area 2 fixes (a)
+
+- **Lot rules.** A sale may not exceed the quantity held on its date. On one day, buys count before sales, then by id, so a same-day buy and sale in any entry order is valid. Deleting or editing a lot, or restoring a deleted sale, is refused when a later sale would then exceed the holding; the message says so and nothing is written.
+- **A bad history is skipped, not repaired.** Records created before this rule may already be inconsistent. Such an asset is left out of Wealth, Home, Stats and Goals totals and named on Wealth until the history is fixed.
+- **One price rule.** The newest price snapshot wins, whether it is a dealer price, one derived from the 21K price, or a manual one.
+- **Prices are stale after 24 hours** (SPEC 8.2); the 2-hour figure is only the refresh interval.
+- **CPI refresh** waits 24 hours after a failed attempt; a cached series is still used and a cache older than 30 days is refreshed when due.
+- **Zakat keeps counting every bucket** (SPEC); a bucket or holding with no rate is not counted and the total is marked incomplete.
+- **XIRR precision.** 20 significant digits, stopped when the rate interval is under 1e-11; the result is the same as before to within 1 basis point.

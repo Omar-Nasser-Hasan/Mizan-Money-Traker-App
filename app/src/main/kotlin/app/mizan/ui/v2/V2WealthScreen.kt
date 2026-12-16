@@ -62,9 +62,19 @@ fun V2WealthScreen(
     onUpdatePrices: () -> Unit,
 ) {
     val uiState by viewModel.state.collectAsStateWithLifecycle()
+    val failed by viewModel.failed.collectAsStateWithLifecycle()
     val ui =
         uiState ?: run {
-            MzSkeleton(Modifier.fillMaxWidth().height(220.dp))
+            if (failed) {
+                Text(
+                    stringResource(R.string.wealth_load_failed),
+                    modifier = Modifier.padding(MzSpacing.sideMargin),
+                    style = MzTypography.body,
+                    color = LocalMzTokens.current.warning,
+                )
+            } else {
+                MzSkeleton(Modifier.fillMaxWidth().height(220.dp))
+            }
             return
         }
     val snapshot = ui.snapshot
@@ -205,6 +215,15 @@ fun V2WealthScreen(
             item {
                 Text(
                     stringResource(R.string.no_rate_excluded_note, snapshot.noRateCurrencies.joinToString(", ")),
+                    style = MzTypography.bodySmall,
+                    color = tokens.warning,
+                )
+            }
+        }
+        if (snapshot.inconsistentAssets.isNotEmpty()) {
+            item {
+                Text(
+                    stringResource(R.string.wealth_history_inconsistent_note, snapshot.inconsistentAssets.joinToString(", ")),
                     style = MzTypography.bodySmall,
                     color = tokens.warning,
                 )
@@ -708,7 +727,13 @@ private fun HoldingOverviewRow(
                     style = MzTypography.bodySmall,
                     color = LocalMzTokens.current.textDim,
                 )
-                if (position.stale) {
+                if (position.noRate) {
+                    Text(
+                        stringResource(R.string.no_rate),
+                        style = MzTypography.bodySmall,
+                        color = LocalMzTokens.current.warning,
+                    )
+                } else if (position.stale) {
                     Text(
                         stringResource(R.string.wealth_h_old_stale, position.ageHours ?: 0L),
                         style = MzTypography.bodySmall,

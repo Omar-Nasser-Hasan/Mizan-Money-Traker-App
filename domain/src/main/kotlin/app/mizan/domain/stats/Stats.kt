@@ -1,7 +1,9 @@
 // Copyright (c) 2026 Mizan contributors
 package app.mizan.domain.stats
 
+import java.math.BigDecimal
 import java.math.BigInteger
+import java.math.RoundingMode
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
@@ -57,11 +59,12 @@ fun compare(
         if (previous == 0L || signFlip) {
             null
         } else {
-            BigInteger
+            BigDecimal
                 .valueOf(current)
-                .subtract(BigInteger.valueOf(previous))
-                .multiply(BigInteger.valueOf(10_000L))
-                .divide(BigInteger.valueOf(previous).abs())
+                .subtract(BigDecimal.valueOf(previous))
+                .multiply(BigDecimal.valueOf(10_000L))
+                .divide(BigDecimal.valueOf(previous).abs(), 0, RoundingMode.HALF_UP)
+                .toBigInteger()
                 .coerceToLong()
                 .coerceIn(-99_900L, 99_900L)
         }
@@ -117,14 +120,20 @@ data class CashFlowReport(
     val expenseCount: Int,
     val elapsedDays: Int,
 ) {
-    val averageIncomePerDay: Long get() = cashFlow.incomeMinor / elapsedDays.coerceAtLeast(1)
+    val averageIncomePerDay: Long get() = divideHalfUp(cashFlow.incomeMinor, elapsedDays.coerceAtLeast(1).toLong())
 
-    val averageExpensePerDay: Long get() = cashFlow.expenseMinor / elapsedDays.coerceAtLeast(1)
+    val averageExpensePerDay: Long get() = divideHalfUp(cashFlow.expenseMinor, elapsedDays.coerceAtLeast(1).toLong())
 
-    val averageIncomePerRecord: Long get() = cashFlow.incomeMinor / incomeCount.coerceAtLeast(1)
+    val averageIncomePerRecord: Long get() = divideHalfUp(cashFlow.incomeMinor, incomeCount.coerceAtLeast(1).toLong())
 
-    val averageExpensePerRecord: Long get() = cashFlow.expenseMinor / expenseCount.coerceAtLeast(1)
+    val averageExpensePerRecord: Long get() = divideHalfUp(cashFlow.expenseMinor, expenseCount.coerceAtLeast(1).toLong())
 }
+
+/** Money is rounded HALF_UP once, never truncated. */
+private fun divideHalfUp(
+    total: Long,
+    divisor: Long,
+): Long = BigDecimal.valueOf(total).divide(BigDecimal.valueOf(divisor), 0, RoundingMode.HALF_UP).longValueExact()
 
 object StatsEngine {
     fun cashFlow(
@@ -237,10 +246,17 @@ object StatsEngine {
         through: LocalDate,
     ): Map<java.time.DayOfWeek, Long> {
         val from = through.minusDays(89)
+        // 90 days hold 12 or 13 of each weekday, depending on where the window starts.
+        val occurrences =
+            generateSequence(from) {
+                it.plusDays(1).takeIf { next ->
+                    next <= through
+                }
+            }.groupingBy { it.dayOfWeek }.eachCount()
         return records
             .filter { !it.deleted && it.kind == StatKind.EXPENSE && it.date in from..through }
             .groupBy { it.date.dayOfWeek }
-            .mapValues { (_, values) -> values.sumOf { abs(it.baseMinor) } / 13L }
+            .mapValues { (day, values) -> divideHalfUp(values.sumOf { abs(it.baseMinor) }, occurrences.getValue(day).toLong()) }
     }
 
     fun largestExpenses(

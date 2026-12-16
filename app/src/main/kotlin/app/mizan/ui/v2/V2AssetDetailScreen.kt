@@ -41,13 +41,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.mizan.R
 import app.mizan.data.db.AssetTransactionEntity
 import app.mizan.data.prices.priceKey
+import app.mizan.data.repository.AssetLotRefusedException
 import app.mizan.data.repository.MizanRepository
+import app.mizan.data.repository.toDomainTrade
 import app.mizan.domain.assets.Asset
 import app.mizan.domain.assets.AssetTransaction
 import app.mizan.domain.assets.AssetTransactionKind
 import app.mizan.domain.assets.AssetType
 import app.mizan.domain.assets.AssetValuation
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.math.BigDecimal
@@ -142,7 +145,7 @@ fun V2AssetDetailScreen(
         value =
             withContext(
                 Dispatchers.Default,
-            ) { V2AssetDetailModels.metrics(position, assetTrades.map(::toDomainTrade), currentValueMinor, today) }
+            ) { V2AssetDetailModels.metrics(position, assetTrades.map { it.toDomainTrade() }, currentValueMinor, today) { ensureActive() } }
     }
     val detailMetrics =
         metrics ?: run {
@@ -667,7 +670,16 @@ fun V2AssetDetailScreen(
                                         lotAmountPaid = ""
                                         lotUnitCost = ""
                                         lotCurrentPrice = ""
-                                    }.onFailure { lotError = uiResources.getString(R.string.asset_could_not_save_the_owned_lot) }
+                                    }.onFailure { failure ->
+                                        lotError =
+                                            uiResources.getString(
+                                                if (failure is AssetLotRefusedException) {
+                                                    R.string.asset_lot_refused
+                                                } else {
+                                                    R.string.asset_could_not_save_the_owned_lot
+                                                },
+                                            )
+                                    }
                                 }
                             }
                         }
@@ -909,20 +921,6 @@ private fun AssetLotRow(
         }
     }
 }
-
-private fun toDomainTrade(trade: AssetTransactionEntity) =
-    AssetTransaction(
-        trade.id,
-        trade.assetId,
-        AssetTransactionKind.valueOf(trade.kind),
-        LocalDate.parse(trade.date),
-        BigDecimal(trade.quantity),
-        BigDecimal(trade.unitPrice),
-        trade.feeMinor,
-        trade.totalMinor,
-        trade.txnId,
-        trade.note,
-    )
 
 @Composable
 private fun priceAgeLabel(hours: Long): String =

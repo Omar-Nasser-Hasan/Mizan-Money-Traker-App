@@ -13,10 +13,12 @@ import app.mizan.data.db.GoalLinkEntity
 import app.mizan.data.db.PriceSnapshotEntity
 import app.mizan.data.db.StatsEntryRow
 import app.mizan.data.prices.priceKey
+import app.mizan.data.repository.safePosition
+import app.mizan.data.repository.toDomainTrade
 import app.mizan.domain.assets.AssetTransaction
 import app.mizan.domain.assets.AssetTransactionKind
 import app.mizan.domain.assets.AssetValuation
-import app.mizan.domain.assets.AverageCost
+import app.mizan.domain.assets.AverageCostPosition
 import app.mizan.domain.money.MoneyMath
 import app.mizan.domain.plan.DebtBalance
 import app.mizan.domain.plan.GoalProgress
@@ -97,22 +99,9 @@ internal object GoalDebtCalculations {
         val assetValues =
             assets.associate { asset ->
                 val position =
-                    AverageCost.position(
-                        trades.filter { it.assetId == asset.id && it.deletedAt == null }.map { trade ->
-                            AssetTransaction(
-                                trade.id,
-                                trade.assetId,
-                                AssetTransactionKind.valueOf(trade.kind),
-                                LocalDate.parse(trade.date),
-                                BigDecimal(trade.quantity),
-                                BigDecimal(trade.unitPrice),
-                                trade.feeMinor,
-                                trade.totalMinor,
-                                trade.txnId,
-                                trade.note,
-                            )
-                        },
-                    )
+                    safePosition(
+                        trades.filter { it.assetId == asset.id && it.deletedAt == null }.map { it.toDomainTrade() },
+                    ) ?: AverageCostPosition()
                 val key = asset.priceKey()
                 val price = prices.firstOrNull { it.key == key }
                 val priceRate =
@@ -208,23 +197,9 @@ internal object GoalDebtCalculations {
                                     }
                             }
                     val currentQuantity =
-                        AverageCost
-                            .position(
-                                trades.filter { it.assetId == assetId && it.deletedAt == null }.map { trade ->
-                                    AssetTransaction(
-                                        trade.id,
-                                        trade.assetId,
-                                        AssetTransactionKind.valueOf(trade.kind),
-                                        LocalDate.parse(trade.date),
-                                        BigDecimal(trade.quantity),
-                                        BigDecimal(trade.unitPrice),
-                                        trade.feeMinor,
-                                        trade.totalMinor,
-                                        trade.txnId,
-                                        trade.note,
-                                    )
-                                },
-                            ).quantity
+                        safePosition(
+                            trades.filter { it.assetId == assetId && it.deletedAt == null }.map { it.toDomainTrade() },
+                        )?.quantity ?: BigDecimal.ZERO
                     val currentValue = assetValues[assetId] ?: 0L
                     val gain =
                         if (currentQuantity.signum() ==

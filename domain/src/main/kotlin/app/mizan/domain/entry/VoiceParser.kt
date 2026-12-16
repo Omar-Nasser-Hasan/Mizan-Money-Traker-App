@@ -150,7 +150,7 @@ object VoiceParser {
             val targetClause =
                 clauses.lastOrNull()?.let { previous ->
                     extractAmount(clause) == null &&
-                        incomeWords.any(previous::contains) &&
+                        mentionsIncome(previous) &&
                         listOf("put", "invest", "حط", "استثمر").any(clause::contains)
                 } == true
             if (targetClause) clauses[clauses.lastIndex] = "${clauses.last()} $clause" else clauses += clause
@@ -162,7 +162,7 @@ object VoiceParser {
             val explicitAccount = extractAccount(clause, context)
             val account = explicitAccount ?: inheritedAccount
             if (account != null) inheritedAccount = account
-            val kind = if (incomeWords.any { word -> clause.contains(word) }) DraftKind.INCOME else DraftKind.EXPENSE
+            val kind = if (mentionsIncome(clause)) DraftKind.INCOME else DraftKind.EXPENSE
             val incomeSplitLines = if (kind == DraftKind.INCOME && explicitAccount == null) context.defaultIncomeSplitLines else emptyList()
             val amountMinor = toMinor(amount, currency, context)
             val allocations =
@@ -192,7 +192,7 @@ object VoiceParser {
                 }
             val payee = extractPayee(clause)
             val category = extractCategory(clause, payee, context)
-            val confidence = 60 + if (account != null) 20 else 0 + if (category != null) 20 else 0
+            val confidence = 60 + (if (account != null) 20 else 0) + (if (category != null) 20 else 0)
             DraftRecord(
                 kind,
                 amountMinor,
@@ -340,4 +340,16 @@ object VoiceParser {
     )
 
     private val incomeWords = setOf("got", "received", "salary", "قبضت", "جالي", "جاتلي", "دخللي", "دخلتلي", "استلمت")
+
+    /** Latin words match whole words only, so "forgot" is not "got"; Arabic words attach prefixes, so they match as text. */
+    private fun mentionsIncome(clause: String): Boolean =
+        incomeWords.any { word ->
+            if (word.all { it in 'a'..'z' }) {
+                Regex(
+                    "(?<![a-z])${Regex.escape(word)}(?![a-z])",
+                ).containsMatchIn(clause)
+            } else {
+                clause.contains(word)
+            }
+        }
 }

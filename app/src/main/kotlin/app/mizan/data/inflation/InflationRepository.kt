@@ -68,8 +68,9 @@ class InflationRepository
             refreshMutex.withLock {
                 val cached = history()
                 val now = clock.millis()
-                val lastChecked = store.data.first()[LAST_CHECKED_KEY] ?: cached?.fetchedAtMillis ?: 0L
-                if (cached != null && now >= lastChecked && now - lastChecked < CACHE_MAX_AGE.toMillis()) {
+                val saved = store.data.first()
+                val lastChecked = saved[LAST_CHECKED_KEY] ?: cached?.fetchedAtMillis ?: 0L
+                if (!InflationRefreshPolicy.due(now, lastChecked, saved[LAST_FAILED_KEY], cached != null)) {
                     return@withLock Result.success(Unit)
                 }
                 refreshLocked()
@@ -95,19 +96,26 @@ class InflationRepository
 
         private suspend fun refreshLocked(): Result<Unit> =
             withContext(Dispatchers.IO) {
-                runCatching {
-                    val changes = provider.fetch()
-                    validateFreshness(changes)
-                    val fetchedAt = clock.millis()
-                    val cached = history()
-                    store.edit { preferences ->
-                        preferences[LAST_CHECKED_KEY] = fetchedAt
-                        if (cached == null || !sameCpiValues(cached.monthlyChanges, changes)) {
-                            preferences[HISTORY_KEY] = encodeHistory(InflationHistory(changes, fetchedAt))
+                val outcome =
+                    runCatching {
+                        val changes = provider.fetch()
+                        validateFreshness(changes)
+                        val fetchedAt = clock.millis()
+                        val cached = history()
+                        store.edit { preferences ->
+                            preferences[LAST_CHECKED_KEY] = fetchedAt
+                            preferences.remove(LAST_FAILED_KEY)
+                            if (cached == null || !sameCpiValues(cached.monthlyChanges, changes)) {
+                                preferences[HISTORY_KEY] = encodeHistory(InflationHistory(changes, fetchedAt))
+                            }
                         }
+                        Unit
                     }
-                    Unit
-                }
+                val failure = outcome.exceptionOrNull()
+                if (failure is kotlinx.coroutines.CancellationException) throw failure
+                // A failed attempt is remembered, so opening Wealth does not retry the fetch again and again.
+                if (failure != null) store.edit { it[LAST_FAILED_KEY] = clock.millis() }
+                outcome
             }
 
         private fun validateFreshness(changes: List<MonthlyInflationChange>) {
@@ -124,7 +132,9 @@ class InflationRepository
             val LAST_CHECKED_KEY =
                 androidx.datastore.preferences.core
                     .longPreferencesKey("capmas_urban_cpi_last_checked_v1")
-            val CACHE_MAX_AGE: Duration = Duration.ofDays(30)
+            val LAST_FAILED_KEY =
+                androidx.datastore.preferences.core
+                    .longPreferencesKey("capmas_urban_cpi_last_failed_v1")
             const val MAX_RELEASE_LAG_MONTHS = 2L
             val CAIRO: ZoneId = ZoneId.of("Africa/Cairo")
 
@@ -172,6 +182,22 @@ class InflationRepository
                 }.getOrNull()
         }
     }
+
+/** Decides whether the CPI series is fetched now: when it is older than 30 days, but not within a day of a failed attempt. */
+internal object InflationRefreshPolicy {
+    val CACHE_MAX_AGE: Duration = Duration.ofDays(30)
+    val FAILURE_BACKOFF: Duration = Duration.ofHours(24)
+
+    fun due(
+        now: Long,
+        lastCheckedMillis: Long,
+        lastFailedMillis: Long?,
+        hasCache: Boolean,
+    ): Boolean {
+        if (lastFailedMillis != null && now >= lastFailedMillis && now - lastFailedMillis < FAILURE_BACKOFF.toMillis()) return false
+        return !(hasCache && now >= lastCheckedMillis && now - lastCheckedMillis < CACHE_MAX_AGE.toMillis())
+    }
+}
 
 internal fun sameCpiValues(
     first: List<MonthlyInflationChange>,

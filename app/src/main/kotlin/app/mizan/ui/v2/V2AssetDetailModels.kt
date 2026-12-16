@@ -50,6 +50,7 @@ object V2AssetDetailModels {
         trades: List<AssetTransaction>,
         currentValueMinor: Long,
         today: LocalDate,
+        ensureActive: () -> Unit = {},
     ): V2AssetDetailMetrics {
         val averageCost =
             if (position.quantity > BigDecimal.ZERO) {
@@ -77,7 +78,7 @@ object V2AssetDetailModels {
             unrealizedProfitEgpMinor = position.unrealizedEgpMinor,
             realizedProfitEgpMinor = position.realizedEgpMinor,
             weightBasisPoints = position.weightBasisPoints,
-            xirr = Xirr.calculate(flows),
+            xirr = Xirr.calculate(flows, ensureActive),
         )
     }
 }

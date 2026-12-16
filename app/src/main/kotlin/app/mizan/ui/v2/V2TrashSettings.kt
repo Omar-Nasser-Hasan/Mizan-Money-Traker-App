@@ -31,6 +31,7 @@ import androidx.work.WorkManager
 import androidx.work.workDataOf
 import app.mizan.R
 import app.mizan.data.db.TrashRow
+import app.mizan.data.repository.AssetLotRefusedException
 import app.mizan.data.repository.MizanRepository
 import app.mizan.data.repository.RestoreRefusal
 import app.mizan.data.repository.RestoreRefusedException
@@ -61,7 +62,12 @@ fun V2TrashScreen(repository: MizanRepository) {
             errorRes = restoreErrorMessage(outcome.exceptionOrNull())
             if (!error) {
                 undo = {
-                    scope.launch { repository.deleteRecord(id) }
+                    scope.launch {
+                        runCatching { repository.deleteRecord(id) }.exceptionOrNull()?.let {
+                            errorRes = restoreErrorMessage(it)
+                            error = true
+                        }
+                    }
                     undo = null
                 }
             }
@@ -135,8 +141,12 @@ fun V2TrashContent(
 
 /** The message for a restore that did not happen: a specific reason when the app refused it, else the generic one. */
 internal fun restoreErrorMessage(failure: Throwable?): Int =
-    when ((failure as? RestoreRefusedException)?.reason) {
-        RestoreRefusal.OVER_REPAYMENT -> R.string.trash_restore_over_repayment
-        RestoreRefusal.REPLACED_ORIGINAL -> R.string.trash_restore_edit_history
-        null -> R.string.p13_error
+    if (failure is AssetLotRefusedException) {
+        R.string.asset_lot_refused
+    } else {
+        when ((failure as? RestoreRefusedException)?.reason) {
+            RestoreRefusal.OVER_REPAYMENT -> R.string.trash_restore_over_repayment
+            RestoreRefusal.REPLACED_ORIGINAL -> R.string.trash_restore_edit_history
+            null -> R.string.p13_error
+        }
     }

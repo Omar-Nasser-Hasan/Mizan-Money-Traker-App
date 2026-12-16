@@ -871,4 +871,7 @@
     <string name="widget_expense">+ Expense</string>
     <string name="widget_income">+ Income</string>
     <string name="widget_mic">Mic</string>
+    <string name="asset_lot_refused">This would leave a sale larger than the holding on its date. Change or remove the later sale first.</string>
+    <string name="wealth_history_inconsistent_note">The trades of %1$s do not add up (a sale is larger than the holding on its date), so it is left out until you fix them.</string>
+    <string name="wealth_load_failed">Wealth could not be calculated. Close this screen and open it again.</string>
 </resources>

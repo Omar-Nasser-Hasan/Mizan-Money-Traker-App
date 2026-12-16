@@ -1437,6 +1437,9 @@ interface AssetDao {
     @Query("SELECT * FROM asset_transactions WHERE assetId = :assetId AND deletedAt IS NULL ORDER BY date, id")
     fun observeTransactions(assetId: String): Flow<List<AssetTransactionEntity>>
 
+    @Query("SELECT * FROM asset_transactions WHERE assetId = :assetId AND deletedAt IS NULL ORDER BY date, id")
+    suspend fun activeTransactions(assetId: String): List<AssetTransactionEntity>
+
     @Query("SELECT * FROM asset_transactions WHERE id = :id LIMIT 1")
     suspend fun assetTransaction(id: String): AssetTransactionEntity?
 

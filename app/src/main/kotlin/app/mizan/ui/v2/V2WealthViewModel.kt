@@ -23,15 +23,19 @@ import app.mizan.data.repository.MizanRepository
 import app.mizan.domain.assets.HoldingsPerformance
 import app.mizan.domain.assets.HoldingsPerformanceCalculator
 import app.mizan.domain.money.MoneyMath
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
@@ -72,11 +76,13 @@ interface V2WealthComputation {
     fun snapshot(
         inputs: V2WealthInputs,
         now: Instant,
+        ensureActive: () -> Unit,
     ): V2WealthSnapshot
 
     fun trend(
         inputs: V2WealthInputs,
         now: Instant,
+        ensureActive: () -> Unit,
     ): Pair<List<LocalDate>, List<Long>>
 
     fun inflation(
@@ -84,12 +90,14 @@ interface V2WealthComputation {
         snapshot: V2WealthSnapshot,
         history: InflationHistory?,
         now: Instant,
+        ensureActive: () -> Unit,
     ): V2WealthInflationSnapshot
 
     object Default : V2WealthComputation {
         override fun snapshot(
             inputs: V2WealthInputs,
             now: Instant,
+            ensureActive: () -> Unit,
         ): V2WealthSnapshot =
             V2WealthModels.build(
                 inputs.accounts,
@@ -103,11 +111,13 @@ interface V2WealthComputation {
                 now,
                 inputs.debts,
                 inputs.debtRepayments,
+                ensureActive,
             )
 
         override fun trend(
             inputs: V2WealthInputs,
             now: Instant,
+            ensureActive: () -> Unit,
         ): Pair<List<LocalDate>, List<Long>> =
             V2WealthModels.buildNetWorthTrend(
                 inputs.accounts,
@@ -122,6 +132,7 @@ interface V2WealthComputation {
                 inputs.debtRepayments,
                 now,
                 inputs.wealthEntries,
+                ensureActive,
             )
 
         override fun inflation(
@@ -129,6 +140,7 @@ interface V2WealthComputation {
             snapshot: V2WealthSnapshot,
             history: InflationHistory?,
             now: Instant,
+            ensureActive: () -> Unit,
         ): V2WealthInflationSnapshot =
             V2WealthModels.buildInflationSnapshot(
                 inputs.accounts,
@@ -145,6 +157,7 @@ interface V2WealthComputation {
                 inputs.debts,
                 inputs.debtRepayments,
                 inputs.wealthEntries,
+                ensureActive,
             )
     }
 }
@@ -166,16 +179,45 @@ class V2WealthViewModel(
     private var lastTrend: Pair<List<LocalDate>, List<Long>>? = null
     private var lastInflation: V2WealthInflationSnapshot? = null
 
+    private val failedState = MutableStateFlow(false)
+
+    /** True when the figures could not be calculated; the screen then shows a message instead of crashing. */
+    val failed: StateFlow<Boolean> = failedState
+
     val state: StateFlow<V2WealthUiState?> =
-        combine(inputs, inflationHistory) { ledger, history -> ledger to history }
+        combine(inputs.distinctUntilChanged(), inflationHistory) { ledger, history -> ledger to history }
             .transformLatest { (ledger, history) ->
                 val now = Instant.now()
-                val base = withContext(dispatcher) { stage(ledger, history, computation.snapshot(ledger, now)) }
+                // Every stage checks for cancellation as it works, so a newer ledger change stops this one at once.
+                val base =
+                    try {
+                        withContext(dispatcher) { stage(ledger, history, computation.snapshot(ledger, now) { ensureActive() }) }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (failure: Exception) {
+                        failedState.value = true
+                        return@transformLatest
+                    }
+                failedState.value = false
                 emit(base.copy(netWorthTrend = lastTrend, inflationSnapshot = lastInflation))
-                val trend = withContext(dispatcher) { computation.trend(ledger, now) }
+                val trend =
+                    try {
+                        withContext(dispatcher) { computation.trend(ledger, now) { ensureActive() } }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (failure: Exception) {
+                        emptyList<LocalDate>() to emptyList()
+                    }
                 lastTrend = trend
                 emit(base.copy(netWorthTrend = trend, inflationSnapshot = lastInflation))
-                val inflation = withContext(dispatcher) { computation.inflation(ledger, base.snapshot, history, now) }
+                val inflation =
+                    try {
+                        withContext(dispatcher) { computation.inflation(ledger, base.snapshot, history, now) { ensureActive() } }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (failure: Exception) {
+                        V2WealthInflationSnapshot(null, emptyList(), emptyList())
+                    }
                 lastInflation = inflation
                 emit(base.copy(netWorthTrend = trend, inflationSnapshot = inflation))
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)

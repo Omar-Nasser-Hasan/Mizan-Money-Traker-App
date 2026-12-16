@@ -32,12 +32,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.mizan.R
-import app.mizan.data.db.AssetTransactionEntity
 import app.mizan.data.prices.priceKey
+import app.mizan.data.repository.AssetLotRefusedException
 import app.mizan.data.repository.MizanRepository
+import app.mizan.data.repository.safePosition
+import app.mizan.data.repository.toDomainTrade
 import app.mizan.domain.assets.AssetTransaction
 import app.mizan.domain.assets.AssetTransactionKind
-import app.mizan.domain.assets.AverageCost
+import app.mizan.domain.assets.AverageCostPosition
 import app.mizan.domain.ledger.PaymentType
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
@@ -132,8 +134,14 @@ fun V2AssetTradeScreen(
     }
     val currency = asset.quoteCurrency
     val decimals = currencies.firstOrNull { it.code == currency }?.decimals ?: 2
-    val selectedTrades = trades.filter { it.assetId == asset.id && it.deletedAt == null }.map(::toDomainAssetTrade)
-    val position = remember(selectedTrades) { AverageCost.position(selectedTrades) }
+    val selectedTrades = trades.filter { it.assetId == asset.id && it.deletedAt == null }.map { it.toDomainTrade() }
+    val position = remember(selectedTrades) { safePosition(selectedTrades) ?: AverageCostPosition() }
+    val tradeDate = remember(bookedDate) { runCatching { LocalDate.parse(bookedDate) }.getOrNull() }
+    // A sale cannot exceed what was held on its own date, which matters for a backdated one.
+    val sellLimit =
+        remember(selectedTrades, tradeDate, position) {
+            tradeDate?.let { date -> safePosition(selectedTrades.filter { it.date <= date })?.quantity } ?: position.quantity
+        }
     val savedPrice = prices.filter { it.key == asset.priceKey() }.maxByOrNull { it.asOf }
     val todayPrice = savedPrice?.price?.let { runCatching { BigDecimal(it) }.getOrNull() }
     val parsedQuantity = quantity.trim().toBigDecimalOrNull()
@@ -375,12 +383,12 @@ fun V2AssetTradeScreen(
                     }
                 }
             }
-            if (selling && parsedQuantity != null && parsedQuantity > position.quantity) {
+            if (selling && parsedQuantity != null && parsedQuantity > sellLimit) {
                 item {
                     Text(
                         stringResource(
                             R.string.asset_you_cannot_sell_more_than,
-                            position.quantity.stripTrailingZeros().toPlainString(),
+                            sellLimit.stripTrailingZeros().toPlainString(),
                             asset.unit,
                         ),
                         color = LocalMzTokens.current.expense,
@@ -414,7 +422,7 @@ fun V2AssetTradeScreen(
                         q == null || price == null || feeMinor == null || date == null || selectedAccount == null || preview == null
                     ) {
                         error = uiResources.getString(R.string.asset_enter_a_valid_quantity_unit_price)
-                    } else if (selling && q > position.quantity) {
+                    } else if (selling && q > sellLimit) {
                         error = uiResources.getString(R.string.asset_you_cannot_sell_more_than_the)
                     } else {
                         saving = true
@@ -443,7 +451,14 @@ fun V2AssetTradeScreen(
                             }.onSuccess {
                                 onSaved(asset.id)
                             }.onFailure { failure ->
-                                error = uiResources.getString(R.string.asset_could_not_save_this_trade)
+                                error =
+                                    uiResources.getString(
+                                        if (failure is AssetLotRefusedException) {
+                                            R.string.asset_lot_refused
+                                        } else {
+                                            R.string.asset_could_not_save_this_trade
+                                        },
+                                    )
                             }
                             saving = false
                         }
@@ -452,25 +467,11 @@ fun V2AssetTradeScreen(
                 Modifier.fillMaxWidth(),
                 enabled =
                     !saving && preview != null && selectedAccount != null &&
-                        (!selling || parsedQuantity?.let { it <= position.quantity } == true),
+                        (!selling || parsedQuantity?.let { it <= sellLimit } == true),
             )
         }
     }
 }
-
-private fun toDomainAssetTrade(trade: AssetTransactionEntity) =
-    AssetTransaction(
-        trade.id,
-        trade.assetId,
-        AssetTransactionKind.valueOf(trade.kind),
-        LocalDate.parse(trade.date),
-        BigDecimal(trade.quantity),
-        BigDecimal(trade.unitPrice),
-        trade.feeMinor,
-        trade.totalMinor,
-        trade.txnId,
-        trade.note,
-    )
 
 private fun parseMinor(
     value: String,

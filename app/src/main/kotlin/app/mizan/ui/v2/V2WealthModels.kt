@@ -16,10 +16,10 @@ import app.mizan.data.db.PriceSnapshotEntity
 import app.mizan.data.db.StatsEntryRow
 import app.mizan.data.db.WealthEntryRow
 import app.mizan.data.prices.priceKey
+import app.mizan.data.repository.safePosition
 import app.mizan.domain.assets.AssetTransaction
-import app.mizan.domain.assets.AssetTransactionKind
 import app.mizan.domain.assets.AssetType
-import app.mizan.domain.assets.AverageCost
+import app.mizan.domain.assets.AverageCostPosition
 import app.mizan.domain.assets.WealthCalculator
 import app.mizan.domain.assets.WealthCashBucket
 import app.mizan.domain.assets.WealthHoldingInput
@@ -48,8 +48,13 @@ data class V2WealthPosition(
     val unrealizedEgpMinor: Long,
     val realizedEgpMinor: Long,
     val weightBasisPoints: Long,
+    /** False when the holding's price currency has never had a rate: it is left out of every EGP total, never counted 1:1. */
+    val hasRate: Boolean = true,
 ) {
     val stale: Boolean get() = ageHours != null && ageHours >= 24L
+
+    /** A holding that is owned but cannot be valued in EGP for want of a rate. */
+    val noRate: Boolean get() = !hasRate && quantity > BigDecimal.ZERO
 }
 
 data class V2WealthSnapshot(
@@ -61,6 +66,8 @@ data class V2WealthSnapshot(
     val otherCurrencies: List<V2OtherCurrencyPosition> = emptyList(),
     /** Currencies held in an included account that have never had a rate: left out of every EGP total. */
     val noRateCurrencies: Set<String> = emptySet(),
+    /** Holdings whose trades are impossible (a sale larger than the holding on its date): left out until fixed. */
+    val inconsistentAssets: List<String> = emptyList(),
 )
 
 data class V2OtherCurrencyPosition(
@@ -110,11 +117,13 @@ object V2WealthModels {
         now: Instant,
         debts: List<DebtEntity> = emptyList(),
         debtRepayments: List<DebtRepaymentRow> = emptyList(),
+        ensureActive: () -> Unit = {},
     ): V2WealthSnapshot {
+        val index = WealthIndex(accounts, transactions, prices, fxHistory, emptyList(), statsEntries)
         val activeAccounts = accounts.filter { it.includeInTotals }.associateBy { it.id }
         val allIncludedBalances = balances.filter { it.accountId in activeAccounts }
         // A bucket whose currency has never had a rate has no EGP value and stays out of every total.
-        val noRateCurrencies = allIncludedBalances.filter { !it.hasRate }.map { it.currency }.toSortedSet()
+        val noRateBalanceCurrencies = allIncludedBalances.filter { !it.hasRate }.map { it.currency }
         val includedBalances = allIncludedBalances.filter { it.hasRate }
         val today = now.atZone(cairo).toLocalDate()
         val monthAgo = today.minusDays(30)
@@ -124,28 +133,20 @@ object V2WealthModels {
             }
         val currentInputs =
             assets.mapNotNull { asset ->
-                holdingInput(asset, transactions, prices, fxHistory, currencies, today, now)
+                ensureActive()
+                holdingInput(index, asset, currencies, today, now)
             }
         val currentCashEgp =
-            cash.fold(
-                0L,
-            ) { total, bucket ->
-                Math.addExact(
-                    total,
-                    app.mizan.domain.money.MoneyMath
-                        .baseMinor(bucket.amountMinor, bucket.currencyDecimals, bucket.egpPerUnit),
-                )
+            cash.fold(0L) { total, bucket ->
+                Math.addExact(total, MoneyMath.baseMinor(bucket.amountMinor, bucket.currencyDecimals, bucket.egpPerUnit))
             }
-        val recentCashDelta =
-            statsEntries
-                .asSequence()
-                .filter { it.accountId in activeAccounts && LocalDate.parse(it.bookedDate) > monthAgo }
-                .fold(0L) { total, row -> Math.addExact(total, row.baseMinor) }
+        val recentCashDelta = activeAccounts.keys.fold(0L) { total, id -> Math.addExact(total, index.statsAfter(id, monthAgo)) }
         val previousCashEgp = Math.subtractExact(currentCashEgp, recentCashDelta)
         val previousCash = listOf(WealthCashBucket(previousCashEgp, 2, BigDecimal.ONE))
         val previousInputs =
             assets.mapNotNull { asset ->
-                holdingInput(asset, transactions, prices, fxHistory, currencies, monthAgo, now, beforeOrOn = monthAgo)
+                ensureActive()
+                holdingInput(index, asset, currencies, monthAgo, now, beforeOrOn = monthAgo)
             }
         val previousDebts = valuedDebtBalances(debts, debtRepayments, currencies, fxHistory, monthAgo)
         val currentDebts = valuedDebtBalances(debts, debtRepayments, currencies, fxHistory, today)
@@ -166,14 +167,16 @@ object V2WealthModels {
                 payablesEgpMinor = currentDebts.filter { it.direction == "BORROWED" }.sumOf { it.principalMinor },
             )
         val valuesById = summary.holdings.associateBy { it.assetId }
+        val inconsistent = mutableListOf<String>()
         val positions =
             assets.map { asset ->
-                val trades = transactionsFor(asset.id, transactions)
-                val price = resolvedPrice(asset, trades, prices, now)
-                val rate = price?.let { rateOnOrBefore(it.currency, today, fxHistory) } ?: BigDecimal.ONE
+                ensureActive()
+                val trades = index.trades(asset.id)
+                val price = resolvedPrice(index, asset, trades, now)
                 val currency = price?.currency ?: asset.quoteCurrency
+                val rate = index.rate(currency, today)
                 val decimals = currencyDecimals(currency, currencies)
-                val position = AverageCost.position(trades)
+                val position = safePosition(trades) ?: AverageCostPosition().also { inconsistent += asset.name }
                 val value: WealthHoldingValue? = valuesById[asset.id]
                 V2WealthPosition(
                     asset = asset,
@@ -183,18 +186,19 @@ object V2WealthModels {
                     source = price?.source ?: PriceSource.NONE,
                     ageHours = price?.asOf?.let { ageHours(now, it) },
                     valueEgpMinor = value?.valueEgpMinor ?: 0L,
-                    costEgpMinor = value?.costEgpMinor ?: convert(position.costMinor, decimals, rate),
-                    unrealizedEgpMinor = value?.unrealizedProfitEgpMinor ?: -convert(position.costMinor, decimals, rate),
-                    realizedEgpMinor = value?.realizedProfitEgpMinor ?: convert(position.realizedProfitMinor, decimals, rate),
+                    costEgpMinor = value?.costEgpMinor ?: rate?.let { convert(position.costMinor, decimals, it) } ?: 0L,
+                    unrealizedEgpMinor = value?.unrealizedProfitEgpMinor ?: rate?.let { -convert(position.costMinor, decimals, it) } ?: 0L,
+                    realizedEgpMinor =
+                        value?.realizedProfitEgpMinor ?: rate?.let { convert(position.realizedProfitMinor, decimals, it) } ?: 0L,
                     weightBasisPoints = value?.weightBasisPoints ?: 0L,
+                    hasRate = rate != null,
                 )
             }
         val accountTotals =
             includedBalances
                 .groupBy { activeAccounts.getValue(it.accountId).type }
                 .map { (type, rows) ->
-                    type to
-                        rows.fold(0L) { total, row -> Math.addExact(total, row.currentEgpMinor ?: 0L) }
+                    type to rows.fold(0L) { total, row -> Math.addExact(total, row.currentEgpMinor ?: 0L) }
                 }.sortedBy { it.first }
         val otherCurrencies =
             includedBalances.filter { it.currency != "EGP" && it.openingMinor + it.entryMinor != 0L }.map { row ->
@@ -203,14 +207,13 @@ object V2WealthModels {
                         LocalDate.parse(it.date) to BigDecimal(it.egpPerUnit)
                     }
                 val latestRate = fxHistory.filter { it.currency == row.currency }.maxByOrNull { it.date }
-                val currentRate = history.lastOrNull()?.second ?: BigDecimal(requireNotNull(row.egpPerUnit))
+                // The rate the balance itself is valued at (a pinned or just-fetched rate), so the card agrees with its value.
+                val currentRate = BigDecimal(requireNotNull(row.egpPerUnit))
                 val rates = history.map { it.second }.ifEmpty { listOf(currentRate) }
                 val average =
                     rates
-                        .fold(
-                            BigDecimal.ZERO,
-                            BigDecimal::add,
-                        ).divide(BigDecimal.valueOf(rates.size.toLong()), 8, java.math.RoundingMode.HALF_UP)
+                        .fold(BigDecimal.ZERO, BigDecimal::add)
+                        .divide(BigDecimal.valueOf(rates.size.toLong()), 8, java.math.RoundingMode.HALF_UP)
                 val first = history.firstOrNull()?.second
                 val change =
                     first?.takeIf { it.signum() != 0 }?.let {
@@ -237,10 +240,7 @@ object V2WealthModels {
             }
         val egpCashMinor =
             includedBalances.filter { it.currency == "EGP" }.fold(0L) { total, row ->
-                Math.addExact(
-                    total,
-                    row.openingMinor + row.entryMinor,
-                )
+                Math.addExact(total, row.openingMinor + row.entryMinor)
             }
         val otherCurrencyValue = otherCurrencies.fold(0L) { total, position -> Math.addExact(total, position.currentValueEgpMinor) }
         return V2WealthSnapshot(
@@ -250,7 +250,8 @@ object V2WealthModels {
             egpCashMinor,
             otherCurrencyValue,
             otherCurrencies,
-            noRateCurrencies,
+            (noRateBalanceCurrencies + positions.filter { it.noRate }.map { it.priceCurrency }).toSortedSet(),
+            inconsistent,
         )
     }
 
@@ -267,7 +268,9 @@ object V2WealthModels {
         debtRepayments: List<DebtRepaymentRow>,
         now: Instant,
         wealthEntries: List<WealthEntryRow> = emptyList(),
+        ensureActive: () -> Unit = {},
     ): Pair<List<LocalDate>, List<Long>> {
+        val index = WealthIndex(accounts, transactions, prices, fxHistory, wealthEntries, statsEntries)
         val activeAccounts = accounts.filter { it.includeInTotals }.associateBy { it.id }
         val includedBalances = balances.filter { it.accountId in activeAccounts }
         val today = now.atZone(cairo).toLocalDate()
@@ -275,11 +278,10 @@ object V2WealthModels {
         val dates = (0L..30L).map(monthAgo::plusDays)
         val values =
             dates.map { date ->
-                val historicalCash = cashValueAtDate(includedBalances, accounts, wealthEntries, fxHistory, date, statsEntries)
+                ensureActive()
+                val historicalCash = cashValueAtDate(index, includedBalances, date)
                 val historicalHoldings =
-                    assets.mapNotNull { asset ->
-                        holdingInput(asset, transactions, prices, fxHistory, currencies, date, now, beforeOrOn = date)
-                    }
+                    assets.mapNotNull { asset -> holdingInput(index, asset, currencies, date, now, beforeOrOn = date) }
                 val historicalDebts = valuedDebtBalances(debts, debtRepayments, currencies, fxHistory, date)
                 WealthCalculator
                     .calculate(
@@ -307,6 +309,7 @@ object V2WealthModels {
         debts: List<DebtEntity> = emptyList(),
         debtRepayments: List<DebtRepaymentRow> = emptyList(),
         wealthEntries: List<WealthEntryRow> = emptyList(),
+        ensureActive: () -> Unit = {},
     ): V2WealthInflationSnapshot {
         val today = now.atZone(cairo).toLocalDate()
         val investmentIds = accounts.filter { it.type == "INVESTMENT" && it.includeInTotals && !it.archived }.map { it.id }.toSet()
@@ -318,55 +321,52 @@ object V2WealthModels {
                     val amount = if (row.baseMinor < 0L) Math.negateExact(row.baseMinor) else row.baseMinor
                     Math.addExact(total, amount)
                 }
-        val result =
-            if (unvaluedInvestmentEntries > 0L) {
-                V2WealthInflationSnapshot(null, emptyList(), emptyList(), unvaluedInvestmentEntries)
-            } else {
-                val realReturn =
-                    realInvestmentReturn(
-                        accounts,
-                        balances,
-                        currencies,
-                        assets,
-                        transactions,
-                        fxHistory,
-                        statsEntries,
-                        holdings,
-                        today,
-                        monthlyChanges,
-                    )
-                val trend =
-                    realReturnTrend(
-                        accounts,
-                        balances,
-                        currencies,
-                        assets,
-                        transactions,
-                        prices,
-                        fxHistory,
-                        statsEntries,
-                        holdings,
-                        now,
-                        today,
-                        monthlyChanges,
-                        wealthEntries,
-                    )
-                V2WealthInflationSnapshot(realReturn, trend.second, trend.first)
-            }
-        return result
+        if (unvaluedInvestmentEntries > 0L) return V2WealthInflationSnapshot(null, emptyList(), emptyList(), unvaluedInvestmentEntries)
+        val index = WealthIndex(accounts, transactions, prices, fxHistory, wealthEntries, statsEntries)
+        val realReturn =
+            realInvestmentReturn(
+                index,
+                accounts,
+                balances,
+                currencies,
+                assets,
+                transactions,
+                statsEntries,
+                holdings,
+                today,
+                monthlyChanges,
+                ensureActive,
+            )
+        val trend =
+            realReturnTrend(
+                index,
+                accounts,
+                balances,
+                currencies,
+                assets,
+                transactions,
+                statsEntries,
+                holdings,
+                now,
+                today,
+                monthlyChanges,
+                ensureActive,
+            )
+        return V2WealthInflationSnapshot(realReturn, trend.second, trend.first)
     }
 
     private fun realInvestmentReturn(
+        index: WealthIndex,
         accounts: List<AccountEntity>,
         balances: List<AccountBalanceRow>,
         currencies: List<CurrencyEntity>,
         assets: List<AssetEntity>,
         transactions: List<AssetTransactionEntity>,
-        fxHistory: List<FxRateEntity>,
         statsEntries: List<StatsEntryRow>,
         holdings: List<WealthHoldingValue>,
         today: LocalDate,
         monthlyChanges: List<MonthlyInflationChange>,
+        ensureActive: () -> Unit,
     ): RealInvestmentReturn? {
         if (monthlyChanges.isEmpty()) return null
         val includedIds =
@@ -377,42 +377,32 @@ object V2WealthModels {
         val includedBalances = balances.filter { it.accountId in includedIds }
         val liveAssets = assets.associateBy { it.id }
         val assetTrades = transactions.filter { it.deletedAt == null }
-        val assetQuantities =
-            liveAssets.keys.associateWith { assetId ->
-                AverageCost.position(transactionsFor(assetId, assetTrades)).quantity
-            }
+        val assetQuantities = liveAssets.keys.associateWith { assetId -> safePosition(index.trades(assetId))?.quantity ?: return null }
         if (assetTrades.any { it.kind == "ADJUST" } || assetTrades.any { it.txnId == null && it.kind != "BUY" }) return null
         if (assetQuantities.any { (id, quantity) -> quantity > BigDecimal.ZERO && holdings.none { it.assetId == id } }) return null
         val flows =
-            buildInflationCashFlows(accounts, includedBalances, currencies, liveAssets, assetTrades, fxHistory, statsEntries, today)
+            buildInflationCashFlows(index, accounts, includedBalances, currencies, liveAssets, assetTrades, statsEntries, today)
                 ?: return null
-        val currentCash =
-            includedBalances.fold(0L) { total, balance ->
-                Math.addExact(
-                    total,
-                    balance.currentEgpMinor ?: 0L,
-                )
-            }
+        val currentCash = includedBalances.fold(0L) { total, balance -> Math.addExact(total, balance.currentEgpMinor ?: 0L) }
         val currentHoldings = holdings.fold(0L) { total, holding -> Math.addExact(total, holding.valueEgpMinor) }
         val currentValue = Math.addExact(currentCash, currentHoldings)
         if (currentValue < 0L || flows.isEmpty()) return null
-        return RealInvestmentReturnCalculator.calculate(flows, currentValue, today, monthlyChanges)
+        return RealInvestmentReturnCalculator.calculate(flows, currentValue, today, monthlyChanges, ensureActive = ensureActive)
     }
 
     private fun realReturnTrend(
+        index: WealthIndex,
         accounts: List<AccountEntity>,
         balances: List<AccountBalanceRow>,
         currencies: List<CurrencyEntity>,
         assets: List<AssetEntity>,
         transactions: List<AssetTransactionEntity>,
-        prices: List<PriceSnapshotEntity>,
-        fxHistory: List<FxRateEntity>,
         statsEntries: List<StatsEntryRow>,
         currentHoldings: List<WealthHoldingValue>,
         now: Instant,
         today: LocalDate,
         monthlyChanges: List<MonthlyInflationChange>,
-        wealthEntries: List<WealthEntryRow>,
+        ensureActive: () -> Unit,
     ): Pair<List<LocalDate>, List<Long>> {
         if (monthlyChanges.isEmpty()) return emptyList<LocalDate>() to emptyList()
         if (currentHoldings.any { it.valueEgpMinor <= 0L && it.quantity > BigDecimal.ZERO }) return emptyList<LocalDate>() to emptyList()
@@ -421,14 +411,15 @@ object V2WealthModels {
                 .filter { it.type == "INVESTMENT" && it.includeInTotals && !it.archived }
                 .map { it.id }
                 .toSet()
+        val investmentBalances = balances.filter { it.accountId in investmentAccountIds }
         val contributionFlows =
             buildInflationCashFlows(
+                index,
                 accounts,
-                balances.filter { it.accountId in investmentAccountIds },
+                investmentBalances,
                 currencies,
                 assets.associateBy { it.id },
                 transactions.filter { it.deletedAt == null },
-                fxHistory,
                 statsEntries,
                 today,
             ) ?: return emptyList<LocalDate>() to emptyList()
@@ -439,19 +430,9 @@ object V2WealthModels {
         val outputDates = mutableListOf<LocalDate>()
         val values = mutableListOf<Long>()
         dates.forEach { date ->
-            val cash =
-                cashValueAtDate(
-                    balances.filter { it.accountId in investmentAccountIds },
-                    accounts,
-                    wealthEntries,
-                    fxHistory,
-                    date,
-                    statsEntries,
-                )
-            val historicalInputs =
-                assets.mapNotNull { asset ->
-                    holdingInput(asset, transactions, prices, fxHistory, currencies, date, now, beforeOrOn = date)
-                }
+            ensureActive()
+            val cash = cashValueAtDate(index, investmentBalances, date)
+            val historicalInputs = assets.mapNotNull { asset -> holdingInput(index, asset, currencies, date, now, beforeOrOn = date) }
             val holdingsValue =
                 WealthCalculator
                     .calculate(emptyList<WealthCashBucket>(), historicalInputs)
@@ -475,20 +456,19 @@ object V2WealthModels {
     }
 
     private fun buildInflationCashFlows(
+        index: WealthIndex,
         accounts: List<AccountEntity>,
         balances: List<AccountBalanceRow>,
         currencies: List<CurrencyEntity>,
         assets: Map<String, AssetEntity>,
         transactions: List<AssetTransactionEntity>,
-        fxHistory: List<FxRateEntity>,
         statsEntries: List<StatsEntryRow>,
         throughDate: LocalDate,
     ): List<InvestmentCashFlow>? {
         val ids = accounts.filter { it.type == "INVESTMENT" && it.includeInTotals && !it.archived }.map { it.id }.toSet()
         val flows = mutableListOf<InvestmentCashFlow>()
         balances.filter { it.accountId in ids }.forEach { balance ->
-            val account = accounts.first { it.id == balance.accountId }
-            val date = LocalDate.parse(account.openingDate)
+            val date = index.openingDate(balance.accountId) ?: return@forEach
             if (balance.openingMinor > 0 && !date.isAfter(throughDate)) {
                 flows +=
                     InvestmentCashFlow(
@@ -525,16 +505,17 @@ object V2WealthModels {
                 } ?: return@forEach
             flows += InvestmentCashFlow(LocalDate.parse(row.bookedDate), kotlin.math.abs(row.baseMinor), kind)
         }
+        val tradesWithCashEntry = statsEntries.mapNotNull { it.assetTxnId }.toSet()
         transactions
             .filter {
                 it.deletedAt == null &&
                     it.txnId == null &&
                     it.kind == "BUY" &&
-                    statsEntries.none { entry -> entry.assetTxnId == it.id } &&
+                    it.id !in tradesWithCashEntry &&
                     !LocalDate.parse(it.date).isAfter(throughDate)
             }.forEach { trade ->
                 val asset = assets[trade.assetId] ?: return@forEach
-                val rate = rateOnOrBefore(asset.quoteCurrency, LocalDate.parse(trade.date), fxHistory) ?: return null
+                val rate = index.rate(asset.quoteCurrency, LocalDate.parse(trade.date)) ?: return null
                 val amount = MoneyMath.baseMinor(trade.totalMinor, currencyDecimals(asset.quoteCurrency, currencies), rate)
                 if (amount > 0) flows += InvestmentCashFlow(LocalDate.parse(trade.date), amount, InvestmentCashFlow.Kind.CONTRIBUTION)
             }
@@ -542,20 +523,18 @@ object V2WealthModels {
     }
 
     private fun holdingInput(
+        index: WealthIndex,
         asset: AssetEntity,
-        transactions: List<AssetTransactionEntity>,
-        prices: List<PriceSnapshotEntity>,
-        fxHistory: List<FxRateEntity>,
         currencies: List<CurrencyEntity>,
         rateDate: LocalDate,
         now: Instant,
         beforeOrOn: LocalDate? = null,
     ): WealthHoldingInput? {
-        val trades = transactionsFor(asset.id, transactions).filter { beforeOrOn == null || it.date <= beforeOrOn }
-        val position = AverageCost.position(trades)
+        val trades = index.trades(asset.id).filter { beforeOrOn == null || it.date <= beforeOrOn }
+        val position = safePosition(trades) ?: return null
         if (position.quantity <= BigDecimal.ZERO) return null
-        val price = resolvedPrice(asset, trades, prices, now, beforeOrOn) ?: return null
-        val rate = rateOnOrBefore(price.currency, rateDate, fxHistory) ?: return null
+        val price = resolvedPrice(index, asset, trades, now, beforeOrOn) ?: return null
+        val rate = index.rate(price.currency, rateDate) ?: return null
         val decimals = currencyDecimals(price.currency, currencies)
         return WealthHoldingInput(
             assetId = asset.id,
@@ -582,28 +561,24 @@ object V2WealthModels {
     )
 
     private fun resolvedPrice(
+        index: WealthIndex,
         asset: AssetEntity,
         trades: List<AssetTransaction>,
-        prices: List<PriceSnapshotEntity>,
         now: Instant,
         beforeOrOn: LocalDate? = null,
     ): ResolvedAssetPrice? {
-        val key = asset.priceKey()
         val limit =
             beforeOrOn
                 ?.atTime(23, 59, 59)
                 ?.atZone(cairo)
                 ?.toInstant()
                 ?.toEpochMilli() ?: now.toEpochMilli()
-        val snapshot = prices.filter { it.key == key && it.asOf <= limit }.maxByOrNull { it.asOf }
+        val snapshot = index.quote(asset.priceKey(), limit)
         if (snapshot != null) {
             val source =
                 when {
                     asset.type == "GOLD" && asset.symbolOrKarats.uppercase() != "21K" &&
-                        snapshot.source.contains(
-                            "21K",
-                            ignoreCase = true,
-                        )
+                        snapshot.source.contains("21K", ignoreCase = true)
                     -> PriceSource.DERIVED
 
                     snapshot.isManual -> PriceSource.MANUAL
@@ -619,86 +594,34 @@ object V2WealthModels {
         }
     }
 
-    private fun transactionsFor(
-        id: String,
-        values: List<AssetTransactionEntity>,
-    ): List<AssetTransaction> =
-        values
-            .asSequence()
-            .filter { it.assetId == id && it.deletedAt == null }
-            .map {
-                AssetTransaction(
-                    id = it.id,
-                    assetId = it.assetId,
-                    kind = AssetTransactionKind.valueOf(it.kind),
-                    date = LocalDate.parse(it.date),
-                    quantity = BigDecimal(it.quantity),
-                    unitPrice = BigDecimal(it.unitPrice),
-                    feeMinor = it.feeMinor,
-                    totalMinor = it.totalMinor,
-                    txnId = it.txnId,
-                    note = it.note,
-                )
-            }.toList()
-
     private fun assetType(value: String): AssetType = runCatching { AssetType.valueOf(value) }.getOrDefault(AssetType.OTHER)
 
-    private fun rateOnOrBefore(
-        currency: String,
-        date: LocalDate,
-        history: List<FxRateEntity>,
-    ): BigDecimal? =
-        if (currency == "EGP") {
-            BigDecimal.ONE
-        } else {
-            history
-                .filter { it.currency == currency && LocalDate.parse(it.date) <= date }
-                .maxByOrNull { it.date }
-                ?.let { BigDecimal(it.egpPerUnit) }
-        }
-
     private fun cashValueAtDate(
+        index: WealthIndex,
         balances: List<AccountBalanceRow>,
-        accounts: List<AccountEntity>,
-        entries: List<WealthEntryRow>,
-        fxHistory: List<FxRateEntity>,
         date: LocalDate,
-        legacyStatsEntries: List<StatsEntryRow> = emptyList(),
     ): Long {
-        if (entries.isEmpty() && legacyStatsEntries.isNotEmpty()) {
+        if (index.usesLegacyEntries) {
             val includedIds = balances.map { it.accountId }.toSet()
             val openingValue =
                 balances.fold(0L) { total, balance ->
-                    val account = accounts.firstOrNull { it.id == balance.accountId } ?: return@fold total
-                    if (date.isBefore(LocalDate.parse(account.openingDate))) return@fold total
+                    val opened = index.openingDate(balance.accountId) ?: return@fold total
+                    if (date.isBefore(opened)) return@fold total
                     val rate =
-                        rateOnOrBefore(balance.currency, date, fxHistory) ?: balance.openingEgpPerUnit?.let(::BigDecimal)
+                        index.rate(balance.currency, date) ?: balance.openingEgpPerUnit?.let(::BigDecimal)
                             ?: return@fold total
                     Math.addExact(total, MoneyMath.baseMinor(balance.openingMinor, balance.decimals, rate))
                 }
-            val posted =
-                legacyStatsEntries
-                    .filter {
-                        it.accountId in includedIds && !LocalDate.parse(it.bookedDate).isAfter(date)
-                    }.sumOf { it.baseMinor }
+            val posted = includedIds.fold(0L) { total, id -> Math.addExact(total, index.statsThrough(id, date)) }
             return Math.addExact(openingValue, posted)
         }
         return balances.fold(0L) { total, balance ->
-            val account = accounts.firstOrNull { it.id == balance.accountId } ?: return@fold total
-            if (date.isBefore(LocalDate.parse(account.openingDate))) return@fold total
-            val amount =
-                Math.addExact(
-                    balance.openingMinor,
-                    entries
-                        .asSequence()
-                        .filter {
-                            it.accountId == balance.accountId && it.currency == balance.currency &&
-                                !LocalDate.parse(it.bookedDate).isAfter(date)
-                        }.fold(0L) { sum, row -> Math.addExact(sum, row.amountMinor) },
-                )
+            val opened = index.openingDate(balance.accountId) ?: return@fold total
+            if (date.isBefore(opened)) return@fold total
+            val amount = Math.addExact(balance.openingMinor, index.entriesThrough(balance.accountId, balance.currency, date))
             val rate =
-                rateOnOrBefore(balance.currency, date, fxHistory)
-                    ?: if (balance.currency == "EGP") BigDecimal.ONE else balance.openingEgpPerUnit?.let(::BigDecimal) ?: return@fold total
+                index.rate(balance.currency, date)
+                    ?: balance.openingEgpPerUnit?.let(::BigDecimal) ?: return@fold total
             Math.addExact(total, MoneyMath.baseMinor(amount, balance.decimals, rate))
         }
     }
@@ -712,9 +635,7 @@ object V2WealthModels {
         amountMinor: Long,
         decimals: Int,
         rate: BigDecimal,
-    ): Long =
-        app.mizan.domain.money.MoneyMath
-            .baseMinor(amountMinor, decimals, rate)
+    ): Long = MoneyMath.baseMinor(amountMinor, decimals, rate)
 
     private fun ageHours(
         now: Instant,

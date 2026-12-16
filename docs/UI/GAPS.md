@@ -25,6 +25,9 @@ Each open row names a reason and a target: **Phase 2** (the next build phase) or
 | Baseline profile | Curated, not generated or measured on a device | Needs a macrobenchmark on a phone | Phase 2 |
 | Screenshot capture in headless emulator runs | Tests that save a screenshot with `captureToImage` (6 files under `androidTest/.../ui/v2`) were reported to fail with a PixelCopy error when the emulator runs without a window | Emulator limit, not an app bug. The Step 5 full run used a windowed emulator and did not reproduce it, so the failing tests were not identified, and no skip rule was added | Phase 2 |
 | Reminder receiver export | `DailyReminderReceiver` is exported for its own action and BOOT_COMPLETED, so another app can make it check reminders | Harmless (it only posts Mizan's own reminders) but wider than needed | Phase 2 |
+| Import asset-buy total | `MizanImport` takes an ASSET_BUY `amount` as given even when it differs from quantity × unit price + fee | Needs a decision on how strict an import should be | Phase 2 |
+| XLSX import details | Error line numbers can drift after blank rows; date cells stored as Excel serial numbers are rejected as unreadable | Cosmetic and a format decision | Later |
+| Zakat and excluded accounts | Cash from accounts excluded from totals still counts toward Zakat | SPEC says all buckets; owner decision confirmed | Later |
 
 ## Closed in Step 5
 
