@@ -96,6 +96,7 @@ class Area2RestoreInstrumentedTest {
     @Test fun a_newer_backup_is_refused_before_any_file_is_touched() {
         val newer = backupWithManifest { it.replace(Regex("\"schemaVersion\":\\d+"), "\"schemaVersion\":9999") }
         val before = context.getDatabasePath(name).length()
+        val copiesBefore = preRestoreCopies()
 
         assertThrows(BackupTooNewException::class.java) { BackupArchive(context, database, name).restore(newer, passphrase) }
 
@@ -103,7 +104,7 @@ class Area2RestoreInstrumentedTest {
         assertEquals(1, count(database, "transactions"))
         assertTrue(database.isOpen)
         assertEquals(before, context.getDatabasePath(name).length())
-        assertTrue(preRestoreCopies().isEmpty())
+        assertEquals(copiesBefore, preRestoreCopies())
         assertTrue(File(privateFiles, "attachments/receipt").exists())
     }
 
@@ -112,6 +113,7 @@ class Area2RestoreInstrumentedTest {
         database.openHelper.writableDatabase.execSQL("DELETE FROM attachments")
         database.openHelper.writableDatabase.execSQL("DELETE FROM entries")
         database.openHelper.writableDatabase.execSQL("DELETE FROM transactions")
+        File(privateFiles, "attachments/receipt").delete()
         File(privateFiles, "attachments/marker").writeBytes(byteArrayOf(9))
 
         // Preferences are applied last; failing there must undo the database and the receipts as well.

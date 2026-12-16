@@ -10,6 +10,7 @@ import app.mizan.data.db.DebtEntity
 import app.mizan.data.db.EntryEntity
 import app.mizan.data.db.PlannedPaymentEntity
 import app.mizan.data.db.TxnEntity
+import app.mizan.data.repository.AssetLotRefusedException
 import app.mizan.data.repository.MizanRepository
 import app.mizan.data.repository.RestoreRefusal
 import app.mizan.data.repository.RestoreRefusedException
@@ -287,9 +288,15 @@ class TrackerRepositoryTest {
             repository.updateAssetBuy("buy", day, BigDecimal.ONE, BigDecimal("250"), BigDecimal("250"), 25_000)
             assertBalances(110_000, 175_000, 50_000)
 
+            // The sale relies on this purchase, so the purchase cannot be deleted first and nothing moves.
             val record = requireNotNull(database.assetDao().assetTransaction("buy")?.txnId)
+            assertThrows(AssetLotRefusedException::class.java) { runBlocking { repository.deleteRecord(record) } }
+            assertBalances(110_000, 175_000, 50_000)
+
+            repository.deleteRecord(requireNotNull(database.assetDao().assetTransaction("sell")?.txnId))
+            assertBalances(100_000, 175_000, 50_000)
             repository.deleteRecord(record)
-            assertBalances(110_000, 200_000, 50_000)
+            assertBalances(100_000, 200_000, 50_000)
         }
 
     @Test
