@@ -94,3 +94,5 @@ Overlapping entries may share one check and the same evidence. Do not repeat per
 - Planned payments: tap Mark paid on a planned expense's notification; expect the record in Records and the Cash or Bank tracker to move; delete that record and expect the payment to be due again in Plan.
 - Split income: save an income of 100.00 split 33.33% / 33.33% / 33.34% and 1.00 fixed; expect the fixed line to stay at 1.00 and the lines to add up to 100.00. Set percentages over 100%; expect a message and a disabled Save.
 - Goals: link a gold-coin holding to a goal; expect its value per coin (not per gram). Delete a goal; expect the account share it held to be free for another goal.
+- SMS draft time: receive an HSBC IPN SMS dated now; expect its draft time to match the time in the message (Cairo), and a date-only SMS to show that day. Enter the same amount and payee by hand first and expect "possible duplicate".
+- Widget after a record: add an expense; expect the widget's "Today" figure to rise within a few seconds, and to be masked with Hide amounts on.

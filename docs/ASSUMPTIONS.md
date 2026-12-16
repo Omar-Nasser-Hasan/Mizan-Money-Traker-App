@@ -261,3 +261,11 @@
 - **CPI refresh** waits 24 hours after a failed attempt; a cached series is still used and a cache older than 30 days is refreshed when due.
 - **Zakat keeps counting every bucket** (SPEC); a bucket or holding with no rate is not counted and the total is marked incomplete.
 - **XIRR precision.** 20 significant digits, stopped when the rate interval is under 1e-11; the result is the same as before to within 1 basis point.
+
+## Area 2 fixes (b)
+
+- **SMS time zone.** Bank SMS times and dates are Africa/Cairo. A date-only message is stored at Cairo midnight, and a draft stored at exactly Cairo midnight is treated as date-only (a timed message at 00:00 sharp would be matched by day, which is looser but harmless).
+- **Duplicate warning.** Same amount, currency and payee name (case-insensitive) on the same Cairo day for a date-only draft, within two minutes otherwise; any account. It only warns; the user decides.
+- **Notification capture is off.** `BankNotificationListener` stays in the code but does nothing, because without a list of banking-app packages it would read every app's notifications. Switch it on only with that list.
+- **Raw SMS text is not kept** once a draft is handled (Confirm, Dismiss, Reject, reversal dismissal), and existing handled drafts are blanked at startup. Pending drafts keep it, since Inbox may still need it. Backups therefore carry no handled message text.
+- **Widget.** Shows today's spend on the Cairo day: expense records only (transfers, investing and asset purchases are not spend), in EGP, masked by Hide amounts. It refreshes after any ledger write and at most every 30 minutes otherwise, so after midnight it can show yesterday's figure for up to 30 minutes.

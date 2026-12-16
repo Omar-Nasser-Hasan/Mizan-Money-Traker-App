@@ -43,7 +43,6 @@ fun V2InboxScreen(
 ) {
     val drafts by remember(repository) { repository.observeInboxDrafts() }.collectAsStateWithLifecycle(emptyList())
     val accounts by remember(repository) { repository.observeAccounts() }.collectAsStateWithLifecycle(emptyList())
-    val payees by remember(repository) { repository.observePayees() }.collectAsStateWithLifecycle(emptyList())
     val expenses by remember(repository, "EXPENSE") { repository.observeCategories("EXPENSE") }.collectAsStateWithLifecycle(emptyList())
     val incomes by remember(repository, "INCOME") { repository.observeCategories("INCOME") }.collectAsStateWithLifecycle(emptyList())
     val learnedCategories by remember(repository) { repository.observeLearnedPayeeCategories() }.collectAsStateWithLifecycle(emptyMap())
@@ -51,24 +50,10 @@ fun V2InboxScreen(
     var duplicateIds by remember { mutableStateOf(emptySet<String>()) }
     val scope = rememberCoroutineScope()
     val suggestedAccount = accounts.firstOrNull { it.id == lastAccountId } ?: accounts.firstOrNull { !it.archived }
-    LaunchedEffect(drafts, payees, suggestedAccount) {
+    LaunchedEffect(drafts) {
         duplicateIds =
             withContext(Dispatchers.IO) {
-                drafts
-                    .filter { draft ->
-                        val payeeId = payees.firstOrNull { it.name.equals(draft.merchant, true) }?.id
-                        val amount = draft.amountMinor
-                        suggestedAccount != null &&
-                            amount != null &&
-                            repository.isPossibleDuplicate(
-                                suggestedAccount.id,
-                                amount,
-                                payeeId,
-                                Instant.ofEpochMilli(draft.occurredAt),
-                                draft.currency,
-                            )
-                    }.map { it.id }
-                    .toSet()
+                drafts.filter { repository.isPossibleInboxDuplicate(it) }.map { it.id }.toSet()
             }
     }
     if (drafts.isEmpty()) {

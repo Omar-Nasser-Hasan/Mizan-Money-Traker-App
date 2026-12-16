@@ -756,6 +756,10 @@ interface InboxDao {
     @Query("SELECT * FROM inbox_drafts WHERE id = :id")
     suspend fun findById(id: String): InboxDraftEntity?
 
+    /** Drafts handled before the message text was dropped on handling. */
+    @Query("UPDATE inbox_drafts SET rawMessage = '' WHERE status != 'PENDING' AND rawMessage != ''")
+    suspend fun blankHandledMessages(): Int
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(value: InboxDraftEntity): Long
 
@@ -778,7 +782,10 @@ interface InboxDao {
         excludingId: String,
     ): InboxDraftEntity?
 
-    @Query("UPDATE inbox_drafts SET status = :status WHERE id = :id")
+    /** A handled draft keeps its figures but not the bank's message text. */
+    @Query(
+        "UPDATE inbox_drafts SET status = :status, rawMessage = CASE WHEN :status = 'PENDING' THEN rawMessage ELSE '' END WHERE id = :id",
+    )
     suspend fun setStatus(
         id: String,
         status: String,
@@ -1112,6 +1119,12 @@ interface LedgerDao {
 
     @Insert suspend fun insertEntries(values: List<EntryEntity>)
 
+    /** Money spent on one date in EGP minor units: expense records only, never transfers, investing or asset purchases. */
+    @Query(
+        "SELECT COALESCE(-SUM(e.baseMinor), 0) FROM transactions t JOIN entries e ON e.txnId = t.id WHERE t.deletedAt IS NULL AND t.kind = 'EXPENSE' AND t.bookedDate = :date",
+    )
+    suspend fun spentOn(date: String): Long
+
     @Query(
         "UPDATE transactions SET kind = :kind, bookedAt = :bookedAt, bookedDate = :bookedDate, note = :note, paymentType = :paymentType, updatedAt = :updatedAt WHERE id = :id",
     )
@@ -1220,6 +1233,26 @@ interface LedgerDao {
         payeeId: String?,
         bookedAt: Long,
         currency: String?,
+    ): Boolean
+
+    /** Any account: the same amount, currency and payee name inside [from, to). Hand-typed records count. */
+    @Query(
+        """
+        SELECT EXISTS(
+            SELECT 1 FROM transactions t JOIN entries e ON e.txnId = t.id
+            LEFT JOIN payees p ON p.id = t.payeeId
+            WHERE t.deletedAt IS NULL AND ABS(e.amountMinor) = :amountMinor AND e.currency = :currency
+              AND ((:merchant IS NULL AND t.payeeId IS NULL) OR p.name = :merchant COLLATE NOCASE)
+              AND t.bookedAt >= :from AND t.bookedAt < :to
+        )
+        """,
+    )
+    suspend fun hasPossibleInboxDuplicate(
+        amountMinor: Long,
+        currency: String,
+        merchant: String?,
+        from: Long,
+        to: Long,
     ): Boolean
 
     @Query(

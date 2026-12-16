@@ -1,5 +1,16 @@
 # Changelog
 
+## Area 2 fixes (b): SMS inbox and widget
+
+- **A bad date no longer kills the app** (finding 2). An HSBC date such as 31FEB26 or an unknown month, or a Banque Misr date such as 30/02/2026, makes the message unreadable (ignored) instead of throwing; Banque Misr dates are read strictly, so they are no longer clamped to the month's last day. The receiver also catches any failure while drafting.
+- **SMS times are Cairo time** (finding 3). The IPN time and date-only messages were read as UTC; both are now Africa/Cairo (a date-only message is Cairo midnight).
+- **The duplicate warning matches by day** (finding 3): a draft is a possible duplicate when a record has the same amount, currency and payee name on the draft's Cairo day (a message with a time: within two minutes), on any account, including hand-typed records. The unused `SmsParser.isPossibleDuplicate` is removed.
+- **Multi-part SMS are joined** (finding 4) by sender and timestamp before reading. Reading bank-app notifications is switched off (the listener returns at once and its Settings toggle is gone) until the banking apps' package names are known.
+- **Handled drafts forget the bank's text** (finding 5). Confirming, dismissing, rejecting and an automatic reversal dismissal blank `rawMessage`; drafts handled before this change are blanked once at startup (a plain UPDATE, no schema change).
+- **The widget shows today's spend** (finding 10), labelled "Today", from expense records only on the Cairo day, masked by Hide amounts, refreshed after every ledger write (and every 30 minutes as a fallback).
+- **The reminder receiver is no longer exported** (finding 16); the alarm and the boot broadcast still reach it.
+- Tests: invalid dates, Cairo time and the duplicate window (JVM); blanking on confirm/reject/reversal and at startup, the day-level duplicate guard and the widget's spend query (instrumented, real Room); widget text.
+
 ## Area 2 fixes (a): assets, wealth and stats
 
 - **A sale can no longer be backdated before its purchase** (finding 1). `AssetLotRules` replays a lot list and refuses a sale larger than the holding on its date; the repository checks it, inside the write, for a new trade, an edited lot, deleting a lot-linked record and restoring a deleted one, and answers with "This would leave a sale larger than the holding on its date. Change or remove the later sale first." The trade screen also checks the typed date. Same-day buys count before same-day sales.

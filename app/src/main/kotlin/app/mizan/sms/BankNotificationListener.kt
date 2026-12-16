@@ -11,6 +11,12 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 import javax.inject.Inject
 
+/**
+ * Reading bank-app notifications is switched off until the banking apps' package names are known: without them the
+ * listener would read every app's notifications. The code stays so it can be switched on with that list.
+ */
+private const val NOTIFICATION_CAPTURE_AVAILABLE = false
+
 @AndroidEntryPoint
 class BankNotificationListener : NotificationListenerService() {
     @Inject lateinit var repository: app.mizan.data.repository.MizanRepository
@@ -18,6 +24,7 @@ class BankNotificationListener : NotificationListenerService() {
     @Inject lateinit var capture: InboxCapture
 
     override fun onNotificationPosted(notification: StatusBarNotification) {
+        if (!NOTIFICATION_CAPTURE_AVAILABLE) return
         val extras = notification.notification.extras
         val text = extras.getCharSequence("android.text")?.toString().orEmpty()
         val title = extras.getCharSequence("android.title")?.toString().orEmpty()

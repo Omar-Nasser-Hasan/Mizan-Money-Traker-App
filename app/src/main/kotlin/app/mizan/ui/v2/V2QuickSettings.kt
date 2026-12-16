@@ -6,8 +6,6 @@ package app.mizan.ui.v2
 import android.Manifest
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
-import android.content.Intent
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -93,12 +91,6 @@ fun V2QuickSettingsScreen(
                                 scope.launch { repository.settings.set(SettingFlag.SMS, false) }
                             }
                         }, stringResource(R.string.p13_sms))
-                        MzToggle(state!![SettingFlag.NOTIFICATION_INBOX], { enabled ->
-                            scope.launch {
-                                repository.settings.set(SettingFlag.NOTIFICATION_INBOX, enabled)
-                                if (enabled) context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                            }
-                        }, stringResource(R.string.p13_bank_notifications))
                         Text(stringResource(R.string.p13_inbox_note))
                         MzButton(
                             stringResource(R.string.p13_access_guide),

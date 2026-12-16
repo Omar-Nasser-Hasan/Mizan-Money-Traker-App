@@ -10,9 +10,11 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
 import java.time.Instant
-import java.time.ZoneOffset
+import java.time.ZoneId
 
 class SmsParserTest {
+    private val cairo = ZoneId.of("Africa/Cairo")
+
     @Test
     fun `every redacted SMS sample parses to its expectation`() {
         val cases = loadSamples()
@@ -37,7 +39,7 @@ class SmsParserTest {
                     assertEquals(
                         it,
                         draft.occurredAt
-                            .atZone(ZoneOffset.UTC)
+                            .atZone(cairo)
                             .toLocalDate()
                             .toString(),
                     )
@@ -46,7 +48,7 @@ class SmsParserTest {
                     assertEquals(
                         it,
                         draft.occurredAt
-                            .atZone(ZoneOffset.UTC)
+                            .atZone(cairo)
                             .toLocalTime()
                             .toString(),
                     )
@@ -69,16 +71,49 @@ class SmsParserTest {
     }
 
     @Test
-    fun `duplicate guard allows distinct bank balances`() {
-        val draft =
-            SmsParser.parse(
-                "HSBC",
-                "From HSBC: 25JUL26 ATM Cash Withdrawal from 103-114***-001 EGP 4,000.00- Your available balance is EGP 24,724.74",
-                Instant.now(),
-            )!!
-        val existing = DuplicateCandidate(400_000, "EGP", "cash", "ATM", 2_872_474, draft.occurredAt)
-        assertFalse(SmsParser.isPossibleDuplicate(draft, "cash", listOf(existing)))
-        assertTrue(SmsParser.isPossibleDuplicate(draft, "cash", listOf(existing.copy(balanceMinor = draft.balanceMinor))))
+    fun `an impossible date is not a readable message`() {
+        val hsbc = "From HSBC: 31FEB26 ATM Cash Withdrawal from 103-114***-001 EGP 4,000.00- Your available balance is EGP 24,724.74"
+        assertEquals(null, SmsParser.parse("HSBC", hsbc, Instant.now()))
+        val unknownMonth = hsbc.replace("31FEB26", "15XYZ26")
+        assertEquals(null, SmsParser.parse("HSBC", unknownMonth, Instant.now()))
+        val bm = loadSamples().first { "now debited by EGP 470" in it.text }
+        val feb30 = bm.text.replace(Regex("on [0-9]{2}/[0-9]{2}/[0-9]{4}"), "on 30/02/2026")
+        assertEquals(null, SmsParser.parse(bm.sender, feb30, Instant.now()))
+        val day32 = bm.text.replace(Regex("on [0-9]{2}/[0-9]{2}/[0-9]{4}"), "on 32/01/2026")
+        assertEquals(null, SmsParser.parse(bm.sender, day32, Instant.now()))
+    }
+
+    @Test
+    fun `an IPN message time is Cairo time and a date-only message is Cairo midnight`() {
+        val ipn =
+            "Your HSBC Account ***1234 was credited with IPN inward transfer for EGP 150.00 on 15-01-2026 10:30 from Sara Ali with reference AB12CD34."
+        val timed = requireNotNull(SmsParser.parse("HSBC", ipn, Instant.now()))
+        assertEquals(Instant.parse("2026-01-15T08:30:00Z"), timed.occurredAt)
+        val summer = requireNotNull(SmsParser.parse("HSBC", ipn.replace("15-01-2026", "15-07-2026"), Instant.now()))
+        assertEquals(Instant.parse("2026-07-15T07:30:00Z"), summer.occurredAt)
+        val dateOnly =
+            requireNotNull(
+                SmsParser.parse(
+                    "HSBC",
+                    "From HSBC: 25JUL26 ATM Cash Withdrawal from 103-114***-001 EGP 4,000.00- Your available balance is EGP 24,724.74",
+                    Instant.now(),
+                ),
+            )
+        assertEquals(Instant.parse("2026-07-24T21:00:00Z"), dateOnly.occurredAt)
+        assertTrue(SmsDuplicateWindow.isDateOnly(dateOnly.occurredAt))
+        assertFalse(SmsDuplicateWindow.isDateOnly(timed.occurredAt))
+    }
+
+    @Test
+    fun `a date-only message matches the whole Cairo day and a timed one two minutes`() {
+        val midnight = Instant.parse("2026-07-24T21:00:00Z")
+        val (from, to) = SmsDuplicateWindow.range(midnight)
+        assertEquals(midnight.toEpochMilli(), from)
+        assertEquals(midnight.plusSeconds(86_400).toEpochMilli(), to)
+        val noon = Instant.parse("2026-01-15T08:30:00Z")
+        val (timedFrom, timedTo) = SmsDuplicateWindow.range(noon)
+        assertEquals(noon.minusSeconds(120).toEpochMilli(), timedFrom)
+        assertEquals(noon.plusSeconds(120).toEpochMilli() + 1, timedTo)
     }
 
     @Test

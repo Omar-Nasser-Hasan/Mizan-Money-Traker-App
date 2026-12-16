@@ -446,7 +446,7 @@ exchangerate-api.com/docs/free · goldpricez.com/about/api and /about/tos · oan
 
 ## 10. Quick entry
 
-**Widget and shortcuts.** A Glance widget 2×1 with \[+ Expense\] \[+ Income\] \[mic\]; an optional 4×2 showing today's spend and budget left. Taps deep-link into Entry with the last-used account. App shortcuts (long-press the icon) and a Quick Settings tile 'Add expense'. All respect hide-amounts.
+**Widget and shortcuts.** A Glance widget 2×1 with \[+ Expense\] \[+ Income\] \[mic\]; the widget shows today's spend (Cairo day, expense records only) with a "Today" label, masked by Hide amounts, and refreshes after every ledger write; an optional 4×2 adds budget left. Taps deep-link into Entry with the last-used account. App shortcuts (long-press the icon) and a Quick Settings tile 'Add expense'. All respect hide-amounts.
 
 **Voice.** Mic → system SpeechRecognizer → transcript → parser → Review sheet.
 

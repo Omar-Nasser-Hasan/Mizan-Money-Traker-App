@@ -34,6 +34,8 @@ import app.mizan.ui.v2.formatMizanAmount
 import app.mizan.worker.WorkerEntryPoint
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.flow.first
+import java.time.LocalDate
+import java.time.ZoneId
 
 class QuickEntryWidget : GlanceAppWidget() {
     override suspend fun provideGlance(
@@ -44,8 +46,8 @@ class QuickEntryWidget : GlanceAppWidget() {
         val preferences = repository.settings.snapshots.first()
         val enabled = preferences[SettingFlag.WIDGET]
         val hideAmounts = repository.observeHideAmounts().first()
-        val balance = repository.observeAccountBalances().first().firstOrNull()
-        val display = balance?.let { widgetAmountText(it.entryMinor + it.openingMinor, it.currency, hideAmounts) }
+        val today = LocalDate.now(ZoneId.of("Africa/Cairo"))
+        val display = widgetAmountText(repository.spentOn(today), "EGP", hideAmounts)
         provideContent {
             val wide = LocalSize.current.width >= 220.dp
             Box(
@@ -58,10 +60,13 @@ class QuickEntryWidget : GlanceAppWidget() {
                             context.getString(R.string.widget_app_name_caps),
                             style = TextStyle(color = ColorProvider(Color(0xFFE4C77B)), fontSize = 12.sp),
                         )
-                        if (display != null) {
-                            Spacer(GlanceModifier.width(8.dp))
-                            Text(display, style = TextStyle(color = ColorProvider(Color(0xFFF3F0E8)), fontSize = 14.sp))
-                        }
+                        Spacer(GlanceModifier.width(8.dp))
+                        Text(
+                            context.getString(R.string.widget_today),
+                            style = TextStyle(color = ColorProvider(Color(0xFFB9B5AA)), fontSize = 12.sp),
+                        )
+                        Spacer(GlanceModifier.width(6.dp))
+                        Text(display, style = TextStyle(color = ColorProvider(Color(0xFFF3F0E8)), fontSize = 14.sp))
                     }
                     if (enabled) {
                         Row(verticalAlignment = androidx.glance.layout.Alignment.Vertical.CenterVertically) {

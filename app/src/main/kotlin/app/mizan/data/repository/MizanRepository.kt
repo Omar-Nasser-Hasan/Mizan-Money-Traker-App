@@ -71,6 +71,7 @@ import app.mizan.domain.assets.AssetType
 import app.mizan.domain.assets.GoldRatios
 import app.mizan.domain.entry.SmsDraft
 import app.mizan.domain.entry.SmsDraftKind
+import app.mizan.domain.entry.SmsDuplicateWindow
 import app.mizan.domain.io.WalletCsvImporter
 import app.mizan.domain.ledger.AdjustmentRequest
 import app.mizan.domain.ledger.AssetCashRequest
@@ -227,6 +228,18 @@ class MizanRepository
         suspend fun saveInboxDraft(value: InboxDraftEntity): Boolean = inbox.insert(value) != -1L
 
         suspend fun rejectInboxDraft(id: String) = inbox.setStatus(id, "REJECTED")
+
+        /** Drops the message text of drafts handled before it was dropped on handling. */
+        suspend fun blankHandledInboxText() {
+            inbox.blankHandledMessages()
+        }
+
+        /** The same amount and payee already recorded on the draft's Cairo day (or within two minutes, when the SMS has a time). */
+        suspend fun isPossibleInboxDuplicate(draft: InboxDraftEntity): Boolean {
+            val amount = draft.amountMinor ?: return false
+            val (from, to) = SmsDuplicateWindow.range(Instant.ofEpochMilli(draft.occurredAt))
+            return ledger.hasPossibleInboxDuplicate(amount, draft.currency, draft.merchant?.trim()?.takeIf { it.isNotEmpty() }, from, to)
+        }
 
         suspend fun postInboxDraft(
             id: String,
@@ -844,6 +857,9 @@ class MizanRepository
                 query.amountMax,
                 query.search?.trim()?.takeIf { it.isNotEmpty() },
             )
+
+        /** What was spent on [date] in EGP minor units (expense records only), for the widget. */
+        suspend fun spentOn(date: LocalDate): Long = ledger.spentOn(date.toString()).coerceAtLeast(0L)
 
         suspend fun isPossibleDuplicate(
             accountId: String,

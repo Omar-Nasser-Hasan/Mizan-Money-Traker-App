@@ -868,6 +868,7 @@
     <string name="notif_daily_log_title">Log today\'s expenses</string>
     <string name="notif_daily_log_body">No records have been added today.</string>
     <string name="widget_app_name_caps">MIZAN</string>
+    <string name="widget_today">Today</string>
     <string name="widget_expense">+ Expense</string>
     <string name="widget_income">+ Income</string>
     <string name="widget_mic">Mic</string>

@@ -19,7 +19,7 @@
         android:theme="@style/Theme.Mizan">
             <receiver
                 android:name=".worker.DailyReminderReceiver"
-                android:exported="true">
+                android:exported="false">
                 <intent-filter>
                     <action android:name="app.mizan.action.DAILY_REMINDER" />
                     <action android:name="android.intent.action.BOOT_COMPLETED" />

@@ -2,14 +2,18 @@
 package app.mizan
 
 import android.app.Application
+import androidx.glance.appwidget.updateAll
+import androidx.room.InvalidationTracker
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import app.mizan.data.db.AppDatabase
 import app.mizan.data.inflation.InflationRepository
 import app.mizan.data.repository.MizanRepository
 import app.mizan.notify.NotificationChannels
+import app.mizan.quick.QuickEntryWidget
 import app.mizan.worker.DailyReminderScheduler
 import app.mizan.worker.FxRefreshWorker
 import app.mizan.worker.InflationRefreshWorker
@@ -30,6 +34,8 @@ class MizanApplication : Application() {
 
     @Inject lateinit var inflationRepository: InflationRepository
 
+    @Inject lateinit var database: AppDatabase
+
     override fun onCreate() {
         super.onCreate()
         val previous = Thread.getDefaultUncaughtExceptionHandler()
@@ -48,12 +54,23 @@ class MizanApplication : Application() {
             }
         }
         NotificationChannels.create(this)
+        // Any change to the ledger (a record, an edit, a delete, an import) refreshes the widget's "today" figure.
+        database.invalidationTracker.addObserver(
+            object : InvalidationTracker.Observer("transactions", "entries") {
+                override fun onInvalidated(tables: Set<String>) {
+                    CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                        runCatching { QuickEntryWidget().updateAll(this@MizanApplication) }
+                    }
+                }
+            },
+        )
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             repository.zakatAnniversary()?.let { (month, day) ->
                 app.mizan.worker.ZakatReminderSchedule
                     .schedule(this@MizanApplication, month, day)
             }
             repository.seedReferenceData()
+            repository.blankHandledInboxText()
             repository.refreshFxIfMissingOrStale()
             repository.refreshGoldPricesIfStale()
             inflationRepository.refreshIfStale()

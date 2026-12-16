@@ -28,14 +28,21 @@ class BankSmsReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 if (!repository.observeSmsInboxEnabled().first()) return@launch
-                Telephony.Sms.Intents.getMessagesFromIntent(intent).forEach { message ->
-                    capture.capture(
-                        "SMS",
-                        message.originatingAddress.orEmpty(),
-                        message.messageBody.orEmpty(),
-                        Instant.ofEpochMilli(message.timestampMillis),
-                    )
-                }
+                // A long message arrives as several parts; they are one message, so join them before reading it.
+                Telephony.Sms.Intents
+                    .getMessagesFromIntent(intent)
+                    .groupBy { it.originatingAddress.orEmpty() to it.timestampMillis }
+                    .forEach { (key, parts) ->
+                        capture.capture(
+                            "SMS",
+                            key.first,
+                            parts.joinToString("") { it.messageBody.orEmpty() },
+                            Instant.ofEpochMilli(key.second),
+                        )
+                    }
+            } catch (failure: Exception) {
+                // A message that cannot be read must never take the process down; it is simply not drafted.
+                if (failure is kotlinx.coroutines.CancellationException) throw failure
             } finally {
                 pending.finish()
             }

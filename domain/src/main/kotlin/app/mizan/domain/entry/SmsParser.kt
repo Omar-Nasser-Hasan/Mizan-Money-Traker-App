@@ -4,10 +4,14 @@ package app.mizan.domain.entry
 import app.mizan.domain.ledger.AmountRange
 import app.mizan.domain.ledger.EntryAmount
 import app.mizan.domain.ledger.EntryCalculator
+import java.time.DateTimeException
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneOffset
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.ResolverStyle
 import java.util.Locale
 
 enum class SmsDraftKind { EXPENSE, INCOME, TRANSFER, REVERSAL }
@@ -62,26 +66,6 @@ object SmsParser {
         }
     }
 
-    /** Same account, amount, payee and time is suspicious unless distinct balances prove separate events. */
-    fun isPossibleDuplicate(
-        draft: SmsDraft,
-        accountId: String?,
-        existing: Iterable<DuplicateCandidate>,
-    ): Boolean =
-        existing.any {
-            it.accountId == accountId &&
-                it.amountMinor == draft.amountMinor &&
-                it.currency == draft.currency &&
-                it.payee?.equals(draft.merchant, ignoreCase = true) == true &&
-                balanceMatches(draft.balanceMinor, it.balanceMinor) &&
-                kotlin.math.abs(it.occurredAt.epochSecond - draft.occurredAt.epochSecond) <= 120
-        }
-
-    private fun balanceMatches(
-        draftBalance: Long?,
-        existingBalance: Long?,
-    ): Boolean = draftBalance == null || existingBalance == null || draftBalance == existingBalance
-
     private fun banqueMisr(
         sender: String,
         message: String,
@@ -94,6 +78,7 @@ object SmsParser {
                 RegexOption.IGNORE_CASE,
             ).find(message)
         if (reversal != null) {
+            val reversedOn = slashDate(reversal.groupValues[4]) ?: return null
             return draft(
                 sender,
                 SmsDraftKind.REVERSAL,
@@ -103,7 +88,7 @@ object SmsParser {
                 reversal.groupValues[3],
                 null,
                 null,
-                slashDate(reversal.groupValues[4]),
+                reversedOn,
                 message,
             )
         }
@@ -112,6 +97,7 @@ object SmsParser {
                 "BM credit card \\*+([0-9]{4}) now debited by (EGP) ([0-9,.]+) at (.+?)\\s+on ([0-9]{2}/[0-9]{2}/[0-9]{4})\\s*, available now EGP ([0-9,.]+)",
                 RegexOption.IGNORE_CASE,
             ).find(message) ?: return null
+        val debitedOn = slashDate(debit.groupValues[5]) ?: return null
         return draft(
             sender,
             SmsDraftKind.EXPENSE,
@@ -121,7 +107,7 @@ object SmsParser {
             debit.groupValues[1],
             null,
             debit.groupValues[6],
-            slashDate(debit.groupValues[5]),
+            debitedOn,
             message,
         )
     }
@@ -140,6 +126,7 @@ object SmsParser {
         val activity = statement.groupValues[2].trim()
         val kind = if (activity.equals("ATM Cash Withdrawal", true)) SmsDraftKind.TRANSFER else SmsDraftKind.EXPENSE
         val merchant = if (kind == SmsDraftKind.TRANSFER) "ATM" else activity.removeSuffix(" Purchase").trim()
+        val statementDate = hsbcDate(statement.groupValues[1]) ?: return null
         return draft(
             sender,
             kind,
@@ -149,7 +136,7 @@ object SmsParser {
             null,
             null,
             statement.groupValues[5],
-            hsbcDate(statement.groupValues[1]),
+            statementDate,
             message,
         )
     }
@@ -163,6 +150,7 @@ object SmsParser {
                 "Your HSBC Account \\*+([0-9]{4}) was (credited|debited|reversed) with IPN (inward|outward) transfer for (EGP) ([0-9,.]+) on ([0-9]{2}-[0-9]{2}-[0-9]{4}) ([0-9]{2}:[0-9]{2}) (?:from|to) (.+?) with reference ([A-Za-z0-9]+)\\.",
                 RegexOption.IGNORE_CASE,
             ).find(message) ?: return null
+        val happenedAt = dashDateTime(match.groupValues[6], match.groupValues[7]) ?: return null
         val action = match.groupValues[2].lowercase(Locale.ROOT)
         val counterparty = match.groupValues[8].trim()
         val kind =
@@ -180,7 +168,7 @@ object SmsParser {
             match.groupValues[1],
             match.groupValues[9],
             null,
-            dashDateTime(match.groupValues[6], match.groupValues[7]),
+            happenedAt,
             message,
         )
     }
@@ -213,24 +201,41 @@ object SmsParser {
         message,
     )
 
-    private fun slashDate(value: String): Instant =
-        LocalDate.parse(value, DateTimeFormatter.ofPattern("dd/MM/uuuu")).atStartOfDay().toInstant(ZoneOffset.UTC)
+    private val strictDay = DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT)
+    private val strictDayTime = DateTimeFormatter.ofPattern("dd-MM-uuuu HH:mm").withResolverStyle(ResolverStyle.STRICT)
 
+    /** A date-only message is dated at the start of that day in Cairo. An impossible date (31/02) is not a message we can read. */
+    private fun slashDate(value: String): Instant? =
+        try {
+            LocalDate.parse(value, strictDay).atStartOfDay(SmsDuplicateWindow.CAIRO).toInstant()
+        } catch (_: DateTimeException) {
+            null
+        }
+
+    /** The time in an SMS is the bank's clock, which is Cairo time. */
     private fun dashDateTime(
         date: String,
         time: String,
-    ): Instant =
-        java.time.LocalDateTime
-            .parse("$date $time", DateTimeFormatter.ofPattern("dd-MM-uuuu HH:mm"))
-            .toInstant(ZoneOffset.UTC)
+    ): Instant? =
+        try {
+            LocalDateTime.parse("$date $time", strictDayTime).atZone(SmsDuplicateWindow.CAIRO).toInstant()
+        } catch (_: DateTimeException) {
+            null
+        }
 
-    private fun hsbcDate(value: String): Instant {
+    private fun hsbcDate(value: String): Instant? {
         val normalized = value.uppercase(Locale.ROOT)
-        val day = normalized.take(2).toInt()
         val month =
             listOf("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
                 .indexOf(normalized.substring(2, 5)) + 1
-        return LocalDate.of(2000 + normalized.takeLast(2).toInt(), month, day).atStartOfDay().toInstant(ZoneOffset.UTC)
+        return try {
+            LocalDate
+                .of(2000 + normalized.takeLast(2).toInt(), month, normalized.take(2).toInt())
+                .atStartOfDay(SmsDuplicateWindow.CAIRO)
+                .toInstant()
+        } catch (_: DateTimeException) {
+            null
+        }
     }
 
     private fun minor(
@@ -243,11 +248,25 @@ object SmsParser {
     }
 }
 
-data class DuplicateCandidate(
-    val amountMinor: Long,
-    val currency: String,
-    val accountId: String?,
-    val payee: String?,
-    val balanceMinor: Long?,
-    val occurredAt: Instant,
-)
+/** Where an existing record must fall to be the same event as an Inbox draft (Cairo time throughout). */
+object SmsDuplicateWindow {
+    val CAIRO: ZoneId = ZoneId.of("Africa/Cairo")
+    private const val TIMED_SECONDS = 120L
+
+    /** A date-only SMS is stored at Cairo midnight; a message that carries a time is almost never exactly then. */
+    fun isDateOnly(occurredAt: Instant): Boolean = occurredAt.atZone(CAIRO).toLocalTime() == LocalTime.MIDNIGHT
+
+    /** Epoch milliseconds, from inclusive to exclusive: the same Cairo day for a date-only message, else within two minutes. */
+    fun range(occurredAt: Instant): Pair<Long, Long> =
+        if (isDateOnly(occurredAt)) {
+            val day = occurredAt.atZone(CAIRO).toLocalDate()
+            day.atStartOfDay(CAIRO).toInstant().toEpochMilli() to
+                day
+                    .plusDays(1)
+                    .atStartOfDay(CAIRO)
+                    .toInstant()
+                    .toEpochMilli()
+        } else {
+            occurredAt.minusSeconds(TIMED_SECONDS).toEpochMilli() to occurredAt.plusSeconds(TIMED_SECONDS).toEpochMilli() + 1
+        }
+}

@@ -123,7 +123,6 @@
     <string name="p13_widget">Enable quick entry widget buttons</string>
     <string name="p13_add_widget">Add widget to Home screen</string>
     <string name="p13_sms">Import bank SMS into Inbox</string>
-    <string name="p13_bank_notifications">Import bank notifications into Inbox</string>
     <string name="p13_inbox_note">Opt-in only. Messages become drafts for your confirmation and never post automatically.</string>
     <string name="p13_access_guide">SMS and restricted-settings guide</string>
     <string name="p13_version">Mizan · %1$s</string>
