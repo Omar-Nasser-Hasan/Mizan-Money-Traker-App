@@ -1,5 +1,15 @@
 # Changelog
 
+## Area 2 fixes (c): backup, restore, import and export
+
+- **Wallet re-import skips what is already in** (finding 6). A row is keyed by what it says (date, account, kind, category, amount, currency, note, destination) plus how many identical rows came before it, instead of a hash of the whole file, so importing a longer export again adds only the new rows. The preview says "N already imported; they will be skipped", and Import is off when nothing is new. Rows imported by earlier versions are recognised by their old key too.
+- **CSV cannot run a formula** (finding 7). Text cells that start with =, +, -, @, a tab or a carriage return get a leading apostrophe; amount and date columns stay raw, so a negative amount is still a number.
+- **XLSX and PDF use each currency's real decimals** (finding 8): XLSX amounts are numeric cells (1.235 KWD, 500 JPY); the PDF wraps long lines, prints per-currency totals and "Page n of N". CSV keeps exact minor units.
+- **Export files do not linger** (finding 8): files in the exports folder older than an hour are deleted at app start and before each export. Exports always hold the real amounts; with Hide amounts on, a dialog asks before exporting.
+- **Restore is safe** (finding 9). The backup is decrypted once and checked before any app file is touched: a backup from a newer schema is refused with its own message, checksums and row counts must match, and the preferences must be readable. The database, receipts and preferences then switch as a unit: if any step fails, the previous database and receipts are put back and the preferences are restored, and the app restarts so Room opens the previous data. The safety copies kept during a restore are deleted at the next successful start.
+- **Backup copes with a missing receipt**: a receipt file that cannot be read is skipped and the backup page says how many are not in it. Receipts are streamed through temporary files and the encrypted file, never all held in memory.
+- Tests: row keys, CSV guard, XLSX decimals and text cells, PDF wrapping, totals and pages, export purge, backup crypto with streamed receipts (JVM); newer-schema refusal, rollback after the swap, safety-copy cleanup, missing receipt and byte-exact receipts (instrumented, real Room).
+
 ## Area 2 fixes (b): SMS inbox and widget
 
 - **A bad date no longer kills the app** (finding 2). An HSBC date such as 31FEB26 or an unknown month, or a Banque Misr date such as 30/02/2026, makes the message unreadable (ignored) instead of throwing; Banque Misr dates are read strictly, so they are no longer clamped to the month's last day. The receiver also catches any failure while drafting.

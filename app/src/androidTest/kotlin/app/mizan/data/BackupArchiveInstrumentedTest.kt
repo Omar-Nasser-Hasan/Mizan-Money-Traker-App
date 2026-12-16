@@ -39,10 +39,11 @@ class BackupArchiveInstrumentedTest {
                             .booleanPreferencesKey("hide_amounts") to true,
                     ),
                 )
-            val archive = BackupArchive(context, database, DATABASE_NAME).create(PASSPHRASE, prefs)
+            val archive = BackupArchive(context, database, DATABASE_NAME).create(PASSPHRASE, prefs).file
+            val staging = File(context.cacheDir, "p13-read-${java.util.UUID.randomUUID()}")
             val payload =
                 app.mizan.data.backup.BackupCrypto
-                    .decrypt(archive.readBytes(), PASSPHRASE)
+                    .read(archive, PASSPHRASE, staging)
             assertArrayEquals(prefs, payload.preferences)
             verifyExports(database, context)
             val counts = BackupArchive(context, database, DATABASE_NAME).preview(archive, PASSPHRASE).rowCounts
@@ -89,14 +90,16 @@ class BackupArchiveInstrumentedTest {
     private fun assertRejectsWrongRowCounts(
         database: AppDatabase,
         context: android.content.Context,
-        payload: app.mizan.data.backup.BackupPayload,
+        payload: app.mizan.data.backup.BackupContents,
     ) {
         val wrong = payload.manifest.replace("\"tracker_effects\":1", "\"tracker_effects\":2")
         org.junit.Assert.assertNotEquals(payload.manifest, wrong)
         val tampered = File(context.filesDir, "tampered.mzbak")
-        tampered.writeBytes(
-            app.mizan.data.backup.BackupCrypto
-                .encrypt(payload.copy(manifest = wrong), PASSPHRASE),
+        app.mizan.data.backup.BackupCrypto.write(
+            tampered,
+            app.mizan.data.backup
+                .BackupParts(payload.database, wrong, payload.preferences, payload.attachments),
+            PASSPHRASE,
         )
         val failure =
             org.junit.Assert.assertThrows(IllegalStateException::class.java) {

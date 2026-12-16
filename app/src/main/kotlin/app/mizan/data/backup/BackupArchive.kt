@@ -4,6 +4,7 @@ package app.mizan.data.backup
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
+import androidx.datastore.preferences.core.Preferences
 import androidx.room.RoomDatabase
 import java.io.File
 import java.security.MessageDigest
@@ -19,6 +20,26 @@ data class BackupPreview(
     val attachmentCount: Int,
 )
 
+/** A backup that was written, and the receipts that could not be read and so are not in it. */
+data class BackupResult(
+    val file: File,
+    val skippedReceipts: List<String>,
+)
+
+/** The backup was made by a newer version of Mizan than this one, so its data cannot be read safely. */
+class BackupTooNewException(
+    val backupVersion: Int,
+    val appVersion: Int,
+) : IllegalStateException("Backup schema $backupVersion is newer than this app's $appVersion")
+
+/**
+ * The restore failed after the database was closed. The previous database and receipts are back in place,
+ * but this process's Room instance is closed, so the app has to be restarted to open them again.
+ */
+class BackupRestoreRolledBackException(
+    cause: Throwable,
+) : IllegalStateException("Restore failed and the previous data was put back", cause)
+
 class BackupArchive(
     private val context: Context,
     private val database: RoomDatabase,
@@ -27,7 +48,7 @@ class BackupArchive(
     fun create(
         passphrase: CharArray,
         preferences: ByteArray? = null,
-    ): File {
+    ): BackupResult {
         val directory = File(context.filesDir, "backups").apply { mkdirs() }
         val snapshot = File.createTempFile("snapshot-", ".db", context.cacheDir)
         val (databaseBytes, rowCounts) =
@@ -39,16 +60,20 @@ class BackupArchive(
             } finally {
                 snapshot.delete()
             }
-        val hash = sha256(databaseBytes)
-        val attachments = readAttachments()
-        val schemaVersion = database.openHelper.writableDatabase.version
-        val rows = rowCounts.entries.joinToString(",") { "\"${it.key}\":${it.value}" }
-        val manifest =
-            "{\"schemaVersion\":$schemaVersion,\"createdAt\":\"${Instant.now()}\",\"databaseSha256\":\"$hash\"," +
-                "\"databaseBytes\":${databaseBytes.size},\"attachmentSha256\":\"${attachmentHash(attachments)}\",\"rowCounts\":{$rows}}"
-        return File(directory, "mizan-${System.currentTimeMillis()}.mzbak").also {
-            it.writeBytes(BackupCrypto.encrypt(BackupPayload(databaseBytes, manifest, attachments, preferences), passphrase))
+        val staging = File(context.cacheDir, "backup-receipts-${System.nanoTime()}").apply { mkdirs() }
+        try {
+            val (receipts, skipped) = copyReceipts(staging)
+            val schemaVersion = database.openHelper.writableDatabase.version
+            val rows = rowCounts.entries.joinToString(",") { "\"${it.key}\":${it.value}" }
+            val manifest =
+                "{\"schemaVersion\":$schemaVersion,\"createdAt\":\"${Instant.now()}\",\"databaseSha256\":\"${sha256(databaseBytes)}\"," +
+                    "\"databaseBytes\":${databaseBytes.size},\"attachmentSha256\":\"${attachmentHash(receipts)}\",\"rowCounts\":{$rows}}"
+            val file = File(directory, "mizan-${System.currentTimeMillis()}.mzbak")
+            BackupCrypto.write(file, BackupParts(databaseBytes, manifest, preferences, receipts), passphrase)
             rotate(directory)
+            return BackupResult(file, skipped)
+        } finally {
+            staging.deleteRecursively()
         }
     }
 
@@ -56,69 +81,102 @@ class BackupArchive(
         file: File,
         passphrase: CharArray,
     ): BackupPreview {
-        val payload = BackupCrypto.decrypt(file.readBytes(), passphrase)
-        val expected =
-            Regex("\\\"databaseSha256\\\":\\\"([^\\\"]+)\\\"").find(payload.manifest)?.groupValues?.get(1)
-                ?: error("Backup manifest is invalid")
-        require(expected == sha256(payload.database)) { "Backup checksum does not match" }
-        val expectedAttachments =
-            Regex("\\\"attachmentSha256\\\":\\\"([^\\\"]+)\\\"").find(payload.manifest)?.groupValues?.get(1)
-        if (expectedAttachments !=
-            null
-        ) {
-            require(expectedAttachments == attachmentHash(payload.attachments)) { "Backup attachments checksum does not match" }
+        val staging = stagingDirectory()
+        try {
+            return verified(BackupCrypto.read(file, passphrase, staging)).preview
+        } finally {
+            staging.deleteRecursively()
         }
-        val created =
-            Regex("\\\"createdAt\\\":\\\"([^\\\"]+)\\\"")
-                .find(payload.manifest)
-                ?.groupValues
-                ?.get(1)
-                ?.let(Instant::parse)
-                ?: error("Backup creation date is missing")
-        return BackupPreview(created, expected, payload.database.size, parseRowCounts(payload.manifest), payload.attachments.size)
     }
 
-    /** Closes Room before replacing the complete database snapshot. The caller must restart the process afterwards. */
+    /**
+     * Replaces the database and receipts with a backup. The file is decrypted once, and everything that can fail is
+     * checked before any app file is touched. [applyPreferences] runs last; if it, or any step after Room was closed,
+     * fails, the previous database and receipts are put back and [BackupRestoreRolledBackException] says the app must
+     * be restarted. The caller must restart the process after a successful restore too.
+     */
     fun restore(
         file: File,
         passphrase: CharArray,
+        applyPreferences: (Preferences?) -> Unit = {},
     ) {
-        val payload = BackupCrypto.decrypt(file.readBytes(), passphrase)
-        val expected = preview(file, passphrase).rowCounts
-        val destination = context.getDatabasePath(databaseName)
-        val replacement = File(destination.parentFile, "mizan-restored.db")
-        replacement.writeBytes(payload.database)
-        require(replacement.length() == payload.database.size.toLong()) { "Restored database is incomplete" }
-        if (tableCounts(replacement, expected.keys) != expected) {
-            replacement.delete()
-            error("Backup row counts do not match")
+        val staging = stagingDirectory()
+        try {
+            val backup = verified(BackupCrypto.read(file, passphrase, staging))
+            val destination = context.getDatabasePath(databaseName)
+            val replacement = File(destination.parentFile, "mizan-restored.db")
+            try {
+                replacement.writeBytes(backup.contents.database)
+                require(
+                    replacement.length() ==
+                        backup.contents.database.size
+                            .toLong(),
+                ) { "Restored database is incomplete" }
+                if (tableCounts(replacement, backup.preview.rowCounts.keys) !=
+                    backup.preview.rowCounts
+                ) {
+                    error("Backup row counts do not match")
+                }
+                rewriteAttachmentUris(replacement, backup.contents.attachments.keys)
+            } catch (failure: Exception) {
+                replacement.delete()
+                throw failure
+            }
+            swap(destination, replacement, backup.contents.attachments, backup.preferences, applyPreferences)
+        } finally {
+            staging.deleteRecursively()
         }
-        val stagedAttachments = File(context.cacheDir, "restore-attachments-${System.currentTimeMillis()}").also { it.mkdirs() }
-        payload.attachments.forEach { (id, bytes) -> File(stagedAttachments, id).writeBytes(bytes) }
-        rewriteAttachmentUris(replacement, payload.attachments.keys)
-        database.close()
-        File("${destination.path}-wal").delete()
-        File("${destination.path}-shm").delete()
-        val previous = File(destination.parentFile, "mizan-before-restore-${System.currentTimeMillis()}.db")
+    }
+
+    private fun swap(
+        destination: File,
+        replacement: File,
+        receipts: Map<String, File>,
+        preferences: Preferences?,
+        applyPreferences: (Preferences?) -> Unit,
+    ) {
+        val stamp = System.currentTimeMillis()
+        val previous = File(destination.parentFile, "$BEFORE_RESTORE_DATABASE$stamp.db")
         val attachmentDirectory = File(context.filesDir, "attachments")
-        val previousAttachments = File(context.filesDir, "attachments-before-restore-${System.currentTimeMillis()}")
-        if (destination.exists()) {
-            require(destination.renameTo(previous)) { "Could not preserve the current database" }
-        }
-        if (!replacement.renameTo(destination)) {
-            if (previous.exists()) previous.renameTo(destination)
-            error("Could not activate restored database")
-        }
-        if (attachmentDirectory.exists() && !attachmentDirectory.renameTo(previousAttachments)) {
-            destination.delete()
-            previous.renameTo(destination)
-            error("Could not preserve existing receipt files")
-        }
-        if (!stagedAttachments.renameTo(attachmentDirectory)) {
-            destination.delete()
-            previous.renameTo(destination)
-            if (previousAttachments.exists()) previousAttachments.renameTo(attachmentDirectory)
-            error("Could not activate restored receipt files")
+        val previousAttachments = File(context.filesDir, "$BEFORE_RESTORE_ATTACHMENTS$stamp")
+        val stagedAttachments = File(context.cacheDir, "restore-attachments-$stamp").also { it.mkdirs() }
+        var closed = false
+        var movedDatabase = false
+        var movedAttachments = false
+        try {
+            receipts.forEach { (id, source) -> source.copyTo(File(stagedAttachments, id), overwrite = true) }
+            database.close()
+            closed = true
+            File("${destination.path}-wal").delete()
+            File("${destination.path}-shm").delete()
+            if (destination.exists()) {
+                require(destination.renameTo(previous)) { "Could not preserve the current database" }
+                movedDatabase = true
+            }
+            require(replacement.renameTo(destination)) { "Could not activate restored database" }
+            if (attachmentDirectory.exists()) {
+                require(attachmentDirectory.renameTo(previousAttachments)) { "Could not preserve existing receipt files" }
+                movedAttachments = true
+            }
+            require(stagedAttachments.renameTo(attachmentDirectory)) { "Could not activate restored receipt files" }
+            applyPreferences(preferences)
+        } catch (failure: Exception) {
+            // Put everything back as it was; the previous data stays the app's data.
+            runCatching {
+                File("${destination.path}-wal").delete()
+                File("${destination.path}-shm").delete()
+                replacement.delete()
+                if (movedDatabase) {
+                    destination.delete()
+                    previous.renameTo(destination)
+                }
+                if (movedAttachments) {
+                    attachmentDirectory.deleteRecursively()
+                    previousAttachments.renameTo(attachmentDirectory)
+                }
+            }
+            stagedAttachments.deleteRecursively()
+            throw if (closed) BackupRestoreRolledBackException(failure) else failure
         }
     }
 
@@ -128,28 +186,80 @@ class BackupArchive(
             ?.sortedByDescending(File::lastModified)
             .orEmpty()
 
+    private class Verified(
+        val contents: BackupContents,
+        val preview: BackupPreview,
+        val preferences: Preferences?,
+    )
+
+    /** Checks a decrypted backup without touching any app file: version, checksums and the preferences it carries. */
+    private fun verified(contents: BackupContents): Verified {
+        val manifest = contents.manifest
+        val backupVersion =
+            field(manifest, "schemaVersion")?.toIntOrNull() ?: error("Backup manifest is invalid")
+        val appVersion = database.openHelper.writableDatabase.version
+        if (backupVersion > appVersion) throw BackupTooNewException(backupVersion, appVersion)
+        val expected = field(manifest, "databaseSha256") ?: error("Backup manifest is invalid")
+        require(expected == sha256(contents.database)) { "Backup checksum does not match" }
+        field(manifest, "attachmentSha256")?.let {
+            require(it == attachmentHash(contents.attachments)) { "Backup attachments checksum does not match" }
+        }
+        val created = field(manifest, "createdAt")?.let(Instant::parse) ?: error("Backup creation date is missing")
+        val preferences = contents.preferences?.let(PreferenceBackup::decode)
+        val preview =
+            BackupPreview(created, expected, contents.database.size, parseRowCounts(manifest), contents.attachments.size)
+        return Verified(contents, preview, preferences)
+    }
+
+    private fun field(
+        manifest: String,
+        name: String,
+    ): String? = Regex("\\\"$name\\\":\\\"?([^\\\",}]+)").find(manifest)?.groupValues?.get(1)
+
+    private fun stagingDirectory(): File = File(context.cacheDir, "restore-read-${System.nanoTime()}")
+
     private fun sha256(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
-    private fun attachmentHash(attachments: Map<String, ByteArray>): String =
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(BUFFER_BYTES)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private fun attachmentHash(attachments: Map<String, File>): String =
         sha256(
             attachments
                 .toSortedMap()
                 .entries
-                .joinToString("|") { (id, bytes) -> "$id:${sha256(bytes)}" }
+                .joinToString("|") { (id, receipt) -> "$id:${sha256(receipt)}" }
                 .encodeToByteArray(),
         )
 
-    private fun readAttachments(): Map<String, ByteArray> {
-        val values = mutableMapOf<String, ByteArray>()
+    /** Streams every receipt into [staging]. One that cannot be opened is skipped and reported, not fatal. */
+    private fun copyReceipts(staging: File): Pair<Map<String, File>, List<String>> {
+        val copied = mutableMapOf<String, File>()
+        val skipped = mutableListOf<String>()
         database.openHelper.readableDatabase.query("SELECT id, uri FROM attachments").use { cursor ->
             while (cursor.moveToNext()) {
                 val id = cursor.getString(0)
                 val uri = Uri.parse(cursor.getString(1))
-                values[id] =
-                    requireNotNull(context.contentResolver.openInputStream(uri)) { "Receipt $id cannot be opened" }.use { it.readBytes() }
+                val target = File(staging, id)
+                val readable =
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.use { input -> target.outputStream().use { input.copyTo(it) } } !=
+                            null
+                    }.getOrDefault(false)
+                if (readable) copied[id] = target else skipped += id
             }
         }
-        return values
+        return copied to skipped
     }
 
     private fun rewriteAttachmentUris(
@@ -214,6 +324,20 @@ class BackupArchive(
                     ?.toIntOrNull()
                     ?.let { table to it }
             }.toMap()
+
+    companion object {
+        private const val BEFORE_RESTORE_DATABASE = "mizan-before-restore-"
+        private const val BEFORE_RESTORE_ATTACHMENTS = "attachments-before-restore-"
+        private const val BUFFER_BYTES = 8192
+
+        /** Removes what a restore kept in case it failed. Called once the app has started successfully on the restored data. */
+        fun deletePreRestoreCopies(context: Context) {
+            context.getDatabasePath("mizan.db").parentFile?.listFiles { file -> file.name.startsWith(BEFORE_RESTORE_DATABASE) }?.forEach {
+                it.delete()
+            }
+            context.filesDir.listFiles { file -> file.name.startsWith(BEFORE_RESTORE_ATTACHMENTS) }?.forEach { it.deleteRecursively() }
+        }
+    }
 }
 
 /** Every table of the database. A table missing here is restored but never counted, so the table-list test compares it with the schema. */

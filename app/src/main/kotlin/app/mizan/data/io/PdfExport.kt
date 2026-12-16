@@ -11,18 +11,16 @@ object PdfExport {
     fun records(
         file: File,
         rows: List<RecordRow>,
+        decimals: Map<String, Int> = emptyMap(),
     ) {
         val document = PdfDocument()
         try {
-            val lines =
-                listOf("Mizan records export") +
-                    rows.map { row ->
-                        "${row.bookedDate}  ${row.kind}  ${row.accountName}  ${row.amountMinor} ${row.currency}  ${row.payeeName.orEmpty()}"
-                    }
-            lines.chunked(45).forEachIndexed { pageIndex, pageLines ->
+            val pages = PdfLayout.pages(PdfLayout.lines(rows, decimals))
+            pages.forEachIndexed { pageIndex, pageLines ->
                 val page = document.startPage(PdfDocument.PageInfo.Builder(595, 842, pageIndex + 1).create())
                 val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 10f }
-                pageLines.forEachIndexed { lineIndex, line -> page.canvas.drawText(line.take(110), 36f, 44f + lineIndex * 16f, paint) }
+                pageLines.forEachIndexed { lineIndex, line -> page.canvas.drawText(line, 36f, 44f + lineIndex * 16f, paint) }
+                page.canvas.drawText("Page ${pageIndex + 1} of ${pages.size}", 36f, 812f, paint)
                 document.finishPage(page)
             }
             FileOutputStream(file).use(document::writeTo)

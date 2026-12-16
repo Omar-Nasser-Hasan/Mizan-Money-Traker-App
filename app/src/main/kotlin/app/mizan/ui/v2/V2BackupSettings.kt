@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -32,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.mizan.R
 import app.mizan.data.backup.BackupPreview
+import app.mizan.data.backup.BackupRestoreRolledBackException
+import app.mizan.data.backup.BackupTooNewException
 import app.mizan.data.repository.MizanRepository
 import app.mizan.data.settings.SettingFlag
 import app.mizan.data.settings.SettingText
@@ -56,6 +59,8 @@ fun V2BackupScreen(repository: MizanRepository) {
     val scope = rememberCoroutineScope()
     var files by remember { mutableStateOf<List<P13BackupFile>?>(null) }
     var error by remember { mutableStateOf(false) }
+    var skippedReceipts by remember { mutableStateOf(0) }
+    var tooNew by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var passphrase by remember { mutableStateOf("") }
     var confirmation by remember { mutableStateOf("") }
@@ -130,26 +135,38 @@ fun V2BackupScreen(repository: MizanRepository) {
                             busy = true
                             error =
                                 runCatching {
-                                    if (passphrase.isNotEmpty()) {
-                                        require(passphrase.length >= 8 && passphrase == confirmation)
-                                        val secret = passphrase.toCharArray()
-                                        try {
-                                            repository.setBackupPassphrase(secret)
-                                            repository.createBackup(secret)
-                                        } finally {
-                                            secret.fill('\u0000')
+                                    val result =
+                                        if (passphrase.isNotEmpty()) {
+                                            require(passphrase.length >= 8 && passphrase == confirmation)
+                                            val secret = passphrase.toCharArray()
+                                            try {
+                                                repository.setBackupPassphrase(secret)
+                                                repository.createBackup(secret)
+                                            } finally {
+                                                secret.fill('\u0000')
+                                            }
+                                        } else {
+                                            requireNotNull(repository.createScheduledBackup())
                                         }
+                                    if (passphrase.isNotEmpty()) {
                                         passphrase = ""
                                         confirmation = ""
-                                    } else {
-                                        requireNotNull(repository.createScheduledBackup())
                                     }
+                                    skippedReceipts = result.skippedReceipts.size
                                     reload()
                                 }.isFailure
                             busy = false
                         }
                     }, enabled = !busy)
                 }
+            }
+        }
+        if (skippedReceipts > 0) {
+            item(key = "skipped-receipts") {
+                Text(
+                    pluralStringResource(R.plurals.p13_backup_skipped_receipts, skippedReceipts, skippedReceipts),
+                    color = LocalMzTokens.current.expense,
+                )
             }
         }
         item(key = "drive") {
@@ -223,7 +240,12 @@ fun V2BackupScreen(repository: MizanRepository) {
                             ),
                         )
                     }
-                    if (error) Text(stringResource(R.string.p13_error), color = LocalMzTokens.current.expense)
+                    if (error) {
+                        Text(
+                            stringResource(if (tooNew) R.string.p13_backup_too_new else R.string.p13_error),
+                            color = LocalMzTokens.current.expense,
+                        )
+                    }
                 }
             },
             confirmButton = {
@@ -231,6 +253,7 @@ fun V2BackupScreen(repository: MizanRepository) {
                     scope.launch {
                         busy = true
                         val secret = passphrase.toCharArray()
+                        tooNew = false
                         error =
                             runCatching {
                                 if (preview == null) {
@@ -240,6 +263,10 @@ fun V2BackupScreen(repository: MizanRepository) {
                                     repository.setOnboardingCompleted()
                                     restartApp(context)
                                 }
+                            }.onFailure {
+                                tooNew = it is BackupTooNewException
+                                // The restore put the old data back, but this process's database is closed: restart to open it.
+                                if (it is BackupRestoreRolledBackException) restartApp(context)
                             }.isFailure
                         secret.fill('\u0000')
                         busy = false

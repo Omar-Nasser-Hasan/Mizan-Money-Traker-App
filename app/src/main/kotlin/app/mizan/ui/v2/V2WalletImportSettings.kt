@@ -217,6 +217,11 @@ fun V2WalletImportScreen(repository: MizanRepository) {
             item {
                 Text(stringResource(R.string.p13_import_count, checked.records.size), color = LocalMzTokens.current.text)
             }
+            if (checked.alreadyImported > 0) {
+                item {
+                    Text(stringResource(R.string.p13_import_already, checked.alreadyImported), color = LocalMzTokens.current.textDim)
+                }
+            }
             items(checked.bucketTotalsMinor.entries.toList(), key = { "wallet-${it.key.account}:${it.key.currency}" }) { (bucket, amount) ->
                 MzCard {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -242,7 +247,8 @@ fun V2WalletImportScreen(repository: MizanRepository) {
                             busy = false
                         }
                     },
-                    enabled = !busy && checked.errors.isEmpty() && checked.records.isNotEmpty() && imported == null,
+                    enabled =
+                        !busy && checked.errors.isEmpty() && checked.records.size > checked.alreadyImported && imported == null,
                 )
             }
         }

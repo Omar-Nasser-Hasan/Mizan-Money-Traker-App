@@ -8,7 +8,10 @@ import java.util.zip.ZipOutputStream
 
 /** Minimal standards-compliant XLSX workbook, written without loading a third-party spreadsheet engine. */
 object XlsxExport {
-    fun records(rows: List<RecordRow>): ByteArray =
+    fun records(
+        rows: List<RecordRow>,
+        decimals: Map<String, Int> = emptyMap(),
+    ): ByteArray =
         ByteArrayOutputStream().use { bytes ->
             ZipOutputStream(bytes).use { zip ->
                 zip.writeEntry(
@@ -34,8 +37,8 @@ object XlsxExport {
                         "Kind",
                         "Account",
                         "Currency",
-                        "Amount minor",
-                        "Base minor",
+                        "Amount",
+                        "Base (EGP)",
                         "Category",
                         "Payee",
                         "Note",
@@ -43,26 +46,26 @@ object XlsxExport {
                 val data =
                     rows.map {
                         listOf(
-                            it.id,
-                            it.bookedDate,
-                            it.kind,
-                            it.accountName,
-                            it.currency,
-                            it.amountMinor.toString(),
-                            it.baseMinor.toString(),
-                            it.categoryName.orEmpty(),
-                            it.payeeName.orEmpty(),
-                            it.note,
+                            Cell.Text(it.id),
+                            Cell.Text(it.bookedDate),
+                            Cell.Text(it.kind),
+                            Cell.Text(it.accountName),
+                            Cell.Text(it.currency),
+                            Cell.Number(ExportAmounts.major(it.amountMinor, ExportAmounts.decimals(it.currency, decimals))),
+                            Cell.Number(ExportAmounts.major(it.baseMinor, ExportAmounts.BASE_DECIMALS)),
+                            Cell.Text(it.categoryName.orEmpty()),
+                            Cell.Text(it.payeeName.orEmpty()),
+                            Cell.Text(it.note),
                         )
                     }
-                zip.writeEntry("xl/worksheets/sheet1.xml", worksheet(header, data))
+                zip.writeEntry("xl/worksheets/sheet1.xml", worksheet(header.map(Cell::Text), data))
             }
             bytes.toByteArray()
         }
 
     private fun worksheet(
-        header: List<String>,
-        rows: List<List<String>>,
+        header: List<Cell>,
+        rows: List<List<Cell>>,
     ): String =
         buildString {
             append(
@@ -71,19 +74,29 @@ object XlsxExport {
             (listOf(header) + rows).forEachIndexed { rowIndex, row ->
                 append("<row r=\"").append(rowIndex + 1).append("\">")
                 row.forEachIndexed { columnIndex, value ->
-                    append(
-                        "<c r=\"",
-                    ).append(
-                        column(columnIndex),
-                    ).append(rowIndex + 1)
-                        .append("\" t=\"inlineStr\"><is><t>")
-                        .append(xml(value))
-                        .append("</t></is></c>")
+                    append("<c r=\"").append(column(columnIndex)).append(rowIndex + 1)
+                    when (value) {
+                        // Text is stored as a string, so a cell that starts with "=" is shown, never evaluated.
+                        is Cell.Text -> append("\" t=\"inlineStr\"><is><t>").append(xml(value.value)).append("</t></is></c>")
+
+                        is Cell.Number -> append("\"><v>").append(value.value).append("</v></c>")
+                    }
                 }
                 append("</row>")
             }
             append("</sheetData></worksheet>")
         }
+
+    private sealed interface Cell {
+        data class Text(
+            val value: String,
+        ) : Cell
+
+        /** A decimal written with the currency's real number of places, as a true number cell. */
+        data class Number(
+            val value: String,
+        ) : Cell
+    }
 
     private fun column(index: Int): String {
         var value = index + 1

@@ -28,6 +28,8 @@ data class WalletImportPreview(
     val errors: List<ImportIssue>,
     val bucketTotalsMinor: Map<WalletBucket, Long> = emptyMap(),
     val rowsWithErrors: Int = 0,
+    /** Rows an earlier import already brought in; committing skips them. */
+    val alreadyImported: Int = 0,
 )
 
 /** Wallet transaction kinds come from the export's type/transfer fields, never its category label. */

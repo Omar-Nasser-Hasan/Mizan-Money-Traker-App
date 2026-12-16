@@ -12,7 +12,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.mizan.data.backup.BackupArchive
 import app.mizan.data.backup.BackupCrypto
-import app.mizan.data.backup.BackupPayload
+import app.mizan.data.backup.BackupParts
 import app.mizan.data.db.AppDatabase
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -330,7 +330,7 @@ class AppDatabaseMigrationTest {
             File(
                 privateFiles,
                 "old.mzbak",
-            ).also { it.writeBytes(BackupCrypto.encrypt(BackupPayload(bytes, manifest), passphrase)) }
+            ).also { BackupCrypto.write(it, BackupParts(bytes, manifest), passphrase) }
         val current =
             Room
                 .databaseBuilder(

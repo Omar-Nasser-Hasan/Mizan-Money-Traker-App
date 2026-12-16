@@ -269,3 +269,12 @@
 - **Notification capture is off.** `BankNotificationListener` stays in the code but does nothing, because without a list of banking-app packages it would read every app's notifications. Switch it on only with that list.
 - **Raw SMS text is not kept** once a draft is handled (Confirm, Dismiss, Reject, reversal dismissal), and existing handled drafts are blanked at startup. Pending drafts keep it, since Inbox may still need it. Backups therefore carry no handled message text.
 - **Widget.** Shows today's spend on the Cairo day: expense records only (transfers, investing and asset purchases are not spend), in EGP, masked by Hide amounts. It refreshes after any ledger write and at most every 30 minutes otherwise, so after midnight it can show yesterday's figure for up to 30 minutes.
+
+## Area 2 fixes (c)
+
+- **Wallet row identity.** Two rows with the same date, account, kind, category, amount, currency, note and destination are told apart only by their order among identical rows in the file. If a later export lists fewer of such identical rows, the surplus is simply not imported again; if more, the extra ones are new.
+- **Exports are temporary.** They are unencrypted copies of the ledger, so any file in the exports folder older than one hour is deleted at app start and before each export (the share sheet has long finished by then). Nothing in that folder is meant to be kept.
+- **Exports ignore Hide amounts** (an export is a data copy, not a screen); the user confirms first when Hide amounts is on.
+- **CSV keeps raw minor units** and its column set; only text cells are guarded against formulas, so a note such as "-5 coffee" is exported as "'-5 coffee".
+- **Restore failure.** A failure before the switch changes nothing. A failure after Room was closed puts the previous files back and restarts the app, because Room cannot be reopened inside the running process.
+- **Backups from older schemas** still restore (Room migrates them on the next open); newer ones are refused.

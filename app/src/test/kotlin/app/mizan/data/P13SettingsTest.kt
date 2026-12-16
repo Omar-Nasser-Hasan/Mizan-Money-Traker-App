@@ -6,7 +6,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.preferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import app.mizan.data.backup.BackupCrypto
-import app.mizan.data.backup.BackupPayload
+import app.mizan.data.backup.BackupParts
 import app.mizan.data.backup.LocalCrashLog
 import app.mizan.data.backup.PreferenceBackup
 import app.mizan.data.settings.QuietHours
@@ -60,15 +60,18 @@ class P13SettingsTest {
                 longPreferencesKey("stamp") to 1234L,
                 stringPreferencesKey("backup_passphrase_keystore_wrapped") to "device-only",
             )
-        val payload = BackupPayload(byteArrayOf(1, 2), "{}", preferences = PreferenceBackup.encode(original))
         val secret = "round trip passphrase".toCharArray()
-        val encrypted = BackupCrypto.encrypt(payload, secret)
-        val decoded = PreferenceBackup.decode(requireNotNull(BackupCrypto.decrypt(encrypted, secret).preferences))
+        val directory = File(System.getProperty("java.io.tmpdir"), "mizan-prefs-test-${java.util.UUID.randomUUID()}").also { it.mkdirs() }
+        val encrypted = File(directory, "backup.mzbak")
+        BackupCrypto.write(encrypted, BackupParts(byteArrayOf(1, 2), "{}", PreferenceBackup.encode(original)), secret)
+        val decoded =
+            PreferenceBackup.decode(requireNotNull(BackupCrypto.read(encrypted, secret, File(directory, "staging")).preferences))
         assertEquals(true, decoded[booleanPreferencesKey("hide_amounts")])
         assertEquals("TRUE_BLACK", decoded[stringPreferencesKey("appearance")])
         assertEquals(1234L, decoded[longPreferencesKey("stamp")])
         assertNull(decoded[stringPreferencesKey("backup_passphrase_keystore_wrapped")])
-        assertFalse(encrypted.toString(Charsets.UTF_8).contains("TRUE_BLACK"))
+        assertFalse(encrypted.readBytes().toString(Charsets.UTF_8).contains("TRUE_BLACK"))
+        directory.deleteRecursively()
     }
 
     @Test fun local_logs_exclude_user_messages_and_export_the_real_file() {

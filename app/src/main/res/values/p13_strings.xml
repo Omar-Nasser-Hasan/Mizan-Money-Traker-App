@@ -18,6 +18,11 @@
     <string name="p13_save">Save</string>
     <string name="p13_cancel">Cancel</string>
     <string name="p13_error">Could not save. Check the value and try again.</string>
+    <string name="p13_backup_too_new">This backup was made by a newer version of Mizan. Update the app, then restore it.</string>
+    <plurals name="p13_backup_skipped_receipts">
+        <item quantity="one">%1$d receipt file could not be read, so it is not in this backup.</item>
+        <item quantity="other">%1$d receipt files could not be read, so they are not in this backup.</item>
+    </plurals>
     <string name="p13_empty">Nothing here yet</string>
     <string name="p13_add">Add</string>
     <string name="p13_edit">Edit</string>
@@ -113,7 +118,10 @@
     <string name="p13_price_fallback">Offline: valuations retain the last known price. Prices over 24 hours old are stale.</string>
     <string name="p13_restricted_guide">On a sideloaded installation, open App info, then the three-dot menu and Allow restricted settings. Enable only the access you want to use. SMS and notification messages become Inbox drafts and never post automatically.</string>
     <string name="p13_share">Share file</string>
-    <string name="p13_export_note">Export every active record and ledger entry. CSV uses UTF-8 with BOM and exact minor units. Exports contain unmasked financial data.</string>
+    <string name="p13_export_note">Export every active record and ledger entry. CSV uses UTF-8 with BOM and exact minor units; XLSX and PDF show amounts with each currency\'s own decimals. Exports contain unmasked financial data and are deleted from the app about an hour after they are made.</string>
+    <string name="p13_export_hidden_title">Export real amounts?</string>
+    <string name="p13_export_hidden_body">Hide amounts is on, but the export file will contain every amount in full. Anyone you share it with can read them.</string>
+    <string name="p13_export_hidden_confirm">Export anyway</string>
     <string name="p13_export_format">Create and share %1$s</string>
     <string name="p13_delete_forever">Delete forever</string>
     <string name="p13_delete_warning">This permanently removes the record and its ledger entries. Undo is available for 10 seconds.</string>
@@ -155,6 +163,7 @@
     <string name="p13_wallet_fields">Date|Account|Category|Amount|Currency|Type|Note|Destination account</string>
     <string name="p13_dry_run">Run preview without saving</string>
     <string name="p13_import_count">%1$d events ready for review</string>
+    <string name="p13_import_already">%1$d already imported; they will be skipped.</string>
     <string name="p13_commit_import">Commit reviewed import</string>
     <string name="p13_imported">Imported %1$d events. Repeating the same file and mapping does not duplicate them.</string>
     <string name="p13_review_count">%1$d source rows need mapping review and will not be imported.</string>

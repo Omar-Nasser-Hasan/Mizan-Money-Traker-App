@@ -14,8 +14,8 @@ import androidx.datastore.preferences.preferencesDataStore
 import androidx.paging.PagingSource
 import androidx.room.withTransaction
 import app.mizan.data.backup.BackupArchive
-import app.mizan.data.backup.BackupCrypto
 import app.mizan.data.backup.BackupPassphraseVault
+import app.mizan.data.backup.BackupResult
 import app.mizan.data.backup.PreferenceBackup
 import app.mizan.data.db.AccountBalanceRow
 import app.mizan.data.db.AccountBucketEntity
@@ -60,6 +60,7 @@ import app.mizan.data.db.StatsRecordRow
 import app.mizan.data.db.TxnEntity
 import app.mizan.data.db.UnlinkedInvestmentRecord
 import app.mizan.data.io.CsvExport
+import app.mizan.data.io.ExportFiles
 import app.mizan.data.io.PdfExport
 import app.mizan.data.io.XlsxExport
 import app.mizan.data.prices.priceKey
@@ -99,6 +100,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -380,6 +382,7 @@ class MizanRepository
 
         suspend fun activeTransactionCount(date: LocalDate): Int = ledger.countActiveOn(date.toString())
 
+        /** Makes an encrypted backup; the result lists any receipt that could not be read and so is not in it. */
         suspend fun createBackup(passphrase: CharArray) =
             withContext(
                 Dispatchers.IO,
@@ -390,7 +393,7 @@ class MizanRepository
                 context.dataStore.edit { it[BACKUP_PASSPHRASE] = BackupPassphraseVault.encrypt(passphrase) }
             }
 
-        suspend fun createScheduledBackup(): java.io.File? =
+        suspend fun createScheduledBackup(): BackupResult? =
             withContext(Dispatchers.IO) {
                 val stored = context.dataStore.data.first()[BACKUP_PASSPHRASE] ?: return@withContext null
                 val passphrase = BackupPassphraseVault.decrypt(stored) ?: return@withContext null
@@ -411,12 +414,18 @@ class MizanRepository
             passphrase: CharArray,
         ) = withContext(Dispatchers.IO) {
             restoring.value = true
+            val previousPreferences = context.dataStore.data.first()
             try {
-                val decoded = BackupCrypto.decrypt(file.readBytes(), passphrase).preferences?.let(PreferenceBackup::decode)
-                BackupArchive(context, database).restore(file, passphrase)
-                if (decoded != null) context.dataStore.updateData { decoded }
-                setBackupPassphrase(passphrase)
+                // The file is decrypted once. Preferences are written last, inside the restore, so a failure there
+                // puts the database and receipts back too.
+                BackupArchive(context, database).restore(file, passphrase) { decoded ->
+                    runBlocking {
+                        if (decoded != null) context.dataStore.updateData { decoded }
+                        setBackupPassphrase(passphrase)
+                    }
+                }
             } catch (failure: Exception) {
+                runCatching { context.dataStore.updateData { previousPreferences } }
                 restoring.value = false
                 throw failure
             }
@@ -427,7 +436,7 @@ class MizanRepository
         /** Writes an Excel-friendly UTF-8 CSV without ever loading Room on the main thread. */
         suspend fun exportCsv(): java.io.File =
             withContext(Dispatchers.IO) {
-                val destination = java.io.File(context.filesDir, "exports").also { it.mkdirs() }
+                val destination = exportDirectory()
                 java.io.File(destination, "mizan-records-${clock.millis()}.csv").also { file ->
                     file.writeBytes(CsvExport.records(ledger.exportRows()))
                 }
@@ -435,19 +444,31 @@ class MizanRepository
 
         suspend fun exportXlsx(): java.io.File =
             withContext(Dispatchers.IO) {
-                val destination = java.io.File(context.filesDir, "exports").also { it.mkdirs() }
+                val destination = exportDirectory()
                 java.io.File(destination, "mizan-records-${clock.millis()}.xlsx").also { file ->
-                    file.writeBytes(XlsxExport.records(ledger.exportRows()))
+                    file.writeBytes(XlsxExport.records(ledger.exportRows(), currencyDecimals()))
                 }
             }
 
         suspend fun exportPdf(): java.io.File =
             withContext(Dispatchers.IO) {
-                val destination = java.io.File(context.filesDir, "exports").also { it.mkdirs() }
+                val destination = exportDirectory()
                 java.io.File(destination, "mizan-records-${clock.millis()}.pdf").also { file ->
-                    PdfExport.records(file, ledger.exportRows())
+                    PdfExport.records(file, ledger.exportRows(), currencyDecimals())
                 }
             }
+
+        /** Deletes export files older than an hour; they are unencrypted copies of the ledger. */
+        suspend fun purgeExports() {
+            withContext(Dispatchers.IO) { ExportFiles.purge(java.io.File(context.filesDir, "exports"), clock.millis()) }
+        }
+
+        private suspend fun exportDirectory(): java.io.File {
+            purgeExports()
+            return java.io.File(context.filesDir, "exports").also { it.mkdirs() }
+        }
+
+        private suspend fun currencyDecimals(): Map<String, Int> = currencies.observeAll().first().associate { it.code to it.decimals }
 
         suspend fun previewWalletCsv(file: java.io.File) = withContext(Dispatchers.IO) { WalletCsvImporter.preview(file.readText()) }
 

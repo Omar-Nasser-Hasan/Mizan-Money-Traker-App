@@ -497,7 +497,7 @@ class P15JourneysInstrumentedTest {
                 val before = tableCounts(db)
                 val archive = BackupArchive(fixture.context, db, "p15-restored.db")
                 val passphrase = "P15 integration backup".toCharArray()
-                val file = archive.create(passphrase)
+                val file = archive.create(passphrase).file
                 db.clearAllTables()
                 assertEquals(0L, tableCounts(db).getValue("transactions"))
                 archive.restore(file, passphrase)

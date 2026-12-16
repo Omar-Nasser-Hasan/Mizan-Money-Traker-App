@@ -22,7 +22,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.math.BigDecimal
-import java.security.MessageDigest
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneId
@@ -57,8 +56,16 @@ class WalletImportWriter(
                     errors += ImportIssue(ImportFault.RATE_MISSING, subject = it.currency, extra = it.date.toString())
                 }
             }
-            parsed.copy(errors = errors)
+            val keys = WalletRowKeys.keys(parsed.records)
+            val legacy = WalletRowKeys.legacyKeys(csv, mapping, parsed.records.size)
+            val imported = keys.indices.count { isImported(keys[it], legacy[it]) }
+            parsed.copy(errors = errors, alreadyImported = imported)
         }
+
+    private suspend fun isImported(
+        key: String,
+        legacyKey: String,
+    ): Boolean = database.ledgerDao().hasTransaction(key) > 0 || database.ledgerDao().hasTransaction(legacyKey) > 0
 
     suspend fun commit(
         csv: String,
@@ -67,11 +74,8 @@ class WalletImportWriter(
         withContext(Dispatchers.IO) {
             val preview = preview(csv, mapping)
             require(preview.errors.isEmpty() && preview.records.isNotEmpty()) { preview.errors.joinToString("\n") }
-            val digest =
-                MessageDigest
-                    .getInstance("SHA-256")
-                    .digest((csv + mapping.toSortedMap()).encodeToByteArray())
-                    .joinToString("") { "%02x".format(it) }
+            val keys = WalletRowKeys.keys(preview.records)
+            val legacyKeys = WalletRowKeys.legacyKeys(csv, mapping, preview.records.size)
             val currencies =
                 database
                     .currencyDao()
@@ -91,8 +95,8 @@ class WalletImportWriter(
                 val categories = database.referenceDataDao().allCategories().toMutableList()
                 var count = 0
                 preview.records.forEachIndexed { index, record ->
-                    val id = "wallet-$digest-$index"
-                    if (database.ledgerDao().hasTransaction(id) > 0) return@forEachIndexed
+                    val id = keys[index]
+                    if (isImported(id, legacyKeys[index])) return@forEachIndexed
 
                     suspend fun resolveAccount(name: String): String {
                         val existing = accounts[name]

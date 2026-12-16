@@ -71,6 +71,10 @@ class MizanApplication : Application() {
             }
             repository.seedReferenceData()
             repository.blankHandledInboxText()
+            repository.purgeExports()
+            // The first start on restored data succeeded (the database opened and seeded), so the safety copies can go.
+            app.mizan.data.backup.BackupArchive
+                .deletePreRestoreCopies(this@MizanApplication)
             repository.refreshFxIfMissingOrStale()
             repository.refreshGoldPricesIfStale()
             inflationRepository.refreshIfStale()

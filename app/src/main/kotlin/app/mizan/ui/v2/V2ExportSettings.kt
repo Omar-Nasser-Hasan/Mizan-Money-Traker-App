@@ -44,7 +44,8 @@ fun V2ExportScreen(repository: MizanRepository) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
-    V2ExportContent(busy, error) { format ->
+    val hideAmounts by remember(repository) { repository.observeHideAmounts() }.collectAsStateWithLifecycle(false)
+    V2ExportContent(busy, error, hideAmounts) { format ->
         scope.launch {
             busy = true
             error =
@@ -74,8 +75,25 @@ fun V2ExportScreen(repository: MizanRepository) {
 fun V2ExportContent(
     busy: Boolean,
     error: Boolean,
+    hideAmounts: Boolean = false,
     onExport: (String) -> Unit,
 ) {
+    // Exports always hold the real amounts, so with Hide amounts on the user confirms before one is made.
+    var confirmFormat by remember { mutableStateOf<String?>(null) }
+    confirmFormat?.let { format ->
+        AlertDialog(
+            onDismissRequest = { confirmFormat = null },
+            title = { Text(stringResource(R.string.p13_export_hidden_title)) },
+            text = { Text(stringResource(R.string.p13_export_hidden_body)) },
+            confirmButton = {
+                TextButton({
+                    confirmFormat = null
+                    onExport(format)
+                }) { Text(stringResource(R.string.p13_export_hidden_confirm)) }
+            },
+            dismissButton = { TextButton({ confirmFormat = null }) { Text(stringResource(R.string.p13_cancel)) } },
+        )
+    }
     V2SettingsList {
         item { Text(stringResource(R.string.p13_export_note), color = LocalMzTokens.current.text) }
         if (error) item { Text(stringResource(R.string.p13_error), color = LocalMzTokens.current.expense) }
@@ -84,7 +102,11 @@ fun V2ExportContent(
                 MzCard {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(format, style = MzTypography.title)
-                        MzButton(stringResource(R.string.p13_export_format, format), { onExport(format) }, enabled = !busy)
+                        MzButton(
+                            stringResource(R.string.p13_export_format, format),
+                            { if (hideAmounts) confirmFormat = format else onExport(format) },
+                            enabled = !busy,
+                        )
                     }
                 }
             }

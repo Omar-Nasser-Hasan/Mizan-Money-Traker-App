@@ -96,3 +96,6 @@ Overlapping entries may share one check and the same evidence. Do not repeat per
 - Goals: link a gold-coin holding to a goal; expect its value per coin (not per gram). Delete a goal; expect the account share it held to be free for another goal.
 - SMS draft time: receive an HSBC IPN SMS dated now; expect its draft time to match the time in the message (Cairo), and a date-only SMS to show that day. Enter the same amount and payee by hand first and expect "possible duplicate".
 - Widget after a record: add an expense; expect the widget's "Today" figure to rise within a few seconds, and to be masked with Hide amounts on.
+- Wallet re-import: import a Wallet CSV, then a longer export of the same account; expect "N already imported" and only the new rows added.
+- Restore a backup: make a backup, add a record, restore the backup; expect the added record gone, receipts intact, and the app to restart on the restored data. Open Backup with a receipt file deleted from storage; expect the backup to finish and say how many receipts are not in it.
+- Exports: with Hide amounts on, tap Export; expect a warning first. Open the XLSX and the PDF and expect each currency's own decimals (3 for KWD, 0 for JPY), long notes wrapped, and totals per currency. Open the CSV in a spreadsheet; expect no note to run as a formula.
