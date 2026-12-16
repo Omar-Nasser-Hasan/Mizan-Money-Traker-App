@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Backup passphrase (light)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.mz{--bg:#121316;--card:#1C1D20;--raised:#292A2D;--hi:#34363A;--line:#33342F;--line2:#4B4A44;--text:#E9E6DE;--dim:#B3AEA4;--pri:#D9C27F;--onpri:#2D291E;--acc:#E6D29A;--inc:#58CFC4;--exp:#F4806E;--trf:#B5C7D8;--inv:#C0A5E8;--warn:#F0BD76;--scrim:#000000B3;--sk:#26272A;font-family:Manrope,system-ui,sans-serif;color:var(--text);background:var(--bg)}
+.mz.light{--bg:#F5F2E9;--card:#FFFCF5;--raised:#EBE6DA;--hi:#E2DCCD;--line:#E0D9C9;--line2:#C9C0AC;--text:#2E2B25;--dim:#5D574C;--pri:#8B6D2B;--onpri:#FFF8E7;--acc:#77591D;--inc:#0C7466;--exp:#B03A14;--trf:#4C6378;--inv:#6F4A9E;--warn:#875A15;--scrim:#2E2B2566;--sk:#E8E2D4}
+.mz.black{--bg:#000000;--card:#121316;--raised:#1E2022;--hi:#292A2D;--line:#26272A;--sk:#1A1B1E}
+.num{font-variant-numeric:tabular-nums}
+a{color:var(--acc);text-decoration:none}a:hover{color:var(--acc)}
+button{font-family:inherit}
+</style>
+</helmet>
+<div class="mz light" data-screen="BackupPassphrase" style="width:390px;height:844px;position:relative;overflow:hidden;display:flex;flex-direction:column;">
+<header style="height:60px;flex:none;padding:0 8px;display:flex;align-items:center;gap:4px"><a href="BackupLight.dc.html" aria-label="Close" style="width:44px;height:44px;border-radius:50%;background:transparent;color:var(--text);display:flex;align-items:center;justify-content:center;flex:none"><svg aria-hidden="true" width="24" height="24" viewBox="0 -960 960 960" fill="currentColor" style="flex:none;display:block"><path d="M480-448 266.92-234.92q-6.69 6.69-15.8 6.88-9.12.19-16.2-6.88-7.07-7.08-7.07-16 0-8.93 7.07-16L448-480 234.92-693.08q-6.69-6.69-6.88-15.8-.19-9.12 6.88-16.2 7.08-7.07 16-7.07 8.93 0 16 7.07L480-512l213.08-213.08q6.69-6.69 15.8-6.88 9.12-.19 16.2 6.88 7.07 7.08 7.07 16 0 8.93-7.07 16L512-480l213.08 213.08q6.69 6.69 6.88 15.8.19 9.12-6.88 16.2-7.08 7.07-16 7.07-8.93 0-16-7.07L480-448Z"></path></svg></a><h1 style="margin:0;flex:1;font-size:18px;font-weight:600">Backup passphrase</h1></header><main style="flex:1;padding:4px 20px 120px;display:flex;flex-direction:column;gap:18px"><span style="font-size:14px;color:var(--dim);line-height:1.4;">Choose a passphrase for your backups. Write it down: there is no way to recover it.</span><label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12.5px;font-weight:600;color:var(--dim)">Passphrase</span><span style="min-height:52px;padding:0 14px;border-radius:14px;border:1px solid var(--line2);background:var(--card);display:flex;align-items:center;gap:10px"><span style="flex:1;font-size:15px;color:var(--text)">••••••••••</span><svg aria-hidden="true" width="20" height="20" viewBox="0 -960 960 960" fill="var(--dim)" style="flex:none;display:block"><path d="M590.31-389.81q45.46-45.58 45.46-110.31t-45.58-110.19q-45.58-45.46-110.31-45.46t-110.19 45.58q-45.46 45.58-45.46 110.31t45.58 110.19q45.58 45.46 110.31 45.46t110.19-45.58ZM401.27-421.5q-32.12-32.36-32.12-78.74 0-46.38 32.35-78.49 32.36-32.12 78.74-32.12 46.38 0 78.49 32.35 32.12 32.36 32.12 78.74 0 46.38-32.35 78.49-32.36 32.12-78.74 32.12-46.38 0-78.49-32.35ZM248.15-290.23Q143.23-360.46 78.92-470.38q-4.38-7.13-6.38-14.46-2-7.33-2-15.24 0-7.92 2-15.19t6.38-14.35q64.31-109.92 169.23-180.15Q353.08-780 480-780q126.92 0 231.85 70.23 104.92 70.23 169.23 180.15 4.38 7.13 6.38 14.46 2 7.33 2 15.24 0 7.92-2 15.19t-6.38 14.35q-64.31 109.92-169.23 180.15Q606.92-220 480-220q-126.92 0-231.85-70.23ZM480-500Zm218.65 170.85Q798.23-392.92 850.46-500q-52.23-107.08-151.64-170.85-99.41-63.76-218.65-63.76-119.25 0-218.82 63.76Q161.77-607.08 108.92-500q52.85 107.08 152.26 170.85 99.41 63.76 218.65 63.76 119.25 0 218.82-63.76Z"></path></svg></span><span style="font-size:12.5px;color:var(--dim);line-height:1.4;">At least 8 characters</span></label><label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12.5px;font-weight:600;color:var(--dim)">Confirm passphrase</span><span style="min-height:52px;padding:0 14px;border-radius:14px;border:1px solid var(--exp);background:var(--card);display:flex;align-items:center;gap:10px"><span style="flex:1;font-size:15px;color:var(--text)">••••••••</span></span><span style="font-size:12.5px;color:var(--exp);display:flex;gap:6px;align-items:center"><svg aria-hidden="true" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" style="flex:none;display:block"><path d="M499.46-298.52q7.77-7.75 7.77-19.46t-7.75-19.48q-7.75-7.77-19.46-7.77t-19.48 7.75q-7.77 7.75-7.77 19.46t7.75 19.48q7.75 7.77 19.46 7.77t19.48-7.75Zm-.92-139.85q6.38-6.51 6.38-16.17v-204.15q0-9.66-6.57-16.18-6.57-6.51-16.31-6.51-9.73 0-16.12 6.51-6.38 6.52-6.38 16.18v204.15q0 9.66 6.57 16.17 6.58 6.52 16.31 6.52 9.73 0 16.12-6.52ZM480.33-100q-78.95 0-147.89-29.92-68.95-29.92-120.76-81.71-51.81-51.79-81.75-120.78Q100-401.39 100-480.43q0-78.66 29.92-147.87 29.92-69.21 81.71-120.52 51.79-51.31 120.78-81.25Q401.39-860 480.43-860q78.66 0 147.87 29.92 69.21 29.92 120.52 81.21 51.31 51.29 81.25 120.63Q860-558.9 860-480.33q0 78.95-29.92 147.89-29.92 68.95-81.21 120.57-51.29 51.63-120.63 81.75Q558.9-100 480.33-100Zm.17-45.39q139.19 0 236.65-97.76 97.46-97.77 97.46-237.35 0-139.19-97.27-236.65-97.27-97.46-237.34-97.46-139.08 0-236.85 97.27-97.76 97.27-97.76 237.34 0 139.08 97.76 236.85 97.77 97.76 237.35 97.76ZM480-480Z"></path></svg>Passphrases don’t match</span></label></main><div style="position:absolute;left:0;right:0;bottom:0;padding:12px 20px 20px;background:var(--bg);border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px;z-index:5"><div style="display:flex;gap:10px"><a href="#" style="flex:1;min-height:52px;padding:0 20px;border-radius:999px;background:var(--pri);color:var(--onpri);border:1px solid var(--pri);font-size:15px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;white-space:nowrap;background:var(--raised);color:var(--dim);border-color:var(--line);pointer-events:none">Save passphrase</a></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

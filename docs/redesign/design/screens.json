@@ -1,0 +1,1229 @@
+[
+  {
+    "id": "Welcome",
+    "section": "Onboarding and lock",
+    "title": "Welcome",
+    "tab": "",
+    "links_to": [
+      "Backup",
+      "OnboardAccounts"
+    ],
+    "dark_png": "screens/dark/Welcome.png",
+    "light_png": "screens/light/Welcome.png",
+    "html": "html/Welcome.dc.html"
+  },
+  {
+    "id": "OnboardAccounts",
+    "section": "Onboarding and lock",
+    "title": "Onboarding, accounts",
+    "tab": "",
+    "links_to": [
+      "Home",
+      "OnboardSplit"
+    ],
+    "dark_png": "screens/dark/OnboardAccounts.png",
+    "light_png": "screens/light/OnboardAccounts.png",
+    "html": "html/OnboardAccounts.dc.html"
+  },
+  {
+    "id": "OnboardSplit",
+    "section": "Onboarding and lock",
+    "title": "Onboarding, income split",
+    "tab": "",
+    "links_to": [
+      "Home",
+      "OnboardCategories"
+    ],
+    "dark_png": "screens/dark/OnboardSplit.png",
+    "light_png": "screens/light/OnboardSplit.png",
+    "html": "html/OnboardSplit.dc.html"
+  },
+  {
+    "id": "OnboardCategories",
+    "section": "Onboarding and lock",
+    "title": "Onboarding, categories",
+    "tab": "",
+    "links_to": [
+      "Home",
+      "OnboardSecure"
+    ],
+    "dark_png": "screens/dark/OnboardCategories.png",
+    "light_png": "screens/light/OnboardCategories.png",
+    "html": "html/OnboardCategories.dc.html"
+  },
+  {
+    "id": "OnboardSecure",
+    "section": "Onboarding and lock",
+    "title": "Onboarding, secure it",
+    "tab": "",
+    "links_to": [
+      "Home"
+    ],
+    "dark_png": "screens/dark/OnboardSecure.png",
+    "light_png": "screens/light/OnboardSecure.png",
+    "html": "html/OnboardSecure.dc.html"
+  },
+  {
+    "id": "AppLock",
+    "section": "Onboarding and lock",
+    "title": "App lock",
+    "tab": "",
+    "links_to": [
+      "Home"
+    ],
+    "dark_png": "screens/dark/AppLock.png",
+    "light_png": "screens/light/AppLock.png",
+    "html": "html/AppLock.dc.html"
+  },
+  {
+    "id": "Home",
+    "section": "Home",
+    "title": "Home",
+    "tab": "Home",
+    "links_to": [
+      "AccountDetail",
+      "AccountEditor",
+      "AddExpense",
+      "CardDetail",
+      "Inbox",
+      "PlanBudgets",
+      "PlanDebts",
+      "PlanPlanned",
+      "RecordDetail",
+      "Records",
+      "Settings",
+      "StatsCashFlow",
+      "Wealth"
+    ],
+    "dark_png": "screens/dark/Home.png",
+    "light_png": "screens/light/Home.png",
+    "html": "html/Home.dc.html"
+  },
+  {
+    "id": "HomeHidden",
+    "section": "Home",
+    "title": "Home, amounts hidden",
+    "tab": "Home",
+    "links_to": [
+      "AccountDetail",
+      "AccountEditor",
+      "AddExpense",
+      "CardDetail",
+      "Home",
+      "Inbox",
+      "PlanBudgets",
+      "PlanDebts",
+      "PlanPlanned",
+      "Records",
+      "Settings",
+      "StatsCashFlow",
+      "Wealth"
+    ],
+    "dark_png": "screens/dark/HomeHidden.png",
+    "light_png": "screens/light/HomeHidden.png",
+    "html": "html/HomeHidden.dc.html"
+  },
+  {
+    "id": "HomeLoading",
+    "section": "Home",
+    "title": "Home, loading",
+    "tab": "Home",
+    "links_to": [
+      "Home",
+      "PlanBudgets",
+      "Records",
+      "Settings",
+      "StatsCashFlow",
+      "Wealth"
+    ],
+    "dark_png": "screens/dark/HomeLoading.png",
+    "light_png": "screens/light/HomeLoading.png",
+    "html": "html/HomeLoading.dc.html"
+  },
+  {
+    "id": "Records",
+    "section": "Records, inbox and trash",
+    "title": "Records",
+    "tab": "Records",
+    "links_to": [
+      "AddExpense",
+      "Home",
+      "Inbox",
+      "PeriodSheet",
+      "PlanBudgets",
+      "RecordDetail",
+      "RecordFilters",
+      "Settings",
+      "StatsCashFlow",
+      "Wealth"
+    ],
+    "dark_png": "screens/dark/Records.png",
+    "light_png": "screens/light/Records.png",
+    "html": "html/Records.dc.html"
+  },
+  {
+    "id": "RecordsEmpty",
+    "section": "Records, inbox and trash",
+    "title": "Records, no results",
+    "tab": "Records",
+    "links_to": [
+      "AddExpense",
+      "Home",
+      "Inbox",
+      "PeriodSheet",
+      "PlanBudgets",
+      "RecordFilters",
+      "Records",
+      "Settings",
+      "StatsCashFlow",
+      "Wealth"
+    ],
+    "dark_png": "screens/dark/RecordsEmpty.png",
+    "light_png": "screens/light/RecordsEmpty.png",
+    "html": "html/RecordsEmpty.dc.html"
+  },
+  {
+    "id": "RecordFilters",
+    "section": "Records, inbox and trash",
+    "title": "Record filters",
+    "tab": "Records",
+    "links_to": [
+      "CategorySheet",
+      "Home",
+      "PlanBudgets",
+      "Records",
+      "Settings",
+      "StatsCashFlow",
+      "Wealth"
+    ],
+    "dark_png": "screens/dark/RecordFilters.png",
+    "light_png": "screens/light/RecordFilters.png",
+    "html": "html/RecordFilters.dc.html"
+  },
+  {
+    "id": "PeriodSheet",
+    "section": "Records, inbox and trash",
+    "title": "Period selector",
+    "tab": "Records",
+    "links_to": [
+      "Home",
+      "PlanBudgets",
+      "Records",
+      "Settings",
+      "StatsCashFlow",
+      "Wealth"
+    ],
+    "dark_png": "screens/dark/PeriodSheet.png",
+    "light_png": "screens/light/PeriodSheet.png",
+    "html": "html/PeriodSheet.dc.html"
+  },
+  {
+    "id": "RecordDetail",
+    "section": "Records, inbox and trash",
+    "title": "Record detail",
+    "tab": "",
+    "links_to": [
+      "AddExpense",
+      "Records"
+    ],
+    "dark_png": "screens/dark/RecordDetail.png",
+    "light_png": "screens/light/RecordDetail.png",
+    "html": "html/RecordDetail.dc.html"
+  },
+  {
+    "id": "RecordDetailLinked",
+    "section": "Records, inbox and trash",
+    "title": "Record detail, linked to lot",
+    "tab": "",
+    "links_to": [
+      "Records"
+    ],
+    "dark_png": "screens/dark/RecordDetailLinked.png",
+    "light_png": "screens/light/RecordDetailLinked.png",
+    "html": "html/RecordDetailLinked.dc.html"
+  },
+  {
+    "id": "RecordUpdated",
+    "section": "Records, inbox and trash",
+    "title": "Record updated, undo",
+    "tab": "",
+    "links_to": [
+      "AddExpense",
+      "Records"
+    ],
+    "dark_png": "screens/dark/RecordUpdated.png",
+    "light_png": "screens/light/RecordUpdated.png",
+    "html": "html/RecordUpdated.dc.html"
+  },
+  {
+    "id": "Trash",
+    "section": "Records, inbox and trash",
+    "title": "Trash",
+    "tab": "",
+    "links_to": [
+      "More"
+    ],
+    "dark_png": "screens/dark/Trash.png",
+    "light_png": "screens/light/Trash.png",
+    "html": "html/Trash.dc.html"
+  },
+  {
+    "id": "Inbox",
+    "section": "Records, inbox and trash",
+    "title": "Inbox",
+    "tab": "",
+    "links_to": [
+      "AddExpense",
+      "Records"
+    ],
+    "dark_png": "screens/dark/Inbox.png",
+    "light_png": "screens/light/Inbox.png",
+    "html": "html/Inbox.dc.html"
+  },
+  {
+    "id": "VoiceReview",
+    "section": "Records, inbox and trash",
+    "title": "Voice review",
+    "tab": "",
+    "links_to": [
+      "AddExpense",
+      "Inbox"
+    ],
+    "dark_png": "screens/dark/VoiceReview.png",
+    "light_png": "screens/light/VoiceReview.png",
+    "html": "html/VoiceReview.dc.html"
+  },
+  {
+    "id": "AddExpense",
+    "section": "Add and edit a record",
+    "title": "Add expense",
+    "tab": "",
+    "links_to": [
+      "AddIncome",
+      "AddInvestment",
+      "AddTransfer",
+      "CategorySheet",
+      "Home",
+      "MoreDetailsSheet",
+      "Templates"
+    ],
+    "dark_png": "screens/dark/AddExpense.png",
+    "light_png": "screens/light/AddExpense.png",
+    "html": "html/AddExpense.dc.html"
+  },
+  {
+    "id": "AddIncome",
+    "section": "Add and edit a record",
+    "title": "Add income",
+    "tab": "",
+    "links_to": [
+      "AddExpense",
+      "AddInvestment",
+      "AddTransfer",
+      "Home",
+      "IncomeSplitSheet",
+      "MoreDetailsSheet",
+      "Templates"
+    ],
+    "dark_png": "screens/dark/AddIncome.png",
+    "light_png": "screens/light/AddIncome.png",
+    "html": "html/AddIncome.dc.html"
+  },
+  {
+    "id": "AddTransfer",
+    "section": "Add and edit a record",
+    "title": "Add transfer",
+    "tab": "",
+    "links_to": [
+      "AddExpense",
+      "AddIncome",
+      "AddInvestment",
+      "Home",
+      "Templates"
+    ],
+    "dark_png": "screens/dark/AddTransfer.png",
+    "light_png": "screens/light/AddTransfer.png",
+    "html": "html/AddTransfer.dc.html"
+  },
+  {
+    "id": "AddInvestment",
+    "section": "Add and edit a record",
+    "title": "Add investment",
+    "tab": "",
+    "links_to": [
+      "AddExpense",
+      "AddIncome",
+      "AddTransfer",
+      "Home",
+      "Templates"
+    ],
+    "dark_png": "screens/dark/AddInvestment.png",
+    "light_png": "screens/light/AddInvestment.png",
+    "html": "html/AddInvestment.dc.html"
+  },
+  {
+    "id": "AddExpenseError",
+    "section": "Add and edit a record",
+    "title": "Add expense, invalid amount",
+    "tab": "",
+    "links_to": [
+      "AddExpense",
+      "AddIncome",
+      "AddInvestment",
+      "AddTransfer",
+      "CategorySheet",
+      "Home",
+      "MoreDetailsSheet",
+      "Templates"
+    ],
+    "dark_png": "screens/dark/AddExpenseError.png",
+    "light_png": "screens/light/AddExpenseError.png",
+    "html": "html/AddExpenseError.dc.html"
+  },
+  {
+    "id": "EditDebtRecord",
+    "section": "Add and edit a record",
+    "title": "Edit debt record, locked",
+    "tab": "",
+    "links_to": [
+      "AddExpense",
+      "AddIncome",
+      "AddInvestment",
+      "AddTransfer",
+      "Home",
+      "Templates"
+    ],
+    "dark_png": "screens/dark/EditDebtRecord.png",
+    "light_png": "screens/light/EditDebtRecord.png",
+    "html": "html/EditDebtRecord.dc.html"
+  },
+  {
+    "id": "DiscardChanges",
+    "section": "Add and edit a record",
+    "title": "Discard changes dialog",
+    "tab": "",
+    "links_to": [
+      "AddExpense",
+      "AddIncome",
+      "AddInvestment",
+      "AddTransfer",
+      "CategorySheet",
+      "Home",
+      "MoreDetailsSheet",
+      "Records",
+      "Templates"
+    ],
+    "dark_png": "screens/dark/DiscardChanges.png",
+    "light_png": "screens/light/DiscardChanges.png",
+    "html": "html/DiscardChanges.dc.html"
+  },
+  {
+    "id": "CategorySheet",
+    "section": "Add and edit a record",
+    "title": "Choose category",
+    "tab": "",
+    "links_to": [
+      "AddExpense"
+    ],
+    "dark_png": "screens/dark/CategorySheet.png",
+    "light_png": "screens/light/CategorySheet.png",
+    "html": "html/CategorySheet.dc.html"
+  },
+  {
+    "id": "IncomeSplitSheet",
+    "section": "Add and edit a record",
+    "title": "Income split",
+    "tab": "",
+    "links_to": [
+      "AddIncome"
+    ],
+    "dark_png": "screens/dark/IncomeSplitSheet.png",
+    "light_png": "screens/light/IncomeSplitSheet.png",
+    "html": "html/IncomeSplitSheet.dc.html"
+  },
+  {
+    "id": "IncomeSplitError",
+    "section": "Add and edit a record",
+    "title": "Income split, invalid",
+    "tab": "",
+    "links_to": [
+      "AddIncome"
+    ],
+    "dark_png": "screens/dark/IncomeSplitError.png",
+    "light_png": "screens/light/IncomeSplitError.png",
+    "html": "html/IncomeSplitError.dc.html"
+  },
+  {
+    "id": "MoreDetailsSheet",
+    "section": "Add and edit a record",
+    "title": "More details",
+    "tab": "",
+    "links_to": [
+      "AddExpense"
+    ],
+    "dark_png": "screens/dark/MoreDetailsSheet.png",
+    "light_png": "screens/light/MoreDetailsSheet.png",
+    "html": "html/MoreDetailsSheet.dc.html"
+  },
+  {
+    "id": "AccountDetail",
+    "section": "Accounts",
+    "title": "Account detail",
+    "tab": "",
+    "links_to": [
+      "AccountEditor",
+      "AddExpense",
+      "FixBalanceSheet",
+      "Home",
+      "RecordDetail",
+      "Records"
+    ],
+    "dark_png": "screens/dark/AccountDetail.png",
+    "light_png": "screens/light/AccountDetail.png",
+    "html": "html/AccountDetail.dc.html"
+  },
+  {
+    "id": "CardDetail",
+    "section": "Accounts",
+    "title": "Credit card detail",
+    "tab": "",
+    "links_to": [
+      "AccountEditor",
+      "AddExpense",
+      "Home",
+      "PayCardSheet",
+      "RecordDetail"
+    ],
+    "dark_png": "screens/dark/CardDetail.png",
+    "light_png": "screens/light/CardDetail.png",
+    "html": "html/CardDetail.dc.html"
+  },
+  {
+    "id": "AccountEditor",
+    "section": "Accounts",
+    "title": "New account",
+    "tab": "",
+    "links_to": [
+      "Home"
+    ],
+    "dark_png": "screens/dark/AccountEditor.png",
+    "light_png": "screens/light/AccountEditor.png",
+    "html": "html/AccountEditor.dc.html"
+  },
+  {
+    "id": "FixBalanceSheet",
+    "section": "Accounts",
+    "title": "Fix balance",
+    "tab": "",
+    "links_to": [
+      "AccountDetail"
+    ],
+    "dark_png": "screens/dark/FixBalanceSheet.png",
+    "light_png": "screens/light/FixBalanceSheet.png",
+    "html": "html/FixBalanceSheet.dc.html"
+  },
+  {
+    "id": "PayCardSheet",
+    "section": "Accounts",
+    "title": "Pay card",
+    "tab": "",
+    "links_to": [
+      "CardDetail"
+    ],
+    "dark_png": "screens/dark/PayCardSheet.png",
+    "light_png": "screens/light/PayCardSheet.png",
+    "html": "html/PayCardSheet.dc.html"
+  },
+  {
+    "id": "StatsCashFlow",
+    "section": "Stats",
+    "title": "Stats, cash flow",
+    "tab": "Stats",
+    "links_to": [
+      "Home",
+      "PeriodSheet",
+      "PlanBudgets",
+      "Records",
+      "Settings",
+      "StatsBalance",
+      "StatsOutlook",
+      "StatsReports",
+      "StatsSpending",
+      "StatsTracker",
+      "Wealth"
+    ],
+    "dark_png": "screens/dark/StatsCashFlow.png",
+    "light_png": "screens/light/StatsCashFlow.png",
+    "html": "html/StatsCashFlow.dc.html"
+  },
+  {
+    "id": "StatsSpending",
+    "section": "Stats",
+    "title": "Stats, spending",
+    "tab": "Stats",
+    "links_to": [
+      "Home",
+      "PeriodSheet",
+      "PlanBudgets",
+      "Records",
+      "Settings",
+      "StatsBalance",
+      "StatsCashFlow",
+      "StatsOutlook",
+      "StatsReports",
+      "StatsTracker",
+      "Wealth"
+    ],
+    "dark_png": "screens/dark/StatsSpending.png",
+    "light_png": "screens/light/StatsSpending.png",
+    "html": "html/StatsSpending.dc.html"
+  },
+  {
+    "id": "StatsBalance",
+    "section": "Stats",
+    "title": "Stats, balance",
+    "tab": "Stats",
+    "links_to": [
+      "Home",
+      "PeriodSheet",
+      "PlanBudgets",
+      "Records",
+      "Settings",
+      "StatsCashFlow",
+      "StatsOutlook",
+      "StatsReports",
+      "StatsSpending",
+      "StatsTracker",
+      "Wealth"
+    ],
+    "dark_png": "screens/dark/StatsBalance.png",
+    "light_png": "screens/light/StatsBalance.png",
+    "html": "html/StatsBalance.dc.html"
+  },
+  {
+    "id": "StatsTracker",
+    "section": "Stats",
+    "title": "Stats, cash and bank tracker",
+    "tab": "Stats",
+    "links_to": [
+      "Home",
+      "PayCardSheet",
+      "PeriodSheet",
+      "PlanBudgets",
+      "Records",
+      "Settings",
+      "StatsBalance",
+      "StatsCashFlow",
+      "StatsOutlook",
+      "StatsReports",
+      "StatsSpending",
+      "Wealth"
+    ],
+    "dark_png": "screens/dark/StatsTracker.png",
+    "light_png": "screens/light/StatsTracker.png",
+    "html": "html/StatsTracker.dc.html"
+  },
+  {
+    "id": "StatsOutlook",
+    "section": "Stats",
+    "title": "Stats, outlook",
+    "tab": "Stats",
+    "links_to": [
+      "Home",
+      "PeriodSheet",
+      "PlanBudgets",
+      "Records",
+      "Settings",
+      "StatsBalance",
+      "StatsCashFlow",
+      "StatsReports",
+      "StatsSpending",
+      "StatsTracker",
+      "Wealth"
+    ],
+    "dark_png": "screens/dark/StatsOutlook.png",
+    "light_png": "screens/light/StatsOutlook.png",
+    "html": "html/StatsOutlook.dc.html"
+  },
+  {
+    "id": "StatsReports",
+    "section": "Stats",
+    "title": "Stats, reports",
+    "tab": "Stats",
+    "links_to": [
+      "Home",
+      "PeriodSheet",
+      "PlanBudgets",
+      "Records",
+      "Settings",
+      "StatsBalance",
+      "StatsCashFlow",
+      "StatsOutlook",
+      "StatsSpending",
+      "StatsTracker",
+      "Wealth"
+    ],
+    "dark_png": "screens/dark/StatsReports.png",
+    "light_png": "screens/light/StatsReports.png",
+    "html": "html/StatsReports.dc.html"
+  },
+  {
+    "id": "PlanBudgets",
+    "section": "Plan: budgets, planned, goals, debts",
+    "title": "Plan, budgets",
+    "tab": "Plan",
+    "links_to": [
+      "BudgetEditor",
+      "BudgetSpentSheet",
+      "Home",
+      "PlanDebts",
+      "PlanGoals",
+      "PlanPlanned",
+      "Records",
+      "Settings",
+      "StatsCashFlow",
+      "Wealth"
+    ],
+    "dark_png": "screens/dark/PlanBudgets.png",
+    "light_png": "screens/light/PlanBudgets.png",
+    "html": "html/PlanBudgets.dc.html"
+  },
+  {
+    "id": "BudgetEditor",
+    "section": "Plan: budgets, planned, goals, debts",
+    "title": "New budget",
+    "tab": "",
+    "links_to": [
+      "CategorySheet",
+      "PlanBudgets"
+    ],
+    "dark_png": "screens/dark/BudgetEditor.png",
+    "light_png": "screens/light/BudgetEditor.png",
+    "html": "html/BudgetEditor.dc.html"
+  },
+  {
+    "id": "BudgetSpentSheet",
+    "section": "Plan: budgets, planned, goals, debts",
+    "title": "Budget breakdown",
+    "tab": "Plan",
+    "links_to": [
+      "Home",
+      "PlanBudgets",
+      "RecordDetail",
+      "Records",
+      "Settings",
+      "StatsCashFlow",
+      "Wealth"
+    ],
+    "dark_png": "screens/dark/BudgetSpentSheet.png",
+    "light_png": "screens/light/BudgetSpentSheet.png",
+    "html": "html/BudgetSpentSheet.dc.html"
+  },
+  {
+    "id": "PlanPlanned",
+    "section": "Plan: budgets, planned, goals, debts",
+    "title": "Plan, planned payments",
+    "tab": "Plan",
+    "links_to": [
+      "Home",
+      "PlanBudgets",
+      "PlanDebts",
+      "PlanGoals",
+      "PlannedEditor",
+      "Records",
+      "Settings",
+      "StatsCashFlow",
+      "Wealth"
+    ],
+    "dark_png": "screens/dark/PlanPlanned.png",
+    "light_png": "screens/light/PlanPlanned.png",
+    "html": "html/PlanPlanned.dc.html"
+  },
+  {
+    "id": "PlannedEditor",
+    "section": "Plan: budgets, planned, goals, debts",
+    "title": "New planned payment",
+    "tab": "",
+    "links_to": [
+      "PlanPlanned"
+    ],
+    "dark_png": "screens/dark/PlannedEditor.png",
+    "light_png": "screens/light/PlannedEditor.png",
+    "html": "html/PlannedEditor.dc.html"
+  },
+  {
+    "id": "PlannedTransferError",
+    "section": "Plan: budgets, planned, goals, debts",
+    "title": "Planned transfer, currency error",
+    "tab": "",
+    "links_to": [
+      "PlanPlanned"
+    ],
+    "dark_png": "screens/dark/PlannedTransferError.png",
+    "light_png": "screens/light/PlannedTransferError.png",
+    "html": "html/PlannedTransferError.dc.html"
+  },
+  {
+    "id": "PlanGoals",
+    "section": "Plan: budgets, planned, goals, debts",
+    "title": "Plan, goals",
+    "tab": "Plan",
+    "links_to": [
+      "GoalDetail",
+      "GoalEditor",
+      "Home",
+      "PlanBudgets",
+      "PlanDebts",
+      "PlanPlanned",
+      "Records",
+      "Settings",
+      "StatsCashFlow",
+      "Wealth"
+    ],
+    "dark_png": "screens/dark/PlanGoals.png",
+    "light_png": "screens/light/PlanGoals.png",
+    "html": "html/PlanGoals.dc.html"
+  },
+  {
+    "id": "GoalDetail",
+    "section": "Plan: budgets, planned, goals, debts",
+    "title": "Goal detail",
+    "tab": "",
+    "links_to": [
+      "GoalEditor",
+      "PlanGoals"
+    ],
+    "dark_png": "screens/dark/GoalDetail.png",
+    "light_png": "screens/light/GoalDetail.png",
+    "html": "html/GoalDetail.dc.html"
+  },
+  {
+    "id": "GoalEditor",
+    "section": "Plan: budgets, planned, goals, debts",
+    "title": "New goal",
+    "tab": "",
+    "links_to": [
+      "PlanGoals"
+    ],
+    "dark_png": "screens/dark/GoalEditor.png",
+    "light_png": "screens/light/GoalEditor.png",
+    "html": "html/GoalEditor.dc.html"
+  },
+  {
+    "id": "PlanDebts",
+    "section": "Plan: budgets, planned, goals, debts",
+    "title": "Plan, debts",
+    "tab": "Plan",
+    "links_to": [
+      "DebtEditor",
+      "Home",
+      "PlanBudgets",
+      "PlanGoals",
+      "PlanPlanned",
+      "Records",
+      "RepaymentSheet",
+      "Settings",
+      "StatsCashFlow",
+      "Wealth"
+    ],
+    "dark_png": "screens/dark/PlanDebts.png",
+    "light_png": "screens/light/PlanDebts.png",
+    "html": "html/PlanDebts.dc.html"
+  },
+  {
+    "id": "DebtEditor",
+    "section": "Plan: budgets, planned, goals, debts",
+    "title": "Edit debt",
+    "tab": "",
+    "links_to": [
+      "DeleteDebtDialog",
+      "PlanDebts"
+    ],
+    "dark_png": "screens/dark/DebtEditor.png",
+    "light_png": "screens/light/DebtEditor.png",
+    "html": "html/DebtEditor.dc.html"
+  },
+  {
+    "id": "DeleteDebtDialog",
+    "section": "Plan: budgets, planned, goals, debts",
+    "title": "Delete debt",
+    "tab": "Plan",
+    "links_to": [
+      "DebtEditor",
+      "Home",
+      "PlanBudgets",
+      "PlanDebts",
+      "PlanGoals",
+      "PlanPlanned",
+      "Records",
+      "Settings",
+      "StatsCashFlow",
+      "Wealth"
+    ],
+    "dark_png": "screens/dark/DeleteDebtDialog.png",
+    "light_png": "screens/light/DeleteDebtDialog.png",
+    "html": "html/DeleteDebtDialog.dc.html"
+  },
+  {
+    "id": "RepaymentSheet",
+    "section": "Plan: budgets, planned, goals, debts",
+    "title": "Add repayment",
+    "tab": "Plan",
+    "links_to": [
+      "Home",
+      "PlanBudgets",
+      "PlanDebts",
+      "Records",
+      "Settings",
+      "StatsCashFlow",
+      "Wealth"
+    ],
+    "dark_png": "screens/dark/RepaymentSheet.png",
+    "light_png": "screens/light/RepaymentSheet.png",
+    "html": "html/RepaymentSheet.dc.html"
+  },
+  {
+    "id": "Wealth",
+    "section": "Wealth and holdings",
+    "title": "Wealth",
+    "tab": "Wealth",
+    "links_to": [
+      "AssetDetail",
+      "BuyAsset",
+      "Home",
+      "OtherCurrencies",
+      "PlanBudgets",
+      "Records",
+      "Settings",
+      "StatsCashFlow",
+      "UpdatePrices",
+      "WealthInflation"
+    ],
+    "dark_png": "screens/dark/Wealth.png",
+    "light_png": "screens/light/Wealth.png",
+    "html": "html/Wealth.dc.html"
+  },
+  {
+    "id": "WealthInflation",
+    "section": "Wealth and holdings",
+    "title": "After inflation",
+    "tab": "",
+    "links_to": [
+      "Wealth"
+    ],
+    "dark_png": "screens/dark/WealthInflation.png",
+    "light_png": "screens/light/WealthInflation.png",
+    "html": "html/WealthInflation.dc.html"
+  },
+  {
+    "id": "OtherCurrencies",
+    "section": "Wealth and holdings",
+    "title": "Other currencies",
+    "tab": "",
+    "links_to": [
+      "Currencies",
+      "Wealth"
+    ],
+    "dark_png": "screens/dark/OtherCurrencies.png",
+    "light_png": "screens/light/OtherCurrencies.png",
+    "html": "html/OtherCurrencies.dc.html"
+  },
+  {
+    "id": "AssetDetail",
+    "section": "Wealth and holdings",
+    "title": "Holding detail",
+    "tab": "",
+    "links_to": [
+      "BuyAsset",
+      "LinkLotSheet",
+      "SellAsset",
+      "UpdatePrices",
+      "Wealth"
+    ],
+    "dark_png": "screens/dark/AssetDetail.png",
+    "light_png": "screens/light/AssetDetail.png",
+    "html": "html/AssetDetail.dc.html"
+  },
+  {
+    "id": "BuyAsset",
+    "section": "Wealth and holdings",
+    "title": "Buy",
+    "tab": "",
+    "links_to": [
+      "AssetDetail"
+    ],
+    "dark_png": "screens/dark/BuyAsset.png",
+    "light_png": "screens/light/BuyAsset.png",
+    "html": "html/BuyAsset.dc.html"
+  },
+  {
+    "id": "SellAsset",
+    "section": "Wealth and holdings",
+    "title": "Sell",
+    "tab": "",
+    "links_to": [
+      "AssetDetail"
+    ],
+    "dark_png": "screens/dark/SellAsset.png",
+    "light_png": "screens/light/SellAsset.png",
+    "html": "html/SellAsset.dc.html"
+  },
+  {
+    "id": "AddHolding",
+    "section": "Wealth and holdings",
+    "title": "Add holding",
+    "tab": "",
+    "links_to": [
+      "Wealth"
+    ],
+    "dark_png": "screens/dark/AddHolding.png",
+    "light_png": "screens/light/AddHolding.png",
+    "html": "html/AddHolding.dc.html"
+  },
+  {
+    "id": "LinkLotSheet",
+    "section": "Wealth and holdings",
+    "title": "Link records to lot",
+    "tab": "",
+    "links_to": [
+      "AssetDetail"
+    ],
+    "dark_png": "screens/dark/LinkLotSheet.png",
+    "light_png": "screens/light/LinkLotSheet.png",
+    "html": "html/LinkLotSheet.dc.html"
+  },
+  {
+    "id": "UpdatePrices",
+    "section": "Wealth and holdings",
+    "title": "Update prices",
+    "tab": "",
+    "links_to": [
+      "Wealth"
+    ],
+    "dark_png": "screens/dark/UpdatePrices.png",
+    "light_png": "screens/light/UpdatePrices.png",
+    "html": "html/UpdatePrices.dc.html"
+  },
+  {
+    "id": "More",
+    "section": "More and settings",
+    "title": "More",
+    "tab": "",
+    "links_to": [
+      "About",
+      "Backup",
+      "ExportData",
+      "Home",
+      "ImportData",
+      "Inbox",
+      "Settings",
+      "Trash",
+      "Zakat"
+    ],
+    "dark_png": "screens/dark/More.png",
+    "light_png": "screens/light/More.png",
+    "html": "html/More.dc.html"
+  },
+  {
+    "id": "Settings",
+    "section": "More and settings",
+    "title": "Settings",
+    "tab": "",
+    "links_to": [
+      "BatteryGuide",
+      "Categories",
+      "Currencies",
+      "DataSources",
+      "More",
+      "Notifications",
+      "QuickEntry",
+      "Security",
+      "SmsGuide",
+      "Templates"
+    ],
+    "dark_png": "screens/dark/Settings.png",
+    "light_png": "screens/light/Settings.png",
+    "html": "html/Settings.dc.html"
+  },
+  {
+    "id": "Currencies",
+    "section": "More and settings",
+    "title": "Currencies and rates",
+    "tab": "",
+    "links_to": [
+      "Settings"
+    ],
+    "dark_png": "screens/dark/Currencies.png",
+    "light_png": "screens/light/Currencies.png",
+    "html": "html/Currencies.dc.html"
+  },
+  {
+    "id": "Categories",
+    "section": "More and settings",
+    "title": "Categories and labels",
+    "tab": "",
+    "links_to": [
+      "Settings"
+    ],
+    "dark_png": "screens/dark/Categories.png",
+    "light_png": "screens/light/Categories.png",
+    "html": "html/Categories.dc.html"
+  },
+  {
+    "id": "Templates",
+    "section": "More and settings",
+    "title": "Templates",
+    "tab": "",
+    "links_to": [
+      "Settings"
+    ],
+    "dark_png": "screens/dark/Templates.png",
+    "light_png": "screens/light/Templates.png",
+    "html": "html/Templates.dc.html"
+  },
+  {
+    "id": "Notifications",
+    "section": "More and settings",
+    "title": "Notifications",
+    "tab": "",
+    "links_to": [
+      "BatteryGuide",
+      "Settings"
+    ],
+    "dark_png": "screens/dark/Notifications.png",
+    "light_png": "screens/light/Notifications.png",
+    "html": "html/Notifications.dc.html"
+  },
+  {
+    "id": "Security",
+    "section": "More and settings",
+    "title": "Security",
+    "tab": "",
+    "links_to": [
+      "Settings"
+    ],
+    "dark_png": "screens/dark/Security.png",
+    "light_png": "screens/light/Security.png",
+    "html": "html/Security.dc.html"
+  },
+  {
+    "id": "Backup",
+    "section": "More and settings",
+    "title": "Backup",
+    "tab": "",
+    "links_to": [
+      "More"
+    ],
+    "dark_png": "screens/dark/Backup.png",
+    "light_png": "screens/light/Backup.png",
+    "html": "html/Backup.dc.html"
+  },
+  {
+    "id": "BackupPassphrase",
+    "section": "More and settings",
+    "title": "Backup passphrase",
+    "tab": "",
+    "links_to": [
+      "Backup"
+    ],
+    "dark_png": "screens/dark/BackupPassphrase.png",
+    "light_png": "screens/light/BackupPassphrase.png",
+    "html": "html/BackupPassphrase.dc.html"
+  },
+  {
+    "id": "DataSources",
+    "section": "More and settings",
+    "title": "Data sources",
+    "tab": "",
+    "links_to": [
+      "Settings"
+    ],
+    "dark_png": "screens/dark/DataSources.png",
+    "light_png": "screens/light/DataSources.png",
+    "html": "html/DataSources.dc.html"
+  },
+  {
+    "id": "QuickEntry",
+    "section": "More and settings",
+    "title": "Quick entry",
+    "tab": "",
+    "links_to": [
+      "Settings"
+    ],
+    "dark_png": "screens/dark/QuickEntry.png",
+    "light_png": "screens/light/QuickEntry.png",
+    "html": "html/QuickEntry.dc.html"
+  },
+  {
+    "id": "About",
+    "section": "More and settings",
+    "title": "About and logs",
+    "tab": "",
+    "links_to": [
+      "More"
+    ],
+    "dark_png": "screens/dark/About.png",
+    "light_png": "screens/light/About.png",
+    "html": "html/About.dc.html"
+  },
+  {
+    "id": "Zakat",
+    "section": "More and settings",
+    "title": "Zakat calculator",
+    "tab": "",
+    "links_to": [
+      "More"
+    ],
+    "dark_png": "screens/dark/Zakat.png",
+    "light_png": "screens/light/Zakat.png",
+    "html": "html/Zakat.dc.html"
+  },
+  {
+    "id": "ImportData",
+    "section": "More and settings",
+    "title": "Import",
+    "tab": "",
+    "links_to": [
+      "More"
+    ],
+    "dark_png": "screens/dark/ImportData.png",
+    "light_png": "screens/light/ImportData.png",
+    "html": "html/ImportData.dc.html"
+  },
+  {
+    "id": "ExportData",
+    "section": "More and settings",
+    "title": "Export",
+    "tab": "",
+    "links_to": [
+      "More"
+    ],
+    "dark_png": "screens/dark/ExportData.png",
+    "light_png": "screens/light/ExportData.png",
+    "html": "html/ExportData.dc.html"
+  },
+  {
+    "id": "BatteryGuide",
+    "section": "More and settings",
+    "title": "Keep Mizan running",
+    "tab": "",
+    "links_to": [
+      "Settings"
+    ],
+    "dark_png": "screens/dark/BatteryGuide.png",
+    "light_png": "screens/light/BatteryGuide.png",
+    "html": "html/BatteryGuide.dc.html"
+  },
+  {
+    "id": "SmsGuide",
+    "section": "More and settings",
+    "title": "Allow SMS reading",
+    "tab": "",
+    "links_to": [
+      "Settings"
+    ],
+    "dark_png": "screens/dark/SmsGuide.png",
+    "light_png": "screens/light/SmsGuide.png",
+    "html": "html/SmsGuide.dc.html"
+  }
+]

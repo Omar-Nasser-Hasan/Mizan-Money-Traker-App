@@ -10,6 +10,7 @@ plugins {
 spotless {
     kotlin {
         target("**/*.kt")
+        targetExclude("docs/**")
         ktlint(libs.versions.ktlint.get())
         licenseHeader("// Copyright (c) 2026 Mizan contributors")
     }
@@ -19,6 +20,7 @@ spotless {
     }
     format("misc") {
         target("**/*.md", "**/.gitignore", "gradle/libs.versions.toml")
+        targetExclude("docs/**")
         trimTrailingWhitespace()
         endWithNewline()
     }
