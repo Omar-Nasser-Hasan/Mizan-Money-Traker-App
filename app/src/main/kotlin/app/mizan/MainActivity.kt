@@ -12,8 +12,10 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import app.mizan.data.inflation.InflationRepository
 import app.mizan.data.repository.MizanRepository
 import app.mizan.quick.EXTRA_QUICK_ACTION
@@ -57,6 +59,12 @@ class MainActivity : FragmentActivity() {
                     startup.value = settings
                 }
         }
+        lifecycleScope.launch {
+            // Driven by state, because the lock settings arrive after onResume.
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                appLock.state.collect { if (it.wantsPrompt) appLock.unlock() }
+            }
+        }
         setContent {
             val preferences by repository.settings.snapshots.collectAsStateWithLifecycle(
                 app.mizan.data.settings
@@ -70,7 +78,6 @@ class MainActivity : FragmentActivity() {
             val settings by startup.collectAsStateWithLifecycle()
             val lock by appLock.state.collectAsStateWithLifecycle()
             val message by appLock.message.collectAsStateWithLifecycle()
-            val prompting by appLock.prompting.collectAsStateWithLifecycle()
             val savedContent = rememberSaveableStateHolder()
             MizanTheme(themeMode) {
                 if (settings == null || !lock.loaded) {
@@ -82,7 +89,7 @@ class MainActivity : FragmentActivity() {
                         { appLock.unlock() },
                         { appLock.unlock(true) },
                         message,
-                        prompting,
+                        lock.prompting,
                     ) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                             savedContent.SaveableStateProvider(if (settings!!.completed) "shell" else "setup") {

@@ -18,15 +18,12 @@ class AppLock(
     val state = gate.state
     private val mutableMessage = MutableStateFlow<String?>(null)
     val message = mutableMessage.asStateFlow()
-    private val mutablePrompting = MutableStateFlow(false)
-    val prompting = mutablePrompting.asStateFlow()
     private val prompt =
         BiometricPrompt(
             activity,
             executor,
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                    mutablePrompting.value = false
                     gate.authenticated()
                 }
 
@@ -34,8 +31,9 @@ class AppLock(
                     errorCode: Int,
                     errString: CharSequence,
                 ) {
-                    mutablePrompting.value = false
-                    mutableMessage.value = errString.toString()
+                    // The system withdraws the prompt when the app goes to the background; coming back asks again.
+                    gate.promptEnded(dismiss = errorCode != BiometricPrompt.ERROR_CANCELED)
+                    if (errorCode != BiometricPrompt.ERROR_CANCELED) mutableMessage.value = errString.toString()
                 }
             },
         )
@@ -50,12 +48,12 @@ class AppLock(
     fun onResume() = gate.onForeground()
 
     fun unlock(deviceCredentialOnly: Boolean = false) {
-        if (prompting.value || !state.value.enabled || !state.value.locked) return
+        if (state.value.prompting || !state.value.enabled || !state.value.locked) return
         if (!DeviceSecurity.available(activity)) {
             mutableMessage.value = activity.getString(R.string.setup_lock_unavailable)
             return
         }
-        mutablePrompting.value = true
+        gate.promptStarted()
         mutableMessage.value = null
         val authenticators =
             if (deviceCredentialOnly) {

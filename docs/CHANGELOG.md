@@ -1,5 +1,12 @@
 # Changelog
 
+## Owner fixes (a): unlock prompt on open
+
+- **The system unlock prompt appears by itself** when the app opens, or comes back after the lock timeout, with the lock on. No tap is needed; fingerprint, face or the device PIN/password all work (`BIOMETRIC_STRONG or DEVICE_CREDENTIAL`).
+- **Cancel leaves the app locked.** The locked screen shows its Unlock and Device PIN buttons and the prompt is not shown again until the app is left and re-entered, so there is no prompt loop. App content stays out of the screen behind a cancelled or failed prompt.
+- The device PIN screen pausing the app does not count as leaving it. A prompt the system withdraws when the app goes to the background is asked again on return.
+- Tests: `LockGateTest` (prompt wanted on start and timed-out return, cancel, no loop after the PIN screen, system withdrawal).
+
 ## Redesign phase 0: theme and shared components
 
 - **One theme** in `ui/v2/theme/` (colours, spacing, shapes, Manrope type, `MizanTheme`) built from the `docs/redesign` handoff, wired to the existing Appearance setting (System, Light, Dark, True black; Dark by default). True black changes surfaces only. The old `MzTokens`, `MzTypography`, `MzShapes` and `MizanTheme` are gone and about 70 files use the new token names.

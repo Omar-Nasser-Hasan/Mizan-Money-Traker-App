@@ -10,8 +10,14 @@ data class LockGateState(
     val locked: Boolean = true,
     val foreground: Boolean = true,
     val timeoutSeconds: Int = 30,
+    val prompting: Boolean = false,
+    /** The user cancelled or the prompt failed; the locked screen waits for a tap until the app is really left and re-entered. */
+    val dismissed: Boolean = false,
 ) {
     val blocksShell: Boolean get() = !loaded || (enabled && locked)
+
+    /** The system prompt should be shown now, without a tap. */
+    val wantsPrompt: Boolean get() = loaded && enabled && locked && foreground && !prompting && !dismissed
 }
 
 /** Authentication is process-local and deliberately never restored from saved state. */
@@ -37,21 +43,38 @@ class LockGate(
             )
     }
 
+    /** The device-credential screen pauses the activity too; that is not leaving the app. */
     fun onBackground() {
-        if (state.value.foreground) backgroundedAt = elapsedMillis()
-        mutableState.value = state.value.copy(foreground = false)
+        val current = state.value
+        if (current.foreground && !current.prompting) backgroundedAt = elapsedMillis()
+        mutableState.value = current.copy(foreground = false)
     }
 
     fun onForeground() {
         val current = state.value
+        val leftTheApp = backgroundedAt != null
         val timedOut = backgroundedAt?.let { elapsedMillis() - it >= current.timeoutSeconds.toLong() * 1_000 } ?: false
-        mutableState.value = current.copy(foreground = true, locked = current.locked || (current.enabled && timedOut))
+        mutableState.value =
+            current.copy(
+                foreground = true,
+                locked = current.locked || (current.enabled && timedOut),
+                dismissed = current.dismissed && !leftTheApp,
+            )
         backgroundedAt = null
+    }
+
+    fun promptStarted() {
+        mutableState.value = state.value.copy(prompting = true, dismissed = false)
+    }
+
+    /** [dismiss] is false when the system withdrew the prompt (the app went to the background), so coming back asks again. */
+    fun promptEnded(dismiss: Boolean) {
+        mutableState.value = state.value.copy(prompting = false, dismissed = dismiss)
     }
 
     fun authenticated() {
         if (!state.value.loaded) return
         backgroundedAt = null
-        mutableState.value = state.value.copy(locked = false)
+        mutableState.value = state.value.copy(locked = false, prompting = false, dismissed = false)
     }
 }

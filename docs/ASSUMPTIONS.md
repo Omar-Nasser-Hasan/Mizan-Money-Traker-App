@@ -279,6 +279,11 @@
 - **Restore failure.** A failure before the switch changes nothing. A failure after Room was closed puts the previous files back and restarts the app, because Room cannot be reopened inside the running process.
 - **Backups from older schemas** still restore (Room migrates them on the next open); newer ones are refused.
 
+## Owner fixes: app lock
+
+- **Auto prompt.** While the app is resumed, locked and not yet dismissed, the prompt is requested from the lock state (not from onResume), because the lock settings arrive after the first resume.
+- **Cancel or error** (user cancel, negative button, lockout) marks the prompt dismissed: the lock screen stays with its buttons. Dismissal is cleared only by a real background-then-foreground, a success, or a tap on Unlock. An error code `ERROR_CANCELED` (the system withdrew the prompt because the app left the screen) is not a dismissal.
+
 ## Redesign phase 0
 
 - **Theme setting mapping.** `MizanThemeMode` keeps the names FOLLOW_SYSTEM, LIGHT, DARK and TRUE_BLACK because the stored Appearance value is read with `valueOf`. Default stays DARK.
