@@ -29,6 +29,7 @@ import app.mizan.R
 import app.mizan.data.repository.MizanRepository
 import app.mizan.data.settings.SettingFlag
 import app.mizan.quick.QuickEntryWidgetReceiver
+import app.mizan.ui.v2.theme.Mizan
 import kotlinx.coroutines.launch
 
 @Composable
@@ -47,18 +48,18 @@ fun V2QuickSettingsScreen(
         }
     V2SettingsList {
         if (state == null) {
-            items(3) { MzSkeleton(Modifier.fillMaxWidth(), 80.dp) }
+            items(3) { Skeleton(Modifier.fillMaxWidth(), 80.dp) }
         } else {
-            if (error) item { Text(stringResource(R.string.p13_error), color = LocalMzTokens.current.expense) }
+            if (error) item { Text(stringResource(R.string.p13_error), color = Mizan.colors.expense) }
             item {
-                MzCard {
+                ListCard {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        MzToggle(
+                        Toggle(
                             state!![SettingFlag.WIDGET],
                             { scope.launch { repository.settings.set(SettingFlag.WIDGET, it) } },
                             stringResource(R.string.p13_widget),
                         )
-                        MzButton(stringResource(R.string.p13_add_widget), {
+                        MizanButton(stringResource(R.string.p13_add_widget), {
                             val manager = AppWidgetManager.getInstance(context)
                             if (manager.isRequestPinAppWidgetSupported) {
                                 manager.requestPinAppWidget(ComponentName(context, QuickEntryWidgetReceiver::class.java), null, null)
@@ -70,9 +71,9 @@ fun V2QuickSettingsScreen(
                 }
             }
             item {
-                MzCard {
+                ListCard {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        MzToggle(
+                        Toggle(
                             state!![SettingFlag.ONLINE_VOICE],
                             { enabled -> scope.launch { repository.settings.set(SettingFlag.ONLINE_VOICE, enabled) } },
                             stringResource(R.string.p14_voice_online_only),
@@ -82,9 +83,9 @@ fun V2QuickSettingsScreen(
                 }
             }
             item {
-                MzCard {
+                ListCard {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        MzToggle(state!![SettingFlag.SMS], { enabled ->
+                        Toggle(state!![SettingFlag.SMS], { enabled ->
                             if (enabled) {
                                 showSmsRationale = true
                             } else {
@@ -92,10 +93,10 @@ fun V2QuickSettingsScreen(
                             }
                         }, stringResource(R.string.p13_sms))
                         Text(stringResource(R.string.p13_inbox_note))
-                        MzButton(
+                        MizanButton(
                             stringResource(R.string.p13_access_guide),
                             { onNavigate(V2Route.RestrictedSettingsGuide) },
-                            style = MzButtonStyle.SECONDARY,
+                            kind = MizanButtonKind.Secondary,
                         )
                     }
                 }
@@ -112,12 +113,18 @@ fun V2QuickSettingsScreen(
                 )
             },
             confirmButton = {
-                MzButton(stringResource(R.string.setup_continue), {
+                MizanButton(stringResource(R.string.setup_continue), {
                     showSmsRationale = false
                     permission.launch(Manifest.permission.RECEIVE_SMS)
                 })
             },
-            dismissButton = { MzButton(stringResource(R.string.p13_cancel), { showSmsRationale = false }, style = MzButtonStyle.GHOST) },
+            dismissButton = {
+                MizanButton(
+                    stringResource(R.string.p13_cancel),
+                    { showSmsRationale = false },
+                    kind = MizanButtonKind.Ghost,
+                )
+            },
         )
     }
 }

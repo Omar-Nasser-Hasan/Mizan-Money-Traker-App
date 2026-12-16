@@ -14,3 +14,4 @@
 11. Tests. Each screen gets a Compose UI test for populated, empty and loading states with fake repositories; one integration test per flow on an in-memory Room database proving the action writes the right rows; and screenshots saved to docs/ui/shots/pNN/ for my review.
 12. Performance: the SPEC section 3 budgets. Lazy lists with stable keys; no work in composition; charts draw from precomputed series.
 13. Process: small commits (one per screen), the full CI command green before every commit, update docs/CHANGELOG.md, list anything skipped or blocked in docs/ui/GAPS.md. If you need input from me, write it in docs/BLOCKERS.md, finish everything else, then stop.
+14. Visual source of truth. `docs/redesign/` is now the visual source of truth and wins over the old Stitch mockups.

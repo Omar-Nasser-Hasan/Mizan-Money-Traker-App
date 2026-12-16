@@ -26,6 +26,7 @@ import app.mizan.data.db.DebtEntity
 import app.mizan.data.db.FxRateEntity
 import app.mizan.data.repository.DeletedDebtUndo
 import app.mizan.di.RepositoryEntryPoint
+import app.mizan.ui.v2.theme.MizanTheme
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking

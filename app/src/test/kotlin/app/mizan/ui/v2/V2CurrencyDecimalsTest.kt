@@ -30,7 +30,7 @@ class V2CurrencyDecimalsTest {
 
     @Test
     fun hidden_amounts_show_no_digits_whatever_the_decimals() {
-        assertEquals("OMR ••••••", formatMizanAmount(1_234, "OMR", AmountStyle.NEUTRAL, true, true, 3))
+        assertEquals("OMR ••••", formatMizanAmount(1_234, "OMR", AmountStyle.NEUTRAL, true, true, 3))
     }
 
     @Test

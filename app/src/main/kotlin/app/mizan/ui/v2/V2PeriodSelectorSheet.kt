@@ -22,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.mizan.R
 import app.mizan.data.db.AccountEntity
+import app.mizan.ui.v2.theme.MizanType
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
@@ -44,12 +45,12 @@ fun V2PeriodSelectorSheet(
     var checkedAccounts by remember(selectedAccountIds) { mutableStateOf(selectedAccountIds) }
     val monthFormat = remember { DateTimeFormatter.ofPattern("MMM") }
 
-    MzSheet(onDismissRequest = onDismiss) {
+    BottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.period_select_period), style = MzTypography.title)
+            Text(stringResource(R.string.period_select_period), style = MizanType.section)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 PeriodKind.entries.forEach { option ->
-                    MzChip(
+                    FilterChip(
                         option.name.lowercase().replaceFirstChar(Char::uppercase),
                         kind == option,
                         {
@@ -63,12 +64,12 @@ fun V2PeriodSelectorSheet(
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                MzChip(stringResource(R.string.home_this_month), false, {
+                FilterChip(stringResource(R.string.home_this_month), false, {
                     kind = PeriodKind.MONTH
                     startText = ""
                     endText = ""
                 })
-                MzChip(stringResource(R.string.period_last_month), false, {
+                FilterChip(stringResource(R.string.period_last_month), false, {
                     val last = YearMonth.from(today).minusMonths(1)
                     kind = PeriodKind.CUSTOM
                     selectedMonth =
@@ -76,13 +77,13 @@ fun V2PeriodSelectorSheet(
                     startText = last.atDay(1).toString()
                     endText = last.atEndOfMonth().toString()
                 })
-                MzChip(stringResource(R.string.period_last_30_days), false, {
+                FilterChip(stringResource(R.string.period_last_30_days), false, {
                     kind = PeriodKind.CUSTOM
                     startText = today.minusDays(29).toString()
                     endText =
                         today.toString()
                 })
-                MzChip(stringResource(R.string.period_year_to_date), false, {
+                FilterChip(stringResource(R.string.period_year_to_date), false, {
                     kind = PeriodKind.CUSTOM
                     startText = today.withDayOfYear(1).toString()
                     endText =
@@ -92,7 +93,7 @@ fun V2PeriodSelectorSheet(
             if (kind == PeriodKind.YEAR) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                     (year - 4..year + 1).forEach { value ->
-                        MzChip(value.toString(), value == year, {
+                        FilterChip(value.toString(), value == year, {
                             year = value
                             kind = PeriodKind.CUSTOM
                             startText = LocalDate.of(value, 1, 1).toString()
@@ -103,21 +104,21 @@ fun V2PeriodSelectorSheet(
             }
             if (kind == PeriodKind.MONTH || kind == PeriodKind.CUSTOM) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                    MzChip("‹", false, {
+                    FilterChip("‹", false, {
                         selectedMonth = selectedMonth.minusYears(1)
                         year = selectedMonth.year
                     })
-                    Text("${selectedMonth.year}", style = MzTypography.body)
-                    MzChip("›", false, {
+                    Text("${selectedMonth.year}", style = MizanType.body)
+                    FilterChip("›", false, {
                         selectedMonth = selectedMonth.plusYears(1)
                         year = selectedMonth.year
                     })
                 }
                 (1..12).chunked(4).forEach { row ->
-                    MzChipRow {
+                    ChipRow {
                         row.forEach { month ->
                             val value = YearMonth.of(year, month)
-                            MzChip(value.format(monthFormat), selectedMonth == value, {
+                            FilterChip(value.format(monthFormat), selectedMonth == value, {
                                 selectedMonth = value
                                 kind = PeriodKind.CUSTOM
                                 startText = value.atDay(1).toString()
@@ -136,10 +137,10 @@ fun V2PeriodSelectorSheet(
                     } else {
                         stringResource(R.string.period_anchor_date_yyyy_mm_dd)
                     },
-                    style = MzTypography.labelCaps,
+                    style = MizanType.labelCaps,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MzInput(
+                    Field(
                         startText,
                         {
                             startText = it
@@ -154,7 +155,7 @@ fun V2PeriodSelectorSheet(
                         Modifier.weight(1f),
                     )
                     if (kind == PeriodKind.CUSTOM) {
-                        MzInput(endText, { endText = it }, stringResource(R.string.period_to), Modifier.weight(1f))
+                        Field(endText, { endText = it }, stringResource(R.string.period_to), Modifier.weight(1f))
                     } else {
                         Text(
                             if (kind ==
@@ -164,22 +165,22 @@ fun V2PeriodSelectorSheet(
                             } else {
                                 stringResource(R.string.period_selected_day)
                             },
-                            style = MzTypography.bodySmall,
+                            style = MizanType.bodySmall,
                         )
                     }
                 }
             }
-            Text(stringResource(R.string.account_accounts), style = MzTypography.labelCaps)
+            Text(stringResource(R.string.account_accounts), style = MizanType.labelCaps)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                MzChip(stringResource(R.string.period_all_accounts), checkedAccounts.isEmpty(), { checkedAccounts = emptySet() })
+                FilterChip(stringResource(R.string.period_all_accounts), checkedAccounts.isEmpty(), { checkedAccounts = emptySet() })
                 accounts.forEach { account ->
                     val checked = account.id in checkedAccounts
-                    MzChip(account.name, checked, {
+                    FilterChip(account.name, checked, {
                         checkedAccounts = if (checked) checkedAccounts - account.id else checkedAccounts + account.id
                     })
                 }
             }
-            MzButton(
+            MizanButton(
                 stringResource(R.string.ui_apply),
                 {
                     val selected =

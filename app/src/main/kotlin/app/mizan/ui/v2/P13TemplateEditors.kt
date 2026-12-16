@@ -33,6 +33,8 @@ import app.mizan.data.db.RecordTemplateEntity
 import app.mizan.data.db.SplitLineEntity
 import app.mizan.data.db.SplitTemplateEntity
 import app.mizan.domain.accounts.OnboardingSetup
+import app.mizan.ui.v2.theme.Mizan
+import app.mizan.ui.v2.theme.MizanType
 import java.math.BigDecimal
 import java.util.UUID
 
@@ -107,9 +109,9 @@ fun P13SplitEditor(
     }) {
         P13Name(name, { name = it })
         P13Choice(stringResource(R.string.p13_remainder_account), remainder, options) { remainder = it }
-        Text(stringResource(R.string.p13_fixed_currency_note), style = MzTypography.bodySmall)
+        Text(stringResource(R.string.p13_fixed_currency_note), style = MizanType.bodySmall)
         values.forEachIndexed { index, row ->
-            MzCard(Modifier.fillMaxWidth()) {
+            ListCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(8.dp)) {
                     P13Choice(stringResource(R.string.p13_account), row.accountId, options) { id ->
                         values =
@@ -160,7 +162,7 @@ fun P13SplitEditor(
             values =
                 values + SplitDraft(UUID.randomUUID().toString(), accounts.firstOrNull()?.id.orEmpty(), "PERCENT", "0")
         }) { Text(stringResource(R.string.p13_add_line)) }
-        if (error) Text(stringResource(R.string.p13_error), color = LocalMzTokens.current.expense)
+        if (error) Text(stringResource(R.string.p13_error), color = Mizan.colors.expense)
     }
 }
 
@@ -200,7 +202,7 @@ fun P13SourceEditor(
             category,
             listOf(none) + categories.filter { it.kind == "INCOME" && !it.archived }.map { it.id to it.name },
         ) { category = it }
-        if (error) Text(stringResource(R.string.p13_error), color = LocalMzTokens.current.expense)
+        if (error) Text(stringResource(R.string.p13_error), color = Mizan.colors.expense)
     }
 }
 
@@ -253,7 +255,7 @@ fun P13RecordTemplateEditor(
         }.onFailure { error = true }
     }) {
         P13Name(name, { name = it })
-        MzSegmented(names, kinds.indexOf(kind), onSelected = {
+        Segmented(names, kinds.indexOf(kind), onSelected = {
             kind = kinds[it]
             category = ""
         })
@@ -278,7 +280,7 @@ fun P13RecordTemplateEditor(
             P13Choice(stringResource(R.string.p13_income_sources), source, listOf(none) + sources.map { it.id to it.name }) { source = it }
             P13Choice(stringResource(R.string.p13_default_split), split, listOf(none) + splits.map { it.id to it.name }) { split = it }
         }
-        if (error) Text(stringResource(R.string.p13_error), color = LocalMzTokens.current.expense)
+        if (error) Text(stringResource(R.string.p13_error), color = Mizan.colors.expense)
     }
 }
 

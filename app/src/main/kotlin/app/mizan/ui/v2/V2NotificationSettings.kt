@@ -35,6 +35,8 @@ import app.mizan.data.repository.MizanRepository
 import app.mizan.data.settings.SettingFlag
 import app.mizan.data.settings.SettingText
 import app.mizan.data.settings.SettingsSnapshot
+import app.mizan.ui.v2.theme.Mizan
+import app.mizan.ui.v2.theme.MizanType
 import kotlinx.coroutines.launch
 
 val P13NotificationFlags =
@@ -91,7 +93,7 @@ fun V2NotificationsContent(
     V2SettingsList {
         if (state == null) {
             items(5) {
-                MzSkeleton(
+                Skeleton(
                     androidx.compose.ui.Modifier
                         .fillMaxWidth(),
                     80.dp,
@@ -99,7 +101,7 @@ fun V2NotificationsContent(
             }
         } else {
             item {
-                MzCard {
+                ListCard {
                     Text(
                         stringResource(if (deliveryAllowed) R.string.p13_delivery_on else R.string.p13_delivery_off),
                         androidx.compose.ui.Modifier
@@ -107,28 +109,28 @@ fun V2NotificationsContent(
                     )
                 }
             }
-            if (error) item { Text(stringResource(R.string.p13_error), color = LocalMzTokens.current.expense) }
+            if (error) item { Text(stringResource(R.string.p13_error), color = Mizan.colors.expense) }
             item {
-                MzCard {
+                ListCard {
                     P13NotificationFlags.forEachIndexed { index, flag ->
                         Column(
                             androidx.compose.ui.Modifier
                                 .padding(horizontal = 16.dp, vertical = 8.dp),
                         ) {
-                            MzToggle(state[flag], { onToggle(flag, it) }, names[index])
-                            Text(descriptions[index], style = MzTypography.bodySmall, color = LocalMzTokens.current.textDim)
+                            Toggle(state[flag], { onToggle(flag, it) }, names[index])
+                            Text(descriptions[index], style = MizanType.bodySmall, color = Mizan.colors.dim)
                         }
                     }
                 }
             }
             item {
-                MzCard {
+                ListCard {
                     Column(
                         androidx.compose.ui.Modifier
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        MzToggle(state[SettingFlag.QUIET], { onToggle(SettingFlag.QUIET, it) }, stringResource(R.string.p13_quiet))
+                        Toggle(state[SettingFlag.QUIET], { onToggle(SettingFlag.QUIET, it) }, stringResource(R.string.p13_quiet))
                         OutlinedTextField(
                             dailyTime,
                             { dailyTime = it },
@@ -147,20 +149,20 @@ fun V2NotificationsContent(
                             label = { Text(stringResource(R.string.p13_quiet_end)) },
                             singleLine = true,
                         )
-                        MzButton(stringResource(R.string.p13_save), { onSaveTimes(dailyTime, from, until) })
+                        MizanButton(stringResource(R.string.p13_save), { onSaveTimes(dailyTime, from, until) })
                     }
                 }
             }
             item {
-                MzCard {
+                ListCard {
                     Column(
                         androidx.compose.ui.Modifier
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Text(stringResource(R.string.p13_battery_title), style = MzTypography.title)
-                        Text(stringResource(R.string.p13_battery_body), style = MzTypography.body)
-                        MzButton(stringResource(R.string.p13_phone_settings), onPhoneSettings, style = MzButtonStyle.SECONDARY)
+                        Text(stringResource(R.string.p13_battery_title), style = MizanType.section)
+                        Text(stringResource(R.string.p13_battery_body), style = MizanType.body)
+                        MizanButton(stringResource(R.string.p13_phone_settings), onPhoneSettings, kind = MizanButtonKind.Secondary)
                     }
                 }
             }

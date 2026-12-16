@@ -38,6 +38,8 @@ import app.mizan.R
 import app.mizan.data.db.CurrencyEntity
 import app.mizan.domain.accounts.OnboardingSetup
 import app.mizan.domain.ledger.EntryAmount
+import app.mizan.ui.v2.theme.Mizan
+import app.mizan.ui.v2.theme.MizanType
 import java.util.UUID
 
 @Composable
@@ -56,7 +58,7 @@ fun V2SetupFrame(
 ) {
     Scaffold(
         modifier = Modifier.safeDrawingPadding(),
-        containerColor = LocalMzTokens.current.canvas,
+        containerColor = Mizan.colors.bg,
         topBar = {
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -66,7 +68,7 @@ fun V2SetupFrame(
                         contentDescription = stringResource(R.string.app_name),
                         modifier = Modifier.size(28.dp),
                     )
-                    Text(stringResource(R.string.app_name), Modifier.weight(1f).padding(start = 8.dp), style = MzTypography.title)
+                    Text(stringResource(R.string.app_name), Modifier.weight(1f).padding(start = 8.dp), style = MizanType.section)
                     repeat(4) { index ->
                         androidx.compose.foundation.layout.Box(
                             Modifier
@@ -76,23 +78,23 @@ fun V2SetupFrame(
                                     if (index <
                                         step
                                     ) {
-                                        LocalMzTokens.current.champagne
+                                        Mizan.colors.primary
                                     } else {
-                                        LocalMzTokens.current.raisedSurface
+                                        Mizan.colors.raised
                                     },
                                     CircleShape,
                                 ),
                         )
                     }
                 }
-                Text(title, style = MzTypography.headline)
-                Text(description, style = MzTypography.body, color = LocalMzTokens.current.textDim)
+                Text(title, style = MizanType.screenTitle)
+                Text(description, style = MizanType.body, color = Mizan.colors.dim)
             }
         },
         bottomBar = {
             Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                error?.let { Text(it, color = LocalMzTokens.current.expense, style = MzTypography.bodySmall) }
-                MzButton(continueLabel, onContinue, Modifier.fillMaxWidth(), enabled = enabled)
+                error?.let { Text(it, color = Mizan.colors.expense, style = MizanType.bodySmall) }
+                MizanButton(continueLabel, onContinue, Modifier.fillMaxWidth(), enabled = enabled)
                 TextButton(onClick = onSkip, enabled = skipEnabled) { Text(stringResource(R.string.setup_skip)) }
             }
         },
@@ -135,13 +137,13 @@ fun V2AccountsSetupScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (currencies.isEmpty()) {
-                items(3) { MzSkeleton(Modifier.fillMaxWidth(), 160.dp) }
+                items(3) { Skeleton(Modifier.fillMaxWidth(), 160.dp) }
             } else {
                 items(accounts, key = SetupAccountDraft::id) { account ->
-                    MzCard(Modifier.fillMaxWidth()) {
+                    ListCard(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                MzIcon(account.icon, account.name, tint = LocalMzTokens.current.champagne)
+                                MzIcon(account.icon, account.name, tint = Mizan.colors.primary)
                                 OutlinedTextField(
                                     account.name,
                                     { name -> onChange(accounts.map { if (it.id == account.id) it.copy(name = name) else it }) },
@@ -188,11 +190,11 @@ fun V2AccountsSetupScreen(
                 }
                 item {
                     val label = stringResource(R.string.setup_add_account)
-                    MzButton(label, {
+                    MizanButton(label, {
                         onChange(
                             accounts + SetupAccountDraft(UUID.randomUUID().toString(), label, "CASH", "#059093", "account_balance_wallet"),
                         )
-                    }, Modifier.fillMaxWidth(), MzButtonStyle.SECONDARY)
+                    }, Modifier.fillMaxWidth(), MizanButtonKind.Secondary)
                 }
             }
         }

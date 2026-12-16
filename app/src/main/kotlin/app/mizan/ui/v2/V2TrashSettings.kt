@@ -35,6 +35,8 @@ import app.mizan.data.repository.AssetLotRefusedException
 import app.mizan.data.repository.MizanRepository
 import app.mizan.data.repository.RestoreRefusal
 import app.mizan.data.repository.RestoreRefusedException
+import app.mizan.ui.v2.theme.Mizan
+import app.mizan.ui.v2.theme.MizanType
 import app.mizan.worker.PurgeRecordWorker
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -116,22 +118,22 @@ fun V2TrashContent(
     errorRes: Int = R.string.p13_error,
 ) {
     V2SettingsList {
-        item { Text(stringResource(R.string.p13_trash_note), color = LocalMzTokens.current.text) }
-        if (error) item { Text(stringResource(errorRes), color = LocalMzTokens.current.expense) }
-        if (onUndo != null) item { MzButton(stringResource(R.string.p13_undo), onUndo) }
+        item { Text(stringResource(R.string.p13_trash_note), color = Mizan.colors.text) }
+        if (error) item { Text(stringResource(errorRes), color = Mizan.colors.expense) }
+        if (onUndo != null) item { MizanButton(stringResource(R.string.p13_undo), onUndo) }
         if (records == null) {
-            items(3) { MzSkeleton(Modifier.fillMaxWidth(), 80.dp) }
+            items(3) { Skeleton(Modifier.fillMaxWidth(), 80.dp) }
         } else if (records.isEmpty()) {
-            item { Text(stringResource(R.string.p13_trash_empty), color = LocalMzTokens.current.textDim) }
+            item { Text(stringResource(R.string.p13_trash_empty), color = Mizan.colors.dim) }
         } else {
             items(records, key = TrashRow::id) { row ->
-                MzCard {
+                ListCard {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(row.bookedDate, style = MzTypography.title)
+                        Text(row.bookedDate, style = MizanType.section)
                         Text(row.kind)
                         if (row.note.isNotBlank()) Text(row.note)
-                        MzButton(stringResource(R.string.p13_restore), { onRestore(row.id) }, style = MzButtonStyle.SECONDARY)
-                        MzButton(stringResource(R.string.p13_delete_forever), { onDelete(row.id) }, style = MzButtonStyle.GHOST)
+                        MizanButton(stringResource(R.string.p13_restore), { onRestore(row.id) }, kind = MizanButtonKind.Secondary)
+                        MizanButton(stringResource(R.string.p13_delete_forever), { onDelete(row.id) }, kind = MizanButtonKind.Ghost)
                     }
                 }
             }

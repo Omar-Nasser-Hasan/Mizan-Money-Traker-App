@@ -737,7 +737,9 @@
     <string name="plan_everything">Everything</string>
     <string name="plan_unused_only">Unused only</string>
     <string name="plan_over_and_under">Over and under</string>
-    <string name="amount_invested_prefix">"Invested "</string>
+    <string name="amount_invested_tag">Invested</string>
+    <string name="ui_close">Close</string>
+    <string name="keypad_backspace">Backspace</string>
     <string name="account_statement_days">Statement day %1$s · payment due day %2$s</string>
     <string name="account_statement_days_due_in">Statement day %1$s · payment due day %2$s · next payment due in %3$s days</string>
     <string name="holding_price_mode_daleelak">Price mode · %1$s · Daleelak gold prices</string>

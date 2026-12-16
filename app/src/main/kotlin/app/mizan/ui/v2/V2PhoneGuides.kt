@@ -28,10 +28,10 @@ fun V2PhoneGuideScreen(restricted: Boolean) {
     val context = LocalContext.current
     V2SettingsList {
         item {
-            MzCard {
+            ListCard {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text(stringResource(if (restricted) R.string.p13_restricted_guide else R.string.p13_battery_body))
-                    MzButton(stringResource(R.string.p13_phone_settings), { openPhoneSettings(context) })
+                    MizanButton(stringResource(R.string.p13_phone_settings), { openPhoneSettings(context) })
                 }
             }
         }

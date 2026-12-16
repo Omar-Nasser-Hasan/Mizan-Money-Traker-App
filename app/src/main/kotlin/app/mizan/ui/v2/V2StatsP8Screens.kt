@@ -43,6 +43,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.mizan.R
 import app.mizan.domain.plan.Forecast
+import app.mizan.ui.v2.theme.Mizan
+import app.mizan.ui.v2.theme.MizanShape
+import app.mizan.ui.v2.theme.MizanType
 import java.math.BigDecimal
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -58,7 +61,7 @@ internal fun V2StatsOutlookPage(
     onIncludeTypicalIncomeChanged: (Boolean) -> Unit,
     share: (String, androidx.compose.ui.geometry.Rect) -> Unit,
 ) {
-    val tokens = LocalMzTokens.current
+    val tokens = Mizan.colors
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding =
@@ -68,39 +71,39 @@ internal fun V2StatsOutlookPage(
     ) {
         item {
             ShareableCard(stringResource(R.string.stats_planned_payments), share) {
-                Text(stringResource(R.string.stats_what_do_i_have_to_pay), color = tokens.textDim, style = MzTypography.bodySmall)
+                Text(stringResource(R.string.stats_what_do_i_have_to_pay), color = tokens.dim, style = MizanType.bodySmall)
                 val out = data.timeline.sumOf { it.outMinor }
                 val incoming = data.timeline.sumOf { it.inMinor }
                 Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(
                         stringResource(R.string.stats_out, displayAmount(out, hideAmounts)),
                         color = tokens.expense,
-                        style = MzTypography.amountSmall,
+                        style = MizanType.amountSmall,
                     )
                     Text(
                         stringResource(R.string.stats_in, displayAmount(incoming, hideAmounts)),
                         color = tokens.income,
-                        style = MzTypography.amountSmall,
+                        style = MizanType.amountSmall,
                     )
                 }
                 if (data.timeline.isEmpty()) {
                     Text(
                         stringResource(R.string.stats_no_upcoming_planned_payments_in_this),
-                        color = tokens.textDim,
-                        style = MzTypography.body,
+                        color = tokens.dim,
+                        style = MizanType.body,
                     )
                 }
                 data.timeline.forEach { day ->
                     Text(
                         day.date.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)).uppercase(),
-                        color = tokens.textDim,
-                        style = MzTypography.labelCaps,
+                        color = tokens.dim,
+                        style = MizanType.labelCaps,
                     )
                     day.items.forEach { item ->
                         Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(
-                                    Modifier.size(32.dp).clip(CircleShape).background(tokens.raisedSurface),
+                                    Modifier.size(32.dp).clip(CircleShape).background(tokens.raised),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
@@ -120,19 +123,19 @@ internal fun V2StatsOutlookPage(
                                 Column(Modifier.weight(1f).padding(start = 10.dp)) {
                                     Text(
                                         if (item.kind.startsWith("DEBT_")) stringResource(R.string.stats_debt, item.name) else item.name,
-                                        style = MzTypography.body,
+                                        style = MizanType.body,
                                     )
                                     Text(
                                         stringResource(R.string.stats_balance_after, displayAmount(item.balanceAfterMinor, hideAmounts)),
-                                        color = tokens.textDim,
-                                        style = MzTypography.bodySmall,
+                                        color = tokens.dim,
+                                        style = MizanType.bodySmall,
                                     )
                                 }
                                 Text(
                                     (if (item.signedMinor >= 0L) "+" else "−") +
                                         displayAmount(kotlin.math.abs(item.signedMinor), hideAmounts),
                                     color = if (item.signedMinor >= 0L) tokens.income else tokens.expense,
-                                    style = MzTypography.amountSmall,
+                                    style = MizanType.amountSmall,
                                 )
                             }
                         }
@@ -142,19 +145,19 @@ internal fun V2StatsOutlookPage(
         }
         item {
             ShareableCard(stringResource(R.string.stats_balance_forecast), share) {
-                Text(stringResource(R.string.stats_will_i_have_enough_for_the), color = tokens.textDim, style = MzTypography.bodySmall)
+                Text(stringResource(R.string.stats_will_i_have_enough_for_the), color = tokens.dim, style = MizanType.bodySmall)
                 Text(
                     "PROJECTED PERIOD-END · ${data.projectedThrough}",
-                    color = tokens.textDim,
-                    style = MzTypography.labelCaps.copy(color = tokens.textDim),
+                    color = tokens.dim,
+                    style = MizanType.labelCaps.copy(color = tokens.dim),
                     modifier = Modifier.padding(top = 16.dp),
                 )
                 Text(
                     stringResource(R.string.stats_ends_around, displayAmount(data.forecast.endMinor, hideAmounts)),
-                    style = MzTypography.amountLarge,
+                    style = MizanType.amountLarge,
                 )
                 ForecastWaterfall(data.forecast, hideAmounts)
-                MzToggle(
+                Toggle(
                     includeTypicalIncome,
                     onIncludeTypicalIncomeChanged,
                     stringResource(R.string.stats_include_typical_income_assumption),
@@ -165,8 +168,8 @@ internal fun V2StatsOutlookPage(
                     } else {
                         stringResource(R.string.stats_the_forecast_only_counts_income_you_2)
                     },
-                    color = tokens.textDim,
-                    style = MzTypography.bodySmall,
+                    color = tokens.dim,
+                    style = MizanType.bodySmall,
                 )
             }
         }
@@ -180,7 +183,7 @@ private fun ForecastWaterfall(
     hideAmounts: Boolean,
 ) {
     val uiResources = LocalContext.current.resources
-    val tokens = LocalMzTokens.current
+    val tokens = Mizan.colors
     val steps =
         listOf(
             stringResource(R.string.stats_waterfall_start) to forecast.startMinor,
@@ -214,7 +217,7 @@ private fun ForecastWaterfall(
             val slot = size.width / count
             val barWidth = slot * 0.48f
             val yFor = { value: Long -> size.height - ((value - minValue).toFloat() / range * size.height) }
-            drawLine(tokens.outline, Offset(0f, yFor(0L)), Offset(size.width, yFor(0L)), 1.dp.toPx())
+            drawLine(tokens.line2, Offset(0f, yFor(0L)), Offset(size.width, yFor(0L)), 1.dp.toPx())
             steps.forEachIndexed { index, (_, change) ->
                 val (from, to) =
                     when (index) {
@@ -228,7 +231,7 @@ private fun ForecastWaterfall(
                     if (index == 0 ||
                         index == steps.lastIndex
                     ) {
-                        tokens.champagne
+                        tokens.primary
                     } else if (change < 0L) {
                         tokens.expense
                     } else {
@@ -260,7 +263,7 @@ private fun ForecastWaterfall(
                                 },
                             )
                         },
-                        style = MzTypography.labelCaps,
+                        style = MizanType.labelCaps,
                         color =
                             if (value <
                                 0
@@ -270,7 +273,7 @@ private fun ForecastWaterfall(
                                 tokens.text
                             },
                     )
-                    Text(label, style = MzTypography.labelCaps, color = tokens.textDim)
+                    Text(label, style = MizanType.labelCaps, color = tokens.dim)
                 }
             }
         }
@@ -287,7 +290,7 @@ internal fun V2StatsReportsPage(
     goDeeper: (String) -> Unit,
     share: (String, androidx.compose.ui.geometry.Rect) -> Unit,
 ) {
-    val tokens = LocalMzTokens.current
+    val tokens = Mizan.colors
     var expanded by remember { mutableStateOf(emptySet<String>()) }
     val report = data.report
     Column(
@@ -298,13 +301,13 @@ internal fun V2StatsReportsPage(
             ShareableCard(stringResource(R.string.stats_cash_flow_table), share) {
                 Text(
                     stringResource(R.string.stats_counts_and_averages_use_elapsed_days),
-                    color = tokens.textDim,
-                    style = MzTypography.bodySmall,
+                    color = tokens.dim,
+                    style = MizanType.bodySmall,
                 )
                 Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(stringResource(R.string.stats_metric), Modifier.weight(1f), style = MzTypography.labelCaps)
-                    Text(stringResource(R.string.home_income), Modifier.weight(1f), style = MzTypography.labelCaps)
-                    Text(stringResource(R.string.home_expenses), Modifier.weight(1f), style = MzTypography.labelCaps)
+                    Text(stringResource(R.string.stats_metric), Modifier.weight(1f), style = MizanType.labelCaps)
+                    Text(stringResource(R.string.home_income), Modifier.weight(1f), style = MizanType.labelCaps)
+                    Text(stringResource(R.string.home_expenses), Modifier.weight(1f), style = MizanType.labelCaps)
                 }
                 ReportRow(stringResource(R.string.stats_count), report.incomeCount.toString(), report.expenseCount.toString())
                 ReportRow(
@@ -323,7 +326,7 @@ internal fun V2StatsReportsPage(
                     displaySigned(-report.cashFlow.expenseMinor, hideAmounts),
                 )
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(stringResource(R.string.stats_net_cash_flow), style = MzTypography.body)
+                    Text(stringResource(R.string.stats_net_cash_flow), style = MizanType.body)
                     Text(
                         displaySigned(report.cashFlow.netMinor, hideAmounts),
                         color =
@@ -334,14 +337,14 @@ internal fun V2StatsReportsPage(
                             } else {
                                 tokens.expense
                             },
-                        style = MzTypography.amountSmall,
+                        style = MizanType.amountSmall,
                     )
                 }
             }
         }
         Column {
             ShareableCard(stringResource(R.string.stats_income_expenses_book), share) {
-                Text(stringResource(R.string.stats_where_did_it_come_from_and), color = tokens.textDim, style = MzTypography.bodySmall)
+                Text(stringResource(R.string.stats_where_did_it_come_from_and), color = tokens.dim, style = MizanType.bodySmall)
                 ReportCategoryTree(
                     stringResource(R.string.home_income),
                     true,
@@ -364,16 +367,16 @@ internal fun V2StatsReportsPage(
         }
         Column {
             ShareableCard(stringResource(R.string.stats_savings_investing), share) {
-                Text(stringResource(R.string.reports_savings_prompt), color = tokens.textDim, style = MzTypography.bodySmall)
+                Text(stringResource(R.string.reports_savings_prompt), color = tokens.dim, style = MizanType.bodySmall)
                 Text(
                     stringResource(R.string.reports_selected_period, period.start, period.end),
-                    color = tokens.textDim,
-                    style = MzTypography.bodySmall,
+                    color = tokens.dim,
+                    style = MizanType.bodySmall,
                 )
                 Text(
                     stringResource(R.string.reports_rates_period_explanation),
-                    color = tokens.textDim,
-                    style = MzTypography.bodySmall,
+                    color = tokens.dim,
+                    style = MizanType.bodySmall,
                 )
                 Column(Modifier.fillMaxWidth().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     RateTile(
@@ -407,19 +410,19 @@ internal fun V2StatsReportsPage(
                 }
                 Text(
                     stringResource(R.string.reports_invest_rate_explanation),
-                    color = tokens.textDim,
-                    style = MzTypography.bodySmall,
+                    color = tokens.dim,
+                    style = MizanType.bodySmall,
                 )
             }
         }
         Column {
             ShareableCard(stringResource(R.string.stats_debt_to_income), share) {
-                Text(stringResource(R.string.stats_is_my_debt_load_sustainable), color = tokens.textDim, style = MzTypography.bodySmall)
+                Text(stringResource(R.string.stats_is_my_debt_load_sustainable), color = tokens.dim, style = MizanType.bodySmall)
                 RatioBenchmark(data.debtToIncome, DEBT_TO_INCOME_CEILING_BPS, hideAmounts)
                 Text(
                     stringResource(R.string.stats_debt_service_expenses, displayAmount(data.debtServiceMinor, hideAmounts)),
-                    color = tokens.textDim,
-                    style = MzTypography.bodySmall,
+                    color = tokens.dim,
+                    style = MizanType.bodySmall,
                 )
             }
         }
@@ -428,10 +431,10 @@ internal fun V2StatsReportsPage(
                 ShareableCard(stringResource(R.string.stats_credit_utilization), share) {
                     Text(
                         stringResource(R.string.stats_current_owed_versus_total_card_limits),
-                        color = tokens.textDim,
-                        style = MzTypography.bodySmall,
+                        color = tokens.dim,
+                        style = MizanType.bodySmall,
                     )
-                    Text(if (hideAmounts) "•••" else data.creditUtilization?.let { percent(it) } ?: "—", style = MzTypography.amountLarge)
+                    Text(if (hideAmounts) "•••" else data.creditUtilization?.let { percent(it) } ?: "—", style = MizanType.amountLarge)
                 }
             }
         }
@@ -446,9 +449,9 @@ private fun ReportRow(
     expense: String,
 ) {
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, Modifier.weight(1f), style = MzTypography.bodySmall)
-        Text(income, Modifier.weight(1f), color = LocalMzTokens.current.income, style = MzTypography.amountSmall)
-        Text(expense, Modifier.weight(1f), color = LocalMzTokens.current.expense, style = MzTypography.amountSmall)
+        Text(label, Modifier.weight(1f), style = MizanType.bodySmall)
+        Text(income, Modifier.weight(1f), color = Mizan.colors.income, style = MizanType.amountSmall)
+        Text(expense, Modifier.weight(1f), color = Mizan.colors.expense, style = MizanType.amountSmall)
     }
 }
 
@@ -463,7 +466,7 @@ private fun ReportCategoryTree(
     goDeeper: (String) -> Unit,
     hideAmounts: Boolean,
 ) {
-    val tokens = LocalMzTokens.current
+    val tokens = Mizan.colors
     val total = categories.sumOf { it.amountMinor }
     Text(
         "$title (${categories.size})",
@@ -473,7 +476,7 @@ private fun ReportCategoryTree(
             } else {
                 tokens.expense
             },
-        style = MzTypography.title,
+        style = MizanType.section,
         modifier = Modifier.padding(top = 12.dp),
     )
     Text(
@@ -491,7 +494,7 @@ private fun ReportCategoryTree(
             } else {
                 tokens.expense
             },
-        style = MzTypography.amountSmall,
+        style = MizanType.amountSmall,
     )
     ReportCategoryRows(categories, expanded, onExpand, goDeeper, hideAmounts, isIncome)
 }
@@ -507,7 +510,7 @@ private fun ReportCategoryRows(
     isIncome: Boolean,
     level: Int = 0,
 ) {
-    val tokens = LocalMzTokens.current
+    val tokens = Mizan.colors
     val sign = if (isIncome) 1 else -1
     val color = if (isIncome) tokens.income else tokens.expense
     categories.forEach { category ->
@@ -516,10 +519,10 @@ private fun ReportCategoryRows(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f).clickable { goDeeper(category.id) }.padding(vertical = 4.dp)) {
-                Text(category.name, style = MzTypography.body)
-                Text(changeText(category.change, hideAmounts), color = tokens.textDim, style = MzTypography.labelCaps)
+                Text(category.name, style = MizanType.body)
+                Text(changeText(category.change, hideAmounts), color = tokens.dim, style = MizanType.labelCaps)
             }
-            Text(displaySigned(sign * category.amountMinor, hideAmounts), color = color, style = MzTypography.amountSmall)
+            Text(displaySigned(sign * category.amountMinor, hideAmounts), color = color, style = MizanType.amountSmall)
             if (category.children.isNotEmpty()) {
                 IconButton(onClick = { onExpand(category.id) }) {
                     MzIcon(
@@ -553,16 +556,16 @@ private fun RateTile(
     hideAmounts: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val tokens = LocalMzTokens.current
-    Column(modifier.background(tokens.raisedSurface, MzShapes.inner).padding(12.dp)) {
-        Text(label.uppercase(), color = tokens.textDim, style = MzTypography.labelCaps)
-        Text(if (hideAmounts) "•••" else rate?.let(::percent) ?: "—", style = MzTypography.amountLarge)
+    val tokens = Mizan.colors
+    Column(modifier.background(tokens.raised, MizanShape.field).padding(12.dp)) {
+        Text(label.uppercase(), color = tokens.dim, style = MizanType.labelCaps)
+        Text(if (hideAmounts) "•••" else rate?.let(::percent) ?: "—", style = MizanType.amountLarge)
         if (target !=
             null
         ) {
-            Text(stringResource(R.string.stats_target, percent(target)), color = tokens.accentText, style = MzTypography.bodySmall)
+            Text(stringResource(R.string.stats_target, percent(target)), color = tokens.accentText, style = MizanType.bodySmall)
         }
-        Text(detail, color = tokens.textDim, style = MzTypography.bodySmall)
+        Text(detail, color = tokens.dim, style = MizanType.bodySmall)
         MzLineChart(
             history,
             Modifier.fillMaxWidth(),
@@ -582,18 +585,18 @@ private fun RatioBenchmark(
     ceiling: Long,
     hideAmounts: Boolean,
 ) {
-    val tokens = LocalMzTokens.current
+    val tokens = Mizan.colors
     val ratio = (value ?: 0L).coerceAtLeast(0L)
     val max = maxOf(ceiling * 2, ratio, 1L)
     Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-        Text(if (hideAmounts) "••••" else value?.let(::percent) ?: "—", style = MzTypography.amountLarge)
+        Text(if (hideAmounts) "••••" else value?.let(::percent) ?: "—", style = MizanType.amountLarge)
         Box(Modifier.fillMaxWidth().height(18.dp), contentAlignment = Alignment.CenterStart) {
             Spacer(
                 Modifier
                     .fillMaxWidth()
                     .height(8.dp)
                     .clip(CircleShape)
-                    .background(tokens.raisedSurface),
+                    .background(tokens.raised),
             )
             Spacer(
                 Modifier
@@ -609,7 +612,7 @@ private fun RatioBenchmark(
                 Spacer(Modifier.size(2.dp, 16.dp).background(tokens.warning))
             }
         }
-        Text(stringResource(R.string.stats_safe_ceiling, percent(ceiling)), color = tokens.textDim, style = MzTypography.labelCaps)
+        Text(stringResource(R.string.stats_safe_ceiling, percent(ceiling)), color = tokens.dim, style = MizanType.labelCaps)
     }
 }
 

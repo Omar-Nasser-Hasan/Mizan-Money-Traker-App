@@ -32,6 +32,8 @@ import androidx.work.workDataOf
 import app.mizan.R
 import app.mizan.data.db.TrashRow
 import app.mizan.data.repository.MizanRepository
+import app.mizan.ui.v2.theme.Mizan
+import app.mizan.ui.v2.theme.MizanType
 import app.mizan.worker.PurgeRecordWorker
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -95,14 +97,14 @@ fun V2ExportContent(
         )
     }
     V2SettingsList {
-        item { Text(stringResource(R.string.p13_export_note), color = LocalMzTokens.current.text) }
-        if (error) item { Text(stringResource(R.string.p13_error), color = LocalMzTokens.current.expense) }
+        item { Text(stringResource(R.string.p13_export_note), color = Mizan.colors.text) }
+        if (error) item { Text(stringResource(R.string.p13_error), color = Mizan.colors.expense) }
         listOf("CSV", "XLSX", "PDF").forEach { format ->
             item(key = format) {
-                MzCard {
+                ListCard {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(format, style = MzTypography.title)
-                        MzButton(
+                        Text(format, style = MizanType.section)
+                        MizanButton(
                             stringResource(R.string.p13_export_format, format),
                             { if (hideAmounts) confirmFormat = format else onExport(format) },
                             enabled = !busy,
@@ -111,6 +113,6 @@ fun V2ExportContent(
                 }
             }
         }
-        if (busy) item { MzSkeleton(Modifier.fillMaxWidth(), 80.dp) }
+        if (busy) item { Skeleton(Modifier.fillMaxWidth(), 80.dp) }
     }
 }

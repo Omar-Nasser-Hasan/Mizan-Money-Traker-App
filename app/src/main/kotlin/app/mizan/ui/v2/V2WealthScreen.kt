@@ -47,6 +47,10 @@ import app.mizan.data.db.StatsEntryRow
 import app.mizan.data.db.WealthEntryRow
 import app.mizan.domain.assets.AssetType
 import app.mizan.domain.money.MoneyMath
+import app.mizan.ui.v2.theme.AccountPalette
+import app.mizan.ui.v2.theme.Mizan
+import app.mizan.ui.v2.theme.MizanSpace
+import app.mizan.ui.v2.theme.MizanType
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.format.TextStyle
@@ -68,12 +72,12 @@ fun V2WealthScreen(
             if (failed) {
                 Text(
                     stringResource(R.string.wealth_load_failed),
-                    modifier = Modifier.padding(MzSpacing.sideMargin),
-                    style = MzTypography.body,
-                    color = LocalMzTokens.current.warning,
+                    modifier = Modifier.padding(MizanSpace.screen),
+                    style = MizanType.body,
+                    color = Mizan.colors.warning,
                 )
             } else {
-                MzSkeleton(Modifier.fillMaxWidth().height(220.dp))
+                Skeleton(Modifier.fillMaxWidth().height(220.dp))
             }
             return
         }
@@ -96,7 +100,7 @@ fun V2WealthScreen(
             .rememberSaveable { androidx.compose.runtime.mutableStateOf("All") }
     val visible = snapshot.positions.filter { selected.value == "All" || it.asset.type == selected.value.uppercase().removeSuffix("S") }
     var expandedCurrency by remember { mutableStateOf<String?>(null) }
-    val tokens = LocalMzTokens.current
+    val tokens = Mizan.colors
     val slices =
         buildList {
             if (snapshot.egpCashMinor >
@@ -116,17 +120,17 @@ fun V2WealthScreen(
                 AssetType.OTHER to stringResource(R.string.wealth_other),
             ).forEach { (type, label) ->
                 val amount = snapshot.summary.typeValuesEgpMinor[type] ?: 0L
-                if (amount > 0) add(MzDonutSlice(label, amount, if (type == AssetType.GOLD) tokens.champagne else tokens.investment))
+                if (amount > 0) add(MzDonutSlice(label, amount, if (type == AssetType.GOLD) tokens.primary else tokens.investment))
             }
         }
     val basisPoints = snapshot.summary.monthChange?.percentBasisPoints
     LazyColumn(
         modifier = Modifier.fillMaxSize().then(if (snapshot.positions.isNotEmpty()) Modifier.testTag("wealth-ready") else Modifier),
-        contentPadding = PaddingValues(horizontal = MzSpacing.sideMargin, vertical = 12.dp),
+        contentPadding = PaddingValues(horizontal = MizanSpace.screen, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            MzCard(Modifier.fillMaxWidth()) {
+            ListCard(Modifier.fillMaxWidth()) {
                 Column {
                     Column(
                         Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp),
@@ -139,8 +143,8 @@ fun V2WealthScreen(
                         ) {
                             Text(
                                 stringResource(R.string.wealth_net_worth_caps),
-                                style = MzTypography.labelCaps,
-                                color = LocalMzTokens.current.textDim,
+                                style = MizanType.labelCaps,
+                                color = Mizan.colors.dim,
                             )
                             if (basisPoints != null) {
                                 Text(
@@ -154,7 +158,7 @@ fun V2WealthScreen(
                                             .stripTrailingZeros()
                                             .toPlainString(),
                                     ),
-                                    style = MzTypography.bodySmall,
+                                    style = MizanType.bodySmall,
                                     color =
                                         if (basisPoints >=
                                             0
@@ -166,31 +170,31 @@ fun V2WealthScreen(
                                 )
                             }
                         }
-                        AmountText(snapshot.summary.netWorthEgpMinor, "EGP", hideAmounts = hideAmounts, textStyle = MzTypography.hero)
+                        AmountText(snapshot.summary.netWorthEgpMinor, "EGP", hideAmounts = hideAmounts, textStyle = MizanType.amountHero)
                         if (snapshot.summary.receivablesEgpMinor > 0) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(stringResource(R.string.p15_receivables), style = MzTypography.bodySmall)
+                                Text(stringResource(R.string.p15_receivables), style = MizanType.bodySmall)
                                 AmountText(
                                     snapshot.summary.receivablesEgpMinor,
                                     "EGP",
                                     hideAmounts = hideAmounts,
-                                    textStyle = MzTypography.amountSmall,
+                                    textStyle = MizanType.amountSmall,
                                 )
                             }
                         }
                         if (snapshot.summary.payablesEgpMinor > 0) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(stringResource(R.string.p15_payables), style = MzTypography.bodySmall)
+                                Text(stringResource(R.string.p15_payables), style = MizanType.bodySmall)
                                 AmountText(
                                     snapshot.summary.payablesEgpMinor,
                                     "EGP",
                                     hideAmounts = hideAmounts,
-                                    textStyle = MzTypography.amountSmall,
+                                    textStyle = MizanType.amountSmall,
                                 )
                             }
                         }
                     }
-                    HorizontalDivider(color = tokens.outline.copy(alpha = 0.35f))
+                    HorizontalDivider(color = tokens.line)
                     Row(Modifier.fillMaxWidth()) {
                         WealthSplit(
                             stringResource(R.string.wealth_cash_fx),
@@ -199,11 +203,11 @@ fun V2WealthScreen(
                             hideAmounts,
                             Modifier.weight(1f),
                         )
-                        HorizontalDivider(Modifier.width(1.dp).height(58.dp), color = tokens.outline.copy(alpha = 0.35f))
+                        HorizontalDivider(Modifier.width(1.dp).height(58.dp), color = tokens.line)
                         WealthSplit(
                             stringResource(R.string.wealth_holdings),
                             snapshot.summary.holdingsEgpMinor,
-                            tokens.champagne,
+                            tokens.primary,
                             hideAmounts,
                             Modifier.weight(1f),
                         )
@@ -215,7 +219,7 @@ fun V2WealthScreen(
             item {
                 Text(
                     stringResource(R.string.no_rate_excluded_note, snapshot.noRateCurrencies.joinToString(", ")),
-                    style = MzTypography.bodySmall,
+                    style = MizanType.bodySmall,
                     color = tokens.warning,
                 )
             }
@@ -224,20 +228,20 @@ fun V2WealthScreen(
             item {
                 Text(
                     stringResource(R.string.wealth_history_inconsistent_note, snapshot.inconsistentAssets.joinToString(", ")),
-                    style = MzTypography.bodySmall,
+                    style = MizanType.bodySmall,
                     color = tokens.warning,
                 )
             }
         }
         item {
             if (snapshot.otherCurrencies.isNotEmpty()) {
-                MzCard(Modifier.fillMaxWidth()) {
+                ListCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(stringResource(R.string.wealth_other_currencies), style = MzTypography.title)
+                        Text(stringResource(R.string.wealth_other_currencies), style = MizanType.section)
                         Text(
                             stringResource(R.string.wealth_balances_are_valued_at_the_latest),
-                            style = MzTypography.bodySmall,
-                            color = tokens.textDim,
+                            style = MizanType.bodySmall,
+                            color = tokens.dim,
                         )
                         snapshot.otherCurrencies.forEach { position ->
                             val key = "${position.accountId}:${position.currency}"
@@ -253,14 +257,14 @@ fun V2WealthScreen(
                                     Column(Modifier.weight(1f)) {
                                         Text(
                                             "${position.currency} · ${position.accountName}",
-                                            style = MzTypography.body.copy(fontWeight = FontWeight.SemiBold),
+                                            style = MizanType.body.copy(fontWeight = FontWeight.SemiBold),
                                         )
-                                        Text(position.currencyName, style = MzTypography.bodySmall, color = tokens.textDim)
+                                        Text(position.currencyName, style = MizanType.bodySmall, color = tokens.dim)
 
                                         Text(
                                             rateAgeLine(position),
-                                            style = MzTypography.bodySmall,
-                                            color = if (position.stale) tokens.warning else tokens.textDim,
+                                            style = MizanType.bodySmall,
+                                            color = if (position.stale) tokens.warning else tokens.dim,
                                         )
                                     }
                                     Column(horizontalAlignment = Alignment.End) {
@@ -268,20 +272,20 @@ fun V2WealthScreen(
                                             position.amountMinor,
                                             position.currency,
                                             hideAmounts = hideAmounts,
-                                            textStyle = MzTypography.amountSmall,
+                                            textStyle = MizanType.amountSmall,
                                         )
                                         AmountText(
                                             position.currentValueEgpMinor,
                                             "EGP",
                                             hideAmounts = hideAmounts,
-                                            textStyle = MzTypography.bodySmall,
+                                            textStyle = MizanType.bodySmall,
                                         )
                                     }
                                 }
                                 if (expandedCurrency == key) {
                                     Text(
                                         stringResource(R.string.wealth_egp_rate, position.currentRate.rateText()),
-                                        style = MzTypography.bodySmall,
+                                        style = MizanType.bodySmall,
                                     )
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                         CurrencyRateMetric(stringResource(R.string.wealth_average), position.averageRate)
@@ -291,7 +295,7 @@ fun V2WealthScreen(
                                     position.changePercent?.let { change ->
                                         Text(
                                             stringResource(R.string.wealth_rate_change_since_first_saved_rate, change.rateText()),
-                                            style = MzTypography.bodySmall,
+                                            style = MizanType.bodySmall,
                                             color = if (change.signum() >= 0) tokens.income else tokens.expense,
                                         )
                                     }
@@ -312,30 +316,30 @@ fun V2WealthScreen(
                                     } else {
                                         Text(
                                             stringResource(R.string.wealth_more_saved_rates_are_needed_to),
-                                            style = MzTypography.bodySmall,
-                                            color = tokens.textDim,
+                                            style = MizanType.bodySmall,
+                                            color = tokens.dim,
                                         )
                                     }
                                 }
                             }
-                            HorizontalDivider(color = tokens.outline.copy(alpha = 0.2f))
+                            HorizontalDivider(color = tokens.line)
                         }
                     }
                 }
             }
         }
         item {
-            MzCard(Modifier.fillMaxWidth()) {
+            ListCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.wealth_net_worth_trend_30_days), style = MzTypography.title)
+                    Text(stringResource(R.string.wealth_net_worth_trend_30_days), style = MizanType.section)
                     AmountText(
                         snapshot.summary.netWorthEgpMinor,
                         "EGP",
                         hideAmounts = hideAmounts,
-                        textStyle = MzTypography.amountSmall,
+                        textStyle = MizanType.amountSmall,
                     )
                     if (netWorthTrend == null) {
-                        MzSkeleton(Modifier.fillMaxWidth().height(160.dp))
+                        Skeleton(Modifier.fillMaxWidth().height(160.dp))
                     } else {
                         MzAreaChart(
                             netWorthTrend!!.second,
@@ -347,7 +351,7 @@ fun V2WealthScreen(
                     }
                     val holdingsPerformance = ui.holdingsPerformance
                     val holdingReturnPercent = holdingsPerformance.percent
-                    HorizontalDivider(color = tokens.outline.copy(alpha = 0.3f))
+                    HorizontalDivider(color = tokens.line)
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -355,14 +359,14 @@ fun V2WealthScreen(
                     ) {
                         Text(
                             stringResource(R.string.wealth_all_holdings_cost_basis),
-                            style = MzTypography.bodySmall,
-                            color = tokens.textDim,
+                            style = MizanType.bodySmall,
+                            color = tokens.dim,
                         )
                         AmountText(
                             holdingsPerformance.costEgpMinor,
                             "EGP",
                             hideAmounts = hideAmounts,
-                            textStyle = MzTypography.bodySmall,
+                            textStyle = MizanType.bodySmall,
                         )
                     }
                     Row(
@@ -372,14 +376,14 @@ fun V2WealthScreen(
                     ) {
                         Text(
                             stringResource(R.string.wealth_all_holdings_current_value),
-                            style = MzTypography.bodySmall,
-                            color = tokens.textDim,
+                            style = MizanType.bodySmall,
+                            color = tokens.dim,
                         )
                         AmountText(
                             holdingsPerformance.valueEgpMinor,
                             "EGP",
                             hideAmounts = hideAmounts,
-                            textStyle = MzTypography.bodySmall,
+                            textStyle = MizanType.bodySmall,
                         )
                     }
                     Row(
@@ -390,13 +394,13 @@ fun V2WealthScreen(
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 stringResource(R.string.wealth_net_worth_change),
-                                style = MzTypography.bodySmall,
-                                color = tokens.textDim,
+                                style = MizanType.bodySmall,
+                                color = tokens.dim,
                             )
                             Text(
                                 stringResource(R.string.wealth_net_worth_change_note),
-                                style = MzTypography.labelCaps,
-                                color = tokens.textDim,
+                                style = MizanType.labelCaps,
+                                color = tokens.dim,
                             )
                         }
                         Column(horizontalAlignment = Alignment.End) {
@@ -405,10 +409,10 @@ fun V2WealthScreen(
                                     (if (it >= BigDecimal.ZERO) "+" else "−") +
                                         it.abs().setScale(2, java.math.RoundingMode.HALF_UP).toPlainString() + "%"
                                 } ?: stringResource(R.string.wealth_net_worth_change_unavailable),
-                                style = MzTypography.amountSmall.copy(fontFeatureSettings = "tnum"),
+                                style = MizanType.amountSmall.copy(fontFeatureSettings = "tnum"),
                                 color =
                                     when {
-                                        holdingReturnPercent == null -> tokens.textDim
+                                        holdingReturnPercent == null -> tokens.dim
                                         holdingReturnPercent >= BigDecimal.ZERO -> tokens.income
                                         else -> tokens.expense
                                     },
@@ -419,7 +423,7 @@ fun V2WealthScreen(
                                 holdingsPerformance.gainLossEgpMinor,
                                 "EGP",
                                 hideAmounts = hideAmounts,
-                                textStyle = MzTypography.bodySmall,
+                                textStyle = MizanType.bodySmall,
                                 color = if (holdingsPerformance.gainLossEgpMinor >= 0L) tokens.income else tokens.expense,
                             )
                         }
@@ -428,21 +432,21 @@ fun V2WealthScreen(
             }
         }
         item {
-            MzCard(Modifier.fillMaxWidth()) {
+            ListCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(stringResource(R.string.wealth_asset_allocation), style = MzTypography.title)
-                        Text(stringResource(R.string.wealth_live_split_caps), style = MzTypography.labelCaps, color = tokens.textDim)
+                        Text(stringResource(R.string.wealth_asset_allocation), style = MizanType.section)
+                        Text(stringResource(R.string.wealth_live_split_caps), style = MizanType.labelCaps, color = tokens.dim)
                     }
                     if (slices.isEmpty()) {
                         Text(
                             stringResource(R.string.wealth_add_a_holding_or_fund_an),
-                            style = MzTypography.bodySmall,
-                            color = tokens.textDim,
+                            style = MizanType.bodySmall,
+                            color = tokens.dim,
                         )
                     } else {
                         MzDonut(slices, centerText = "${snapshot.summary.investedBasisPoints / 100}%\nINVESTED", hideAmounts = hideAmounts)
@@ -451,13 +455,13 @@ fun V2WealthScreen(
             }
         }
         item {
-            MzChipRow {
-                chips.forEach { (key, label) -> MzChip(stringResource(label), selected.value == key, { selected.value = key }) }
+            ChipRow {
+                chips.forEach { (key, label) -> FilterChip(stringResource(label), selected.value == key, { selected.value = key }) }
             }
         }
         if (visible.isEmpty()) {
             item {
-                MzEmptyState(
+                EmptyState(
                     stringResource(R.string.wealth_no_holdings_yet),
                     stringResource(R.string.wealth_buy_or_add_a_holding_to),
                     stringResource(R.string.holding_add_holding),
@@ -469,16 +473,16 @@ fun V2WealthScreen(
                 HoldingOverviewRow(position, hideAmounts) { onOpenHolding(position.asset.id) }
             }
         }
-        item { MzButton(stringResource(R.string.p13_update_prices), onUpdatePrices, Modifier.fillMaxWidth(), MzButtonStyle.SECONDARY) }
+        item { MizanButton(stringResource(R.string.p13_update_prices), onUpdatePrices, Modifier.fillMaxWidth(), MizanButtonKind.Secondary) }
         item {
-            MzCard(Modifier.fillMaxWidth()) {
+            ListCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(stringResource(R.string.wealth_accounts_by_type), style = MzTypography.title)
+                        Text(stringResource(R.string.wealth_accounts_by_type), style = MizanType.section)
                         Text(
                             stringResource(
                                 R.string.wealth_accounts,
@@ -486,8 +490,8 @@ fun V2WealthScreen(
                                     it.includeInTotals
                                 },
                             ),
-                            style = MzTypography.bodySmall,
-                            color = tokens.textDim,
+                            style = MizanType.bodySmall,
+                            color = tokens.dim,
                         )
                     }
                     snapshot.accountTypeTotals.forEach { (type, total) ->
@@ -496,15 +500,15 @@ fun V2WealthScreen(
                             Column(Modifier.weight(1f)) {
                                 Text(
                                     type.lowercase().replaceFirstChar { it.uppercase() },
-                                    style = MzTypography.body.copy(fontWeight = FontWeight.SemiBold),
+                                    style = MizanType.body.copy(fontWeight = FontWeight.SemiBold),
                                 )
-                                Text(names, style = MzTypography.bodySmall, color = tokens.textDim, maxLines = 1)
+                                Text(names, style = MizanType.bodySmall, color = tokens.dim, maxLines = 1)
                             }
                             Spacer(Modifier.width(12.dp))
-                            AmountText(total, "EGP", hideAmounts = hideAmounts, textStyle = MzTypography.bodySmall)
+                            AmountText(total, "EGP", hideAmounts = hideAmounts, textStyle = MizanType.bodySmall)
                         }
                     }
-                    HorizontalDivider(color = tokens.outline.copy(alpha = 0.25f))
+                    HorizontalDivider(color = tokens.line)
                     accounts.filter { it.includeInTotals }.forEach { account ->
                         WealthAccountRow(account, valuesByAccount[account.id] ?: 0L, hideAmounts) { onOpenAccount(account.id) }
                     }
@@ -512,7 +516,7 @@ fun V2WealthScreen(
             }
         }
         item {
-            MzCard(Modifier.fillMaxWidth()) {
+            ListCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     val cpiLabel =
                         inflationHistory?.throughMonth?.let { month ->
@@ -527,8 +531,8 @@ fun V2WealthScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(stringResource(R.string.wealth_inflation_title), style = MzTypography.title)
-                        Text(cpiLabel, style = MzTypography.labelCaps, color = tokens.textDim)
+                        Text(stringResource(R.string.wealth_inflation_title), style = MizanType.section)
+                        Text(cpiLabel, style = MizanType.labelCaps, color = tokens.dim)
                     }
                     val realReturn = inflationSnapshot?.realInvestmentReturn
                     if (realReturn == null) {
@@ -536,16 +540,16 @@ fun V2WealthScreen(
                         if (unvaluedInvestment > 0L) {
                             Text(
                                 stringResource(R.string.wealth_inflation_unlinked_investments),
-                                style = MzTypography.bodySmall,
+                                style = MizanType.bodySmall,
                                 color = tokens.warning,
                             )
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(
                                     stringResource(R.string.wealth_inflation_unlinked_amount),
-                                    style = MzTypography.bodySmall,
-                                    color = tokens.textDim,
+                                    style = MizanType.bodySmall,
+                                    color = tokens.dim,
                                 )
-                                AmountText(unvaluedInvestment, "EGP", hideAmounts = hideAmounts, textStyle = MzTypography.bodySmall)
+                                AmountText(unvaluedInvestment, "EGP", hideAmounts = hideAmounts, textStyle = MizanType.bodySmall)
                             }
                         } else {
                             Text(
@@ -556,8 +560,8 @@ fun V2WealthScreen(
                                 } else {
                                     stringResource(R.string.wealth_inflation_unavailable)
                                 },
-                                style = MzTypography.bodySmall,
-                                color = tokens.textDim,
+                                style = MizanType.bodySmall,
+                                color = tokens.dim,
                             )
                         }
                     } else {
@@ -573,26 +577,26 @@ fun V2WealthScreen(
                             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(
                                     stringResource(R.string.wealth_inflation_gain_loss),
-                                    style = MzTypography.labelCaps,
-                                    color = tokens.textDim,
+                                    style = MizanType.labelCaps,
+                                    color = tokens.dim,
                                 )
                                 AmountText(
                                     kotlin.math.abs(realReturn.realGainMinor),
                                     "EGP",
                                     style = if (realReturn.realGainMinor >= 0) AmountStyle.INCOME else AmountStyle.EXPENSE,
                                     hideAmounts = hideAmounts,
-                                    textStyle = MzTypography.amountSmall,
+                                    textStyle = MizanType.amountSmall,
                                 )
                             }
                             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(
                                     stringResource(R.string.wealth_inflation_cumulative),
-                                    style = MzTypography.labelCaps,
-                                    color = tokens.textDim,
+                                    style = MizanType.labelCaps,
+                                    color = tokens.dim,
                                 )
                                 Text(
                                     returnPctText,
-                                    style = MzTypography.amountSmall,
+                                    style = MizanType.amountSmall,
                                     color =
                                         if (realReturn.realGainMinor >= 0) {
                                             tokens.income
@@ -605,28 +609,28 @@ fun V2WealthScreen(
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(
                                 stringResource(R.string.wealth_inflation_contributions),
-                                style = MzTypography.bodySmall,
-                                color = tokens.textDim,
+                                style = MizanType.bodySmall,
+                                color = tokens.dim,
                             )
                             AmountText(
                                 realReturn.inflationAdjustedContributionsMinor,
                                 "EGP",
                                 hideAmounts = hideAmounts,
-                                textStyle = MzTypography.bodySmall,
+                                textStyle = MizanType.bodySmall,
                             )
                         }
                         if (realReturn.inflationAdjustedDistributionsMinor > 0) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(
                                     stringResource(R.string.wealth_inflation_withdrawals),
-                                    style = MzTypography.bodySmall,
-                                    color = tokens.textDim,
+                                    style = MizanType.bodySmall,
+                                    color = tokens.dim,
                                 )
                                 AmountText(
                                     realReturn.inflationAdjustedDistributionsMinor,
                                     "EGP",
                                     hideAmounts = hideAmounts,
-                                    textStyle = MzTypography.bodySmall,
+                                    textStyle = MizanType.bodySmall,
                                 )
                             }
                         }
@@ -638,19 +642,19 @@ fun V2WealthScreen(
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(
                                     stringResource(R.string.wealth_inflation_annualized),
-                                    style = MzTypography.bodySmall,
-                                    color = tokens.textDim,
+                                    style = MizanType.bodySmall,
+                                    color = tokens.dim,
                                 )
                                 Text(
                                     annualizedText,
-                                    style = MzTypography.bodySmall,
+                                    style = MizanType.bodySmall,
                                     color = if (annualizedPct >= BigDecimal.ZERO) tokens.income else tokens.expense,
                                 )
                             }
                         }
                         if ((inflationSnapshot?.realReturnTrend?.size ?: 0) > 1) {
-                            HorizontalDivider(color = tokens.outline.copy(alpha = 0.3f))
-                            Text(stringResource(R.string.wealth_inflation_trend), style = MzTypography.bodySmall, color = tokens.textDim)
+                            HorizontalDivider(color = tokens.line)
+                            Text(stringResource(R.string.wealth_inflation_trend), style = MizanType.bodySmall, color = tokens.dim)
                             MzLineChart(
                                 inflationSnapshot!!.realReturnTrend,
                                 hideAmounts = hideAmounts,
@@ -661,13 +665,13 @@ fun V2WealthScreen(
                         }
                         Text(
                             stringResource(R.string.wealth_inflation_source, realReturn.cpiThroughMonth.toString()),
-                            style = MzTypography.bodySmall,
-                            color = tokens.textDim,
+                            style = MizanType.bodySmall,
+                            color = tokens.dim,
                         )
                         if (snapshot.positions.any { it.stale && it.quantity > BigDecimal.ZERO }) {
                             Text(
                                 stringResource(R.string.wealth_inflation_stale_quotes),
-                                style = MzTypography.bodySmall,
+                                style = MizanType.bodySmall,
                                 color = tokens.warning,
                             )
                         }
@@ -691,9 +695,9 @@ private fun WealthSplit(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             androidx.compose.foundation.layout
                 .Box(Modifier.size(7.dp).background(dot, androidx.compose.foundation.shape.CircleShape))
-            Text(label.uppercase(), style = MzTypography.labelCaps, color = LocalMzTokens.current.textDim)
+            Text(label.uppercase(), style = MizanType.labelCaps, color = Mizan.colors.dim)
         }
-        AmountText(amount, "EGP", hideAmounts = hideAmounts, textStyle = MzTypography.amountSmall)
+        AmountText(amount, "EGP", hideAmounts = hideAmounts, textStyle = MizanType.amountSmall)
     }
 }
 
@@ -704,7 +708,7 @@ private fun HoldingOverviewRow(
     hideAmounts: Boolean,
     onClick: () -> Unit,
 ) {
-    MzCard(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+    ListCard(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(
             Modifier.fillMaxWidth().padding(14.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -718,31 +722,31 @@ private fun HoldingOverviewRow(
                     else -> "savings"
                 },
                 position.asset.name,
-                tint = if (position.asset.type == "GOLD") LocalMzTokens.current.champagne else LocalMzTokens.current.investment,
+                tint = if (position.asset.type == "GOLD") Mizan.colors.primary else Mizan.colors.investment,
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(position.asset.name, style = MzTypography.body.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
+                Text(position.asset.name, style = MizanType.body.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
                 Text(
-                    "${if (hideAmounts) "••••••" else position.quantity.stripTrailingZeros().toPlainString()} ${position.asset.unit}",
-                    style = MzTypography.bodySmall,
-                    color = LocalMzTokens.current.textDim,
+                    "${if (hideAmounts) HIDDEN_AMOUNT else position.quantity.stripTrailingZeros().toPlainString()} ${position.asset.unit}",
+                    style = MizanType.bodySmall,
+                    color = Mizan.colors.dim,
                 )
                 if (position.noRate) {
                     Text(
                         stringResource(R.string.no_rate),
-                        style = MzTypography.bodySmall,
-                        color = LocalMzTokens.current.warning,
+                        style = MizanType.bodySmall,
+                        color = Mizan.colors.warning,
                     )
                 } else if (position.stale) {
                     Text(
                         stringResource(R.string.wealth_h_old_stale, position.ageHours ?: 0L),
-                        style = MzTypography.bodySmall,
-                        color = LocalMzTokens.current.warning,
+                        style = MizanType.bodySmall,
+                        color = Mizan.colors.warning,
                     )
                 }
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                AmountText(position.valueEgpMinor, "EGP", hideAmounts = hideAmounts, textStyle = MzTypography.amountSmall)
+                AmountText(position.valueEgpMinor, "EGP", hideAmounts = hideAmounts, textStyle = MizanType.amountSmall)
                 ProfitAmount(position.unrealizedEgpMinor, hideAmounts)
             }
         }
@@ -772,16 +776,16 @@ private fun WealthAccountRow(
                     .size(
                         8.dp,
                     ).background(
-                        MzAccountColors.all[account.sortOrder.mod(MzAccountColors.all.size)],
+                        AccountPalette[account.sortOrder.mod(AccountPalette.size)],
                         androidx.compose.foundation.shape.CircleShape,
                     ),
             )
             Column {
-                Text(account.name, style = MzTypography.body.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
-                Text(account.type.lowercase().replace('_', ' '), style = MzTypography.bodySmall, color = LocalMzTokens.current.textDim)
+                Text(account.name, style = MizanType.body.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
+                Text(account.type.lowercase().replace('_', ' '), style = MizanType.bodySmall, color = Mizan.colors.dim)
             }
         }
-        AmountText(valueEgpMinor, "EGP", hideAmounts = hideAmounts, textStyle = MzTypography.amountSmall)
+        AmountText(valueEgpMinor, "EGP", hideAmounts = hideAmounts, textStyle = MizanType.amountSmall)
     }
 }
 
@@ -796,7 +800,7 @@ private fun ProfitAmount(
         "EGP",
         style = if (value >= 0) AmountStyle.INCOME else AmountStyle.EXPENSE,
         hideAmounts = hideAmounts,
-        textStyle = MzTypography.bodySmall,
+        textStyle = MizanType.bodySmall,
     )
 }
 
@@ -807,8 +811,8 @@ private fun CurrencyRateMetric(
     rate: BigDecimal,
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, style = MzTypography.labelCaps, color = LocalMzTokens.current.textDim)
-        Text(rate.rateText(), style = MzTypography.bodySmall.copy(fontFeatureSettings = "tnum"))
+        Text(label, style = MizanType.labelCaps, color = Mizan.colors.dim)
+        Text(rate.rateText(), style = MizanType.bodySmall.copy(fontFeatureSettings = "tnum"))
     }
 }
 

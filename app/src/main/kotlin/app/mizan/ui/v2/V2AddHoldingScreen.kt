@@ -36,6 +36,9 @@ import app.mizan.domain.assets.Asset
 import app.mizan.domain.assets.AssetTransaction
 import app.mizan.domain.assets.AssetTransactionKind
 import app.mizan.domain.assets.AssetType
+import app.mizan.ui.v2.theme.Mizan
+import app.mizan.ui.v2.theme.MizanSpace
+import app.mizan.ui.v2.theme.MizanType
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -80,24 +83,24 @@ fun V2AddHoldingScreen(
     Column(Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = MzSpacing.sideMargin, vertical = 12.dp),
+            contentPadding = PaddingValues(horizontal = MizanSpace.screen, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                MzCard(Modifier.fillMaxWidth()) {
+                ListCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(stringResource(R.string.holding_add_holding), style = MzTypography.title)
-                        Text(stringResource(R.string.holding_track_gold_shares_funds_or_another), style = MzTypography.bodySmall)
+                        Text(stringResource(R.string.holding_add_holding), style = MizanType.section)
+                        Text(stringResource(R.string.holding_track_gold_shares_funds_or_another), style = MizanType.bodySmall)
                     }
                 }
             }
-            item { Text(stringResource(R.string.account_type), style = MzTypography.bodySmall) }
+            item { Text(stringResource(R.string.account_type), style = MizanType.bodySmall) }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     AssetType.entries.chunked(2).forEach { row ->
-                        MzChipRow {
+                        ChipRow {
                             row.forEach { option ->
-                                MzChip(option.name.lowercase().replaceFirstChar(Char::uppercase), type == option.name, {
+                                FilterChip(option.name.lowercase().replaceFirstChar(Char::uppercase), type == option.name, {
                                     type = option.name
                                     identifier = if (option == AssetType.GOLD) karat else ""
                                     priceMode = if (option == AssetType.GOLD && karat != "21K") "DERIVED" else "MANUAL"
@@ -116,11 +119,11 @@ fun V2AddHoldingScreen(
                 )
             }
             if (selectedType == AssetType.GOLD) {
-                item { Text(stringResource(R.string.holding_gold_form), style = MzTypography.bodySmall) }
+                item { Text(stringResource(R.string.holding_gold_form), style = MizanType.bodySmall) }
                 item {
-                    MzChipRow {
+                    ChipRow {
                         listOf("GRAM", "BAR", "COIN").forEach { form ->
-                            MzChip(form.lowercase().replaceFirstChar(Char::uppercase), goldForm == form, {
+                            FilterChip(form.lowercase().replaceFirstChar(Char::uppercase), goldForm == form, {
                                 goldForm = form
                                 if (form == "COIN") {
                                     karat = "21K"
@@ -131,11 +134,11 @@ fun V2AddHoldingScreen(
                         }
                     }
                 }
-                item { Text(stringResource(R.string.holding_karat), style = MzTypography.bodySmall) }
+                item { Text(stringResource(R.string.holding_karat), style = MizanType.bodySmall) }
                 item {
-                    MzChipRow {
+                    ChipRow {
                         listOf("24K", "21K", "18K").forEach { value ->
-                            MzChip(value, karat == value, {
+                            FilterChip(value, karat == value, {
                                 karat = value
                                 identifier = value
                                 if (value != "21K" && goldForm == "COIN") goldForm = "GRAM"
@@ -170,20 +173,20 @@ fun V2AddHoldingScreen(
                         if (priceMode == "AUTO") R.string.holding_price_mode_daleelak else R.string.holding_price_mode,
                         priceMode.lowercase().replaceFirstChar(Char::uppercase),
                     ),
-                    style = MzTypography.bodySmall,
+                    style = MizanType.bodySmall,
                 )
             }
             item {
-                MzChipRow {
+                ChipRow {
                     if (selectedType == AssetType.GOLD) {
-                        MzChip(stringResource(R.string.price_source_auto), priceMode == "AUTO", { priceMode = "AUTO" })
-                        MzChip(stringResource(R.string.holding_manual), priceMode == "MANUAL", { priceMode = "MANUAL" })
-                        if (karat != "21K") MzChip(stringResource(R.string.price_source_derived), true, { priceMode = "DERIVED" })
+                        FilterChip(stringResource(R.string.price_source_auto), priceMode == "AUTO", { priceMode = "AUTO" })
+                        FilterChip(stringResource(R.string.holding_manual), priceMode == "MANUAL", { priceMode = "MANUAL" })
+                        if (karat != "21K") FilterChip(stringResource(R.string.price_source_derived), true, { priceMode = "DERIVED" })
                     } else {
-                        MzChip(stringResource(R.string.holding_manual), true, { priceMode = "MANUAL" })
+                        FilterChip(stringResource(R.string.holding_manual), true, { priceMode = "MANUAL" })
                         Text(
                             stringResource(R.string.holding_automatic_egx_and_fund_prices_are),
-                            style = MzTypography.bodySmall,
+                            style = MizanType.bodySmall,
                         )
                     }
                 }
@@ -191,9 +194,9 @@ fun V2AddHoldingScreen(
             item {
                 var expanded by remember { mutableStateOf(false) }
                 androidx.compose.foundation.layout.Box {
-                    MzButton(stringResource(R.string.holding_quote_currency, quoteCurrency), {
+                    MizanButton(stringResource(R.string.holding_quote_currency, quoteCurrency), {
                         expanded = true
-                    }, Modifier.fillMaxWidth(), MzButtonStyle.SECONDARY)
+                    }, Modifier.fillMaxWidth(), MizanButtonKind.Secondary)
                     DropdownMenu(expanded, { expanded = false }) {
                         enabledCurrencies.forEach { currency ->
                             DropdownMenuItem(
@@ -208,10 +211,10 @@ fun V2AddHoldingScreen(
                 }
             }
             item {
-                MzToggle(alreadyOwned, { alreadyOwned = it }, stringResource(R.string.holding_i_already_own_this_holding))
+                Toggle(alreadyOwned, { alreadyOwned = it }, stringResource(R.string.holding_i_already_own_this_holding))
             }
             if (alreadyOwned) {
-                item { Text(stringResource(R.string.holding_acquisition_details), style = MzTypography.labelCaps) }
+                item { Text(stringResource(R.string.holding_acquisition_details), style = MizanType.labelCaps) }
                 item {
                     val unit =
                         when {
@@ -220,55 +223,55 @@ fun V2AddHoldingScreen(
                             selectedType == AssetType.STOCK -> "shares"
                             else -> "units"
                         }
-                    MzInput(quantity, { quantity = it }, stringResource(R.string.holding_quantity, unit))
+                    Field(quantity, { quantity = it }, stringResource(R.string.holding_quantity, unit))
                 }
                 item {
-                    MzInput(
+                    Field(
                         purchaseUnitPrice,
                         { purchaseUnitPrice = it },
                         stringResource(R.string.holding_purchase_price_per_unit, quoteCurrency),
                     )
                 }
                 item {
-                    MzInput(
+                    Field(
                         purchaseTotalPaid,
                         { purchaseTotalPaid = it },
                         stringResource(R.string.holding_total_amount_paid, quoteCurrency),
                     )
                 }
-                item { MzInput(purchaseDate, { purchaseDate = it }, stringResource(R.string.holding_purchase_date_yyyy_mm_dd)) }
+                item { Field(purchaseDate, { purchaseDate = it }, stringResource(R.string.holding_purchase_date_yyyy_mm_dd)) }
                 item {
-                    MzInput(
+                    Field(
                         currentUnitPrice,
                         { currentUnitPrice = it },
                         stringResource(R.string.holding_current_market_price_per_unit, quoteCurrency),
                     )
                 }
                 item {
-                    MzToggle(
+                    Toggle(
                         purchaseAlreadyRecorded,
                         { purchaseAlreadyRecorded = it },
                         stringResource(R.string.holding_the_purchase_cash_is_already_in),
                     )
                 }
                 if (!purchaseAlreadyRecorded) {
-                    item { Text(stringResource(R.string.holding_purchase_account), style = MzTypography.labelCaps) }
+                    item { Text(stringResource(R.string.holding_purchase_account), style = MizanType.labelCaps) }
                     item {
                         Row(
                             Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             cashAccounts.forEach { account ->
-                                MzChip(account.name, account.id == accountId, { accountId = account.id })
+                                FilterChip(account.name, account.id == accountId, { accountId = account.id })
                             }
                         }
                     }
                 }
             }
-            error?.let { message -> item { Text(message, color = LocalMzTokens.current.expense) } }
+            error?.let { message -> item { Text(message, color = Mizan.colors.expense) } }
         }
-        MzActionBar {
-            MzButton(
+        FormActionBar {
+            MizanButton(
                 stringResource(R.string.holding_save_holding),
                 {
                     val title = name.trim()

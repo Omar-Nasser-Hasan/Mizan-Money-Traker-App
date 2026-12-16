@@ -24,6 +24,9 @@ import app.mizan.data.db.AccountEntity
 import app.mizan.data.db.InboxDraftEntity
 import app.mizan.domain.entry.DraftKind
 import app.mizan.domain.entry.DraftRecord
+import app.mizan.ui.v2.theme.Mizan
+import app.mizan.ui.v2.theme.MizanSpace
+import app.mizan.ui.v2.theme.MizanTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -128,10 +131,10 @@ class P14QuickEntryInstrumentedTest {
         compose.setContent {
             view = LocalView.current
             MizanTheme {
-                androidx.compose.material3.Surface(color = LocalMzTokens.current.canvas, contentColor = LocalMzTokens.current.text) {
+                androidx.compose.material3.Surface(color = Mizan.colors.bg, contentColor = Mizan.colors.text) {
                     Column(Modifier.fillMaxSize()) {
-                        MzTopBar("P14 · Quick entry")
-                        Column(Modifier.weight(1f).fillMaxSize().padding(MzSpacing.sideMargin)) { content() }
+                        ScreenTopBar("P14 · Quick entry")
+                        Column(Modifier.weight(1f).fillMaxSize().padding(MizanSpace.screen)) { content() }
                     }
                 }
             }

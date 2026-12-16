@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -17,7 +18,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
@@ -41,6 +41,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.mizan.R
 import app.mizan.data.inflation.InflationRepository
 import app.mizan.data.repository.MizanRepository
+import app.mizan.ui.v2.theme.Mizan
+import app.mizan.ui.v2.theme.MizanSpace
 import kotlinx.coroutines.launch
 
 /** The single release shell. Financial destinations share the persisted period and privacy state. */
@@ -95,44 +97,51 @@ fun v2MizanApp(
     val isSheetRoute = activeRoute?.presentation == V2Presentation.SHEET
     Scaffold(
         modifier = Modifier.widthIn(max = 1000.dp).fillMaxSize().safeDrawingPadding(),
-        containerColor = LocalMzTokens.current.canvas,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            MzTopBar(
-                title =
-                    stringResource(
-                        if (isSheetRoute) {
-                            selectedTab.titleRes
-                        } else {
-                            activeRoute?.titleRes
-                                ?: if (selectedTab == V2Route.BalanceStats) {
-                                    R.string.ui_stats
-                                } else if (selectedTab == V2Route.Budgets) {
-                                    R.string.ui_plan
-                                } else {
-                                    selectedTab.titleRes
-                                }
-                        },
-                    ),
-                navigationIcon =
-                    if (activeRoute == null || isSheetRoute) {
-                        null
+        containerColor = Mizan.colors.bg,
+        snackbarHost = {
+            UndoSnackbarHost(
+                snackbarHostState,
+                bottomClearance =
+                    if (activeRoute == null ||
+                        isSheetRoute
+                    ) {
+                        MizanSpace.snackbarBottom - MizanSpace.navHeight
                     } else {
-                        {
-                            MzIconButton("arrow_back", stringResource(R.string.setup_back)) { navigation = navigation.back() }
-                        }
+                        MizanSpace.snackbarBottom
                     },
-                actions = {
-                    MzIconButton(if (hideAmounts) "visibility_off" else "visibility", stringResource(R.string.app_hide_amounts)) {
-                        scope.launch { repository.setHideAmounts(!hideAmounts) }
-                    }
-                    MzIconButton("settings", stringResource(R.string.app_settings_2)) { navigation = navigation.navigate(V2Route.Settings) }
-                },
             )
+        },
+        topBar = {
+            val title =
+                stringResource(
+                    if (isSheetRoute) {
+                        selectedTab.titleRes
+                    } else {
+                        activeRoute?.titleRes
+                            ?: if (selectedTab == V2Route.BalanceStats) {
+                                R.string.ui_stats
+                            } else if (selectedTab == V2Route.Budgets) {
+                                R.string.ui_plan
+                            } else {
+                                selectedTab.titleRes
+                            }
+                    },
+                )
+            val actions: @Composable RowScope.() -> Unit = {
+                IconAction(if (hideAmounts) "visibility_off" else "visibility", stringResource(R.string.app_hide_amounts), {
+                    scope.launch { repository.setHideAmounts(!hideAmounts) }
+                })
+                IconAction("settings", stringResource(R.string.app_settings_2), { navigation = navigation.navigate(V2Route.Settings) })
+            }
+            if (activeRoute == null || isSheetRoute) {
+                ScreenTopBar(title, actions = actions)
+            } else {
+                BackBar(title, onBack = { navigation = navigation.back() }, actions = actions)
+            }
         },
         bottomBar = {
             if (activeRoute == null || isSheetRoute) {
-                MzBottomNav(
+                MizanBottomNav(
                     selectedLabel = V2NavigationState.labelForRootTab(selectedTab),
                     onSelected = { label ->
                         V2NavigationState.rootTabForLabel(label)?.let { navigation = navigation.selectTab(it) }
@@ -146,7 +155,7 @@ fun v2MizanApp(
             ) {
                 if (selectedTab == V2Route.Wealth) {
                     Box {
-                        MzFab(onClick = { wealthActionsExpanded = true }, contentDescription = stringResource(R.string.app_wealth_actions))
+                        AddFab(onClick = { wealthActionsExpanded = true }, contentDescription = stringResource(R.string.app_wealth_actions))
                         DropdownMenu(expanded = wealthActionsExpanded, onDismissRequest = { wealthActionsExpanded = false }) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.app_buy_or_sell)) },
@@ -179,7 +188,7 @@ fun v2MizanApp(
                         } else {
                             V2Route.ExpenseEntry
                         }
-                    MzFab(onClick = {
+                    AddFab(onClick = {
                         navigation = navigation.navigate(destination)
                     })
                 }
@@ -622,7 +631,7 @@ fun v2MizanApp(
             )
         } else {
             Box(Modifier.padding(padding)) {
-                MzEmptyState(
+                EmptyState(
                     title = stringResource(R.string.route_unavailable),
                     description = stringResource(R.string.route_unavailable_note),
                     actionLabel = stringResource(R.string.return_home),
@@ -630,24 +639,5 @@ fun v2MizanApp(
                 )
             }
         }
-    }
-}
-
-@Composable
-@Suppress("ktlint:standard:function-naming")
-private fun MzIconButton(
-    icon: String,
-    description: String,
-    onClick: () -> Unit,
-) {
-    Box(
-        modifier =
-            Modifier
-                .size(MzSpacing.touchTarget)
-                .clickable(role = Role.Button, onClick = onClick)
-                .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        MzIcon(icon, description, tint = LocalMzTokens.current.text)
     }
 }

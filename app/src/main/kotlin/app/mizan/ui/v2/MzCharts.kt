@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -37,12 +38,18 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.mizan.R
+import app.mizan.ui.v2.theme.Mizan
+import app.mizan.ui.v2.theme.MizanColors
+import app.mizan.ui.v2.theme.MizanType
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -132,11 +139,11 @@ private fun chartExactMoney(minor: Long): String =
 
 private fun DrawScope.dimAfter(
     x: Float,
-    tokens: MzTokens,
+    tokens: MizanColors,
 ) {
     if (x >= size.width) return
     drawRect(
-        color = tokens.canvas.copy(alpha = 0.20f),
+        color = tokens.bg.copy(alpha = 0.20f),
         topLeft = Offset(x, 0f),
         size = Size(size.width - x, size.height),
     )
@@ -154,16 +161,16 @@ fun MzChartCard(
     showAxisLabels: Boolean = false,
     content: @Composable (Modifier) -> Unit,
 ) {
-    val tokens = LocalMzTokens.current
+    val tokens = Mizan.colors
     val selectedAxisLabels =
         when {
             axisLabels.size <= 3 -> axisLabels
             else -> listOf(axisLabels.first(), axisLabels[axisLabels.lastIndex / 2], axisLabels.last())
         }
-    MzCard(modifier.fillMaxWidth()) {
+    ListCard(modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
-            Text(title, style = MzTypography.title)
-            HorizontalDivider(Modifier.padding(top = 10.dp), color = tokens.outline.copy(alpha = 0.35f), thickness = 1.dp)
+            Text(title, style = MizanType.section)
+            HorizontalDivider(Modifier.padding(top = 10.dp), color = tokens.line, thickness = 1.dp)
             BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 val chartBoxModifier =
                     if (squareChart) {
@@ -178,7 +185,7 @@ fun MzChartCard(
                                 repeat(3) { index ->
                                     val y = size.height * (index + 1) / 4f
                                     drawLine(
-                                        color = tokens.outline.copy(alpha = 0.25f),
+                                        color = tokens.line,
                                         start = Offset.Zero.copy(y = y),
                                         end = Offset(size.width, y),
                                         strokeWidth = 1.dp.toPx(),
@@ -196,7 +203,7 @@ fun MzChartCard(
             if (showAxisLabels) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     selectedAxisLabels.forEach { label ->
-                        Text(label, color = tokens.textDim, style = MzTypography.bodySmall)
+                        Text(label, color = tokens.dim, style = MizanType.bodySmall)
                     }
                 }
             }
@@ -209,7 +216,7 @@ fun MzChartCard(
 fun MzSparkline(
     values: List<Long>,
     modifier: Modifier = Modifier,
-    color: Color = LocalMzTokens.current.champagne,
+    color: Color = Mizan.colors.primary,
 ) {
     Canvas(modifier = modifier.height(36.dp)) {
         val chartPoints = points(values)
@@ -222,7 +229,7 @@ fun MzSparkline(
                 lineTo(chartPoints.first().x, size.height)
                 close()
             }
-        drawPath(fill, color.copy(alpha = 0.12f))
+        drawPath(fill, color.copy(alpha = 0.10f))
         drawPath(path, color, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
     }
 }
@@ -233,14 +240,14 @@ fun MzAreaChart(
     values: List<Long>,
     modifier: Modifier = Modifier,
     onPointSelected: (Int?) -> Unit = {},
-    hideAmounts: Boolean = false,
+    hideAmounts: Boolean,
     chartHeight: androidx.compose.ui.unit.Dp = 160.dp,
     xAxisLabels: List<String> = emptyList(),
     pointLabels: List<String> = emptyList(),
     includeZeroBaseline: Boolean = true,
     chartSlotCount: Int = values.size,
 ) {
-    val tokens = LocalMzTokens.current
+    val tokens = Mizan.colors
     val selectedIndex = remember(values) { mutableStateOf<Int?>(null) }
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().height(chartHeight), verticalAlignment = Alignment.CenterVertically) {
@@ -274,13 +281,13 @@ fun MzAreaChart(
                         lineTo(points.first().x, size.height)
                         close()
                     }
-                drawPath(fill, tokens.champagne.copy(alpha = 0.20f))
-                drawPath(path, tokens.champagne, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+                drawPath(fill, tokens.primary.copy(alpha = 0.10f))
+                drawPath(path, tokens.primary, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
                 selectedIndex.value?.let { index ->
                     val point = points[index]
                     dimAfter(point.x, tokens)
-                    drawLine(tokens.textDim, Offset(point.x, 0f), Offset(point.x, size.height), 1.dp.toPx())
-                    drawCircle(tokens.champagne, 5.dp.toPx(), point)
+                    drawLine(tokens.dim, Offset(point.x, 0f), Offset(point.x, size.height), 1.dp.toPx())
+                    drawCircle(tokens.primary, 5.dp.toPx(), point)
                 }
             }
         }
@@ -292,7 +299,7 @@ fun MzAreaChart(
                     xAxisLabels,
                 ).takeIf { it.isNotBlank() }?.plus(" · ").orEmpty()}${if (hideAmounts) "••••" else compactMoney(values[index])} EGP",
                 color = tokens.text,
-                style = MzTypography.bodySmall,
+                style = MizanType.bodySmall,
                 modifier = Modifier.padding(start = 86.dp, top = 4.dp),
                 maxLines = 1,
                 softWrap = false,
@@ -307,14 +314,14 @@ fun MzAreaChart(
 fun MzLineChart(
     values: List<Long>,
     modifier: Modifier = Modifier,
-    hideAmounts: Boolean = false,
+    hideAmounts: Boolean,
     chartHeight: androidx.compose.ui.unit.Dp = 160.dp,
     xAxisLabels: List<String> = emptyList(),
     pointLabels: List<String> = emptyList(),
     formatValue: ((Long) -> String)? = null,
     chartSlotCount: Int = values.size,
 ) {
-    val tokens = LocalMzTokens.current
+    val tokens = Mizan.colors
     val selectedIndex = remember(values) { mutableStateOf<Int?>(null) }
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().height(chartHeight), verticalAlignment = Alignment.CenterVertically) {
@@ -335,12 +342,12 @@ fun MzLineChart(
                 drawHorizontalGrid(tokens)
                 val chartPoints = points(values, slotCount = chartSlotCount)
                 if (chartPoints.size < 2) return@Canvas
-                drawPath(pathFor(chartPoints), tokens.champagne, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+                drawPath(pathFor(chartPoints), tokens.primary, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
                 selectedIndex.value?.let { index ->
                     val point = chartPoints[index]
                     dimAfter(point.x, tokens)
-                    drawLine(tokens.textDim, Offset(point.x, 0f), Offset(point.x, size.height), 1.dp.toPx())
-                    drawCircle(tokens.champagne, 5.dp.toPx(), point)
+                    drawLine(tokens.dim, Offset(point.x, 0f), Offset(point.x, size.height), 1.dp.toPx())
+                    drawCircle(tokens.primary, 5.dp.toPx(), point)
                 }
             }
         }
@@ -354,7 +361,7 @@ fun MzLineChart(
                     ) ?: compactMoney(values[index]) + " EGP"
                 }}",
                 color = tokens.text,
-                style = MzTypography.bodySmall,
+                style = MizanType.bodySmall,
                 modifier = Modifier.padding(start = 86.dp, top = 4.dp),
                 maxLines = 1,
                 softWrap = false,
@@ -371,7 +378,7 @@ fun MzBarChart(
     expense: List<Long>,
     modifier: Modifier = Modifier,
 ) {
-    val tokens = LocalMzTokens.current
+    val tokens = Mizan.colors
     val selectedIndex = remember(income, expense) { mutableStateOf<Int?>(null) }
     Column(modifier.fillMaxWidth()) {
         Canvas(
@@ -395,7 +402,7 @@ fun MzBarChart(
             val midpoint = size.height / 2f
             val slot = size.width / count
             val bar = min(slot * 0.28f, 18.dp.toPx())
-            drawLine(tokens.outline.copy(alpha = 0.4f), Offset.Zero.copy(y = midpoint), Offset(size.width, midpoint), 1.dp.toPx())
+            drawLine(tokens.line, Offset.Zero.copy(y = midpoint), Offset(size.width, midpoint), 1.dp.toPx())
             repeat(count) { index ->
                 val x = index * slot + slot / 2f
                 val incomeHeight = (income.getOrElse(index) { 0L }.toFloat() / absolute) * (midpoint - 8.dp.toPx())
@@ -406,7 +413,7 @@ fun MzBarChart(
             selectedIndex.value?.let { index ->
                 val x = (index + 0.5f) * slot
                 dimAfter(x, tokens)
-                drawLine(tokens.textDim, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
+                drawLine(tokens.dim, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
             }
         }
     }
@@ -419,13 +426,13 @@ fun MzMultiLine(
     previous: List<Long>,
     lastYear: List<Long>?,
     modifier: Modifier = Modifier,
-    hideAmounts: Boolean = false,
+    hideAmounts: Boolean,
     chartHeight: androidx.compose.ui.unit.Dp = 160.dp,
     xAxisLabels: List<String> = emptyList(),
     pointLabels: List<String> = emptyList(),
     chartSlotCount: Int = current.size,
 ) {
-    val tokens = LocalMzTokens.current
+    val tokens = Mizan.colors
     val all = current + previous + (lastYear ?: emptyList())
     val selectedIndex = remember(current, previous, lastYear) { mutableStateOf<Int?>(null) }
     Column(modifier.fillMaxWidth()) {
@@ -446,22 +453,22 @@ fun MzMultiLine(
             ) {
                 val scale = scaleFor(all)
                 drawHorizontalGrid(tokens)
-                drawLineSeries(current, tokens.champagne, 2.dp.toPx(), scale, chartSlotCount)
-                drawLineSeries(previous, tokens.expense, 2.dp.toPx(), scale, chartSlotCount)
-                lastYear?.let { drawLineSeries(it, tokens.income, 2.dp.toPx(), scale, chartSlotCount, dashed = true) }
+                drawLineSeries(current, tokens.primary, 2.dp.toPx(), scale, chartSlotCount)
+                drawLineSeries(previous, tokens.dim, 2.dp.toPx(), scale, chartSlotCount, dashed = true)
+                lastYear?.let { drawLineSeries(it, tokens.transfer, 2.dp.toPx(), scale, chartSlotCount, dashed = true) }
                 selectedIndex.value?.let { index ->
                     val currentPoints = points(current, scale, chartSlotCount)
                     val previousPoints = points(previous, scale, chartSlotCount)
                     val lastYearPoints = lastYear?.let { points(it, scale, chartSlotCount) }
                     val x = if (chartSlotCount <= 1) size.width / 2f else size.width * index / (chartSlotCount - 1)
                     dimAfter(x, tokens)
-                    drawLine(tokens.textDim, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
-                    currentPoints.getOrNull(index)?.let { drawCircle(tokens.champagne, 4.dp.toPx(), it) }
+                    drawLine(tokens.dim, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
+                    currentPoints.getOrNull(index)?.let { drawCircle(tokens.primary, 4.dp.toPx(), it) }
                     previousPoints.getOrNull(index)?.let {
-                        drawCircle(tokens.expense, 4.dp.toPx(), it)
+                        drawCircle(tokens.dim, 4.dp.toPx(), it)
                     }
                     lastYearPoints?.getOrNull(index)?.let {
-                        drawCircle(tokens.income, 4.dp.toPx(), it)
+                        drawCircle(tokens.transfer, 4.dp.toPx(), it)
                     }
                 }
             }
@@ -472,7 +479,7 @@ fun MzMultiLine(
             val lastYearValue = lastYear?.getOrNull(index)
             Column(Modifier.padding(start = 86.dp, top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 val label = selectionLabel(index, pointLabels, xAxisLabels)
-                if (label.isNotBlank()) Text(label, color = tokens.textDim, style = MzTypography.labelCaps)
+                if (label.isNotBlank()) Text(label, color = tokens.dim, style = MizanType.labelCaps)
                 Text(
                     if (currentValue ==
                         null
@@ -484,14 +491,14 @@ fun MzMultiLine(
                             if (hideAmounts) "••••" else "EGP ${chartExactMoney(currentValue)}",
                         )
                     },
-                    color = tokens.champagne,
-                    style = MzTypography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                    color = tokens.primary,
+                    style = MizanType.bodySmall.copy(fontFeatureSettings = "tnum"),
                 )
                 previousValue?.let {
                     Text(
                         stringResource(R.string.chart_previous_period_value, if (hideAmounts) "••••" else "EGP ${chartExactMoney(it)}"),
-                        color = tokens.expense,
-                        style = MzTypography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                        color = tokens.dim,
+                        style = MizanType.bodySmall.copy(fontFeatureSettings = "tnum"),
                     )
                 }
                 lastYearValue?.let {
@@ -500,8 +507,8 @@ fun MzMultiLine(
                             R.string.chart_same_period_last_year_value,
                             if (hideAmounts) "••••" else "EGP ${chartExactMoney(it)}",
                         ),
-                        color = tokens.income,
-                        style = MzTypography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                        color = tokens.transfer,
+                        style = MizanType.bodySmall.copy(fontFeatureSettings = "tnum"),
                     )
                 }
             }
@@ -509,11 +516,11 @@ fun MzMultiLine(
         ChartXAxisLabels(xAxisLabels)
         Column(Modifier.fillMaxWidth().padding(start = 86.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                ChartLegendItem(stringResource(R.string.ui_current_period), tokens.champagne)
-                ChartLegendItem(stringResource(R.string.ui_previous_period), tokens.expense)
+                ChartLegendItem(stringResource(R.string.ui_current_period), tokens.primary)
+                ChartLegendItem(stringResource(R.string.ui_previous_period), tokens.dim)
             }
             if (lastYear != null) {
-                ChartLegendItem(stringResource(R.string.ui_same_period_last_year), tokens.income)
+                ChartLegendItem(stringResource(R.string.ui_same_period_last_year), tokens.transfer)
             }
         }
     }
@@ -528,14 +535,14 @@ fun ChartYAxisLabels(
     formatValue: ((Long) -> String)? = null,
     scale: SeriesScale = scaleFor(values),
 ) {
-    val tokens = LocalMzTokens.current
+    val tokens = Mizan.colors
     val ticks = chartTicks(scale)
     Column(modifier, verticalArrangement = Arrangement.SpaceBetween) {
         ticks.forEach { value ->
             Text(
                 if (hideAmounts) "•••" else formatValue?.invoke(value) ?: stringResource(R.string.chart_axis_egp, compactMoney(value)),
-                color = tokens.textDim,
-                style = MzTypography.labelCaps.copy(fontSize = 9.sp, fontFeatureSettings = "tnum"),
+                color = tokens.dim,
+                style = MizanType.labelCaps.copy(fontSize = 9.sp, fontFeatureSettings = "tnum"),
                 maxLines = 1,
                 softWrap = false,
             )
@@ -547,11 +554,11 @@ fun ChartYAxisLabels(
 @Suppress("ktlint:standard:function-naming")
 private fun ChartXAxisLabels(labels: List<String>) {
     if (labels.isEmpty()) return
-    val tokens = LocalMzTokens.current
+    val tokens = Mizan.colors
     val visible = if (labels.size <= 3) labels else listOf(labels.first(), labels[labels.lastIndex / 2], labels.last())
     Row(Modifier.fillMaxWidth().padding(start = 86.dp, top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         visible.forEach { label ->
-            Text(label, color = tokens.textDim, style = MzTypography.bodySmall, maxLines = 1, softWrap = false)
+            Text(label, color = tokens.dim, style = MizanType.bodySmall, maxLines = 1, softWrap = false)
         }
     }
 }
@@ -565,7 +572,7 @@ private fun ChartLegendItem(
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         androidx.compose.foundation.layout
             .Box(Modifier.size(9.dp).clip(androidx.compose.foundation.shape.CircleShape).background(color))
-        Text(label, color = LocalMzTokens.current.textDim, style = MzTypography.bodySmall, maxLines = 1, softWrap = false)
+        Text(label, color = Mizan.colors.dim, style = MizanType.bodySmall, maxLines = 1, softWrap = false)
     }
 }
 
@@ -586,14 +593,14 @@ private fun chartTicks(scale: SeriesScale): List<Long> {
     }
 }
 
-private fun DrawScope.drawHorizontalGrid(tokens: MzTokens) {
+private fun DrawScope.drawHorizontalGrid(tokens: MizanColors) {
     val effect =
         androidx.compose.ui.graphics.PathEffect
             .dashPathEffect(floatArrayOf(3.dp.toPx(), 4.dp.toPx()))
     repeat(5) { index ->
         val y = size.height * index / 4f
         drawLine(
-            tokens.outline.copy(alpha = 0.34f),
+            tokens.line,
             Offset(0f, y),
             Offset(size.width, y),
             strokeWidth = 1.dp.toPx(),
@@ -633,7 +640,7 @@ fun MzDonut(
     selectedIndex: Int? = null,
     onSliceSelected: (Int) -> Unit = {},
 ) {
-    val tokens = LocalMzTokens.current
+    val tokens = Mizan.colors
     val total = slices.sumOf { it.value.coerceAtLeast(0L) }.coerceAtLeast(1L)
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -670,14 +677,12 @@ fun MzDonut(
                         },
                 ) {
                     val diameter = size.minDimension
-                    // The resulting inner diameter is 56% of the ring diameter.
-                    val stroke = diameter * 0.22f
+                    val stroke = 20.dp.toPx()
                     val arcDiameter = diameter - stroke
                     val inset = (diameter - arcDiameter) / 2f
                     val arcTopLeft = Offset(inset, inset)
                     val arcSize = Size(arcDiameter, arcDiameter)
-                    drawCircle(tokens.surface, radius = diameter * 0.28f)
-                    val gapDegrees = 2.dp.toPx() / (diameter * 0.39f) * (180f / Math.PI.toFloat())
+                    val gapDegrees = 3.dp.toPx() / (arcDiameter / 2f) * (180f / Math.PI.toFloat())
                     var start = -90f
                     slices.forEachIndexed { index, slice ->
                         val sweep = slice.value.coerceAtLeast(0L).toFloat() / total * 360f
@@ -695,36 +700,25 @@ fun MzDonut(
                     }
                 }
                 Column(
-                    modifier = Modifier.fillMaxSize(0.55f),
+                    modifier = Modifier.fillMaxSize(0.7f),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    chartCenterText(if (hideAmounts) "••••••" else centerText, MzTypography.amountSmall)
+                    chartCenterText(if (hideAmounts) HIDDEN_AMOUNT else centerText, MizanType.amountSmall)
                     changeText?.let {
-                        chartCenterText(if (hideAmounts) "••••••" else it, MzTypography.bodySmall, LocalMzTokens.current.income)
+                        chartCenterText(if (hideAmounts) HIDDEN_AMOUNT else it, MizanType.bodySmall, Mizan.colors.income)
                     }
                 }
             }
         }
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             slices.forEach { slice ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(slice.color))
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        slice.label,
-                        color = tokens.text,
-                        style = MzTypography.bodySmall,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                    )
-                    Text(
-                        if (hideAmounts) "•••" else "${slice.value.coerceAtLeast(0L) * 100 / total}%",
-                        color = tokens.textDim,
-                        style = MzTypography.bodySmall,
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    AmountText(slice.value, "EGP", hideAmounts = hideAmounts, textStyle = MzTypography.amountSmall, showCurrency = false)
+                LegendRow(
+                    slice.label,
+                    slice.color,
+                    percent = if (hideAmounts) "•••" else "${slice.value.coerceAtLeast(0L) * 100 / total}%",
+                ) {
+                    AmountText(slice.value, "EGP", hideAmounts = hideAmounts, textStyle = MizanType.amountSmall, showCurrency = false)
                 }
             }
         }
@@ -735,7 +729,7 @@ fun MzDonut(
 private fun chartCenterText(
     text: String,
     style: androidx.compose.ui.text.TextStyle,
-    color: Color = LocalMzTokens.current.text,
+    color: Color = Mizan.colors.text,
 ) {
     val textMeasurer =
         androidx.compose.ui.text
@@ -761,7 +755,7 @@ fun MzWaterfall(
     values: List<Long>,
     modifier: Modifier = Modifier,
 ) {
-    val tokens = LocalMzTokens.current
+    val tokens = Mizan.colors
     Canvas(modifier = modifier.fillMaxWidth().height(180.dp)) {
         if (values.isEmpty()) return@Canvas
         val maxValue =
@@ -818,16 +812,8 @@ fun MzCompositionBar(
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             slices.forEach { slice ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(slice.color))
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        slice.label,
-                        color = LocalMzTokens.current.text,
-                        style = MzTypography.bodySmall,
-                        modifier = Modifier.weight(1f),
-                    )
-                    AmountText(slice.value, "EGP", hideAmounts = hideAmounts, textStyle = MzTypography.amountSmall, showCurrency = false)
+                LegendRow(slice.label, slice.color) {
+                    AmountText(slice.value, "EGP", hideAmounts = hideAmounts, textStyle = MizanType.amountSmall, showCurrency = false)
                 }
             }
         }
@@ -841,13 +827,13 @@ fun MzProgressRing(
     label: String,
     modifier: Modifier = Modifier,
 ) {
-    val tokens = LocalMzTokens.current
+    val tokens = Mizan.colors
     Box(modifier = modifier.size(88.dp), contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.matchParentSize()) {
             val stroke = 8.dp.toPx()
-            drawArc(tokens.raisedSurface, -90f, 360f, false, style = Stroke(stroke, cap = StrokeCap.Round))
+            drawArc(tokens.raised, -90f, 360f, false, style = Stroke(stroke, cap = StrokeCap.Round))
             drawArc(
-                tokens.champagne,
+                tokens.primary,
                 -90f,
                 360f * progress.coerceIn(0f, 1f),
                 false,
@@ -858,13 +844,13 @@ fun MzProgressRing(
             Text(
                 label,
                 color = tokens.text,
-                style = MzTypography.title.copy(fontSize = 20.sp, fontWeight = FontWeight.SemiBold),
+                style = MizanType.section.copy(fontSize = 20.sp, fontWeight = FontWeight.SemiBold),
                 textAlign = TextAlign.Center,
             )
             Text(
                 stringResource(R.string.ui_of_budget),
-                color = tokens.textDim,
-                style = MzTypography.bodySmall.copy(fontSize = 10.sp),
+                color = tokens.dim,
+                style = MizanType.bodySmall.copy(fontSize = 10.sp),
                 textAlign = TextAlign.Center,
             )
         }
@@ -972,4 +958,74 @@ private fun DrawScope.drawLineSeries(
                 Stroke(strokeWidth, cap = StrokeCap.Round)
             },
     )
+}
+
+/** One line of a chart legend: a 10 dp swatch, the name, an optional percentage in `dim` and the amount. */
+@Composable
+@Suppress("ktlint:standard:function-naming")
+fun LegendRow(
+    label: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+    percent: String? = null,
+    amount: @Composable () -> Unit,
+) {
+    val colors = Mizan.colors
+    Row(modifier.fillMaxWidth().heightIn(min = 28.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(color))
+        Spacer(Modifier.width(8.dp))
+        Text(label, color = colors.text, style = MizanType.bodySmall, modifier = Modifier.weight(1f), maxLines = 1)
+        if (percent != null) {
+            Text(percent, color = colors.dim, style = MizanType.bodySmall)
+            Spacer(Modifier.width(12.dp))
+        }
+        amount()
+    }
+}
+
+/**
+ * A pill progress bar on a `raised` track. The fill is `income` while on track, `warning` from 80% and `expense` once
+ * over; [paceMarker] draws a 2 dp tick where the spending should be by now. [color] overrides the status colour.
+ */
+@Composable
+@Suppress("ktlint:standard:function-naming")
+fun ProgressBar(
+    progress: Float,
+    modifier: Modifier = Modifier,
+    paceMarker: Float? = null,
+    height: androidx.compose.ui.unit.Dp = 6.dp,
+    color: Color? = null,
+) {
+    val colors = Mizan.colors
+    val fill =
+        color
+            ?: if (progress >= 1f) {
+                colors.expense
+            } else if (progress >= 0.8f) {
+                colors.warning
+            } else {
+                colors.income
+            }
+    val shown = progress.coerceIn(0f, 1f)
+    Box(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .height(height)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .background(colors.raised)
+                .semantics { progressBarRangeInfo = ProgressBarRangeInfo(shown, 0f..1f) },
+    ) {
+        Box(Modifier.fillMaxWidth(shown).height(height).background(fill))
+        if (paceMarker != null) {
+            Box(
+                Modifier
+                    .fillMaxWidth(paceMarker.coerceIn(0f, 1f))
+                    .height(height),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                Box(Modifier.width(2.dp).height(height).background(colors.text.copy(alpha = 0.7f)))
+            }
+        }
+    }
 }

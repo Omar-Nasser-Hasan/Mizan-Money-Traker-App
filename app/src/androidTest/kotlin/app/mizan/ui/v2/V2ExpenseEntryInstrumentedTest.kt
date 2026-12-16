@@ -37,6 +37,7 @@ import app.mizan.domain.ledger.IncomeRequest
 import app.mizan.domain.ledger.LedgerService
 import app.mizan.domain.ledger.PaymentType
 import app.mizan.domain.ledger.TransferRequest
+import app.mizan.ui.v2.theme.MizanTheme
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -415,7 +416,7 @@ class V2ExpenseEntryInstrumentedTest {
 
         compose.waitUntil(timeoutMillis = 10_000) {
             compose
-                .onAllNodesWithContentDescription("− EGP 1.00", useUnmergedTree = true)
+                .onAllNodesWithContentDescription("EGP − 1.00", useUnmergedTree = true)
                 .fetchSemanticsNodes()
                 .isNotEmpty()
         }
@@ -464,7 +465,7 @@ class V2ExpenseEntryInstrumentedTest {
             }
         }
         compose.waitUntil(timeoutMillis = 10_000) {
-            compose.onAllNodesWithContentDescription("− USD 5.00", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithContentDescription("USD − 5.00", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("Save", useUnmergedTree = true).performClick()
         compose.waitUntil(timeoutMillis = 10_000) { completed.get() == 1 }
@@ -507,7 +508,7 @@ class V2ExpenseEntryInstrumentedTest {
             }
         }
         compose.waitUntil(timeoutMillis = 10_000) {
-            compose.onAllNodesWithContentDescription("− USD 7.00", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithContentDescription("USD − 7.00", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("Save", useUnmergedTree = true).performClick()
         compose.waitUntil(timeoutMillis = 10_000) { completed.get() == 1 }
@@ -579,7 +580,7 @@ class V2ExpenseEntryInstrumentedTest {
 
         compose.waitUntil(timeoutMillis = 10_000) {
             compose
-                .onAllNodesWithContentDescription("− EGP 1.00", useUnmergedTree = true)
+                .onAllNodesWithContentDescription("EGP − 1.00", useUnmergedTree = true)
                 .fetchSemanticsNodes()
                 .isNotEmpty()
         }
@@ -615,7 +616,7 @@ class V2ExpenseEntryInstrumentedTest {
         }
 
         amountField().performTextInput("1,000")
-        compose.onNodeWithContentDescription("− EGP 1,000.00", useUnmergedTree = true).assertExists()
+        compose.onNodeWithContentDescription("EGP − 1,000.00", useUnmergedTree = true).assertExists()
         scrollTo(hasText("Groceries"))
         compose.onNodeWithText("Groceries").performClick()
         compose.onNodeWithText("Save").performClick()
@@ -651,7 +652,7 @@ class V2ExpenseEntryInstrumentedTest {
 
         scrollTo(hasContentDescription("Amount or calculation"))
         amountField().performTextReplacement("١٬٠٠٠")
-        compose.onNodeWithContentDescription("− EGP 1,000.00", useUnmergedTree = true).assertExists()
+        compose.onNodeWithContentDescription("EGP − 1,000.00", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Save").assertIsEnabled()
     }
 

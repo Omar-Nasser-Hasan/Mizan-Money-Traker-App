@@ -90,6 +90,10 @@ import app.mizan.domain.stats.PeriodShape
 import app.mizan.domain.stats.StatKind
 import app.mizan.domain.stats.StatPeriods
 import app.mizan.domain.stats.StatRecord
+import app.mizan.ui.v2.theme.Mizan
+import app.mizan.ui.v2.theme.MizanShape
+import app.mizan.ui.v2.theme.MizanSpace
+import app.mizan.ui.v2.theme.MizanType
 import app.mizan.worker.FxRefreshWorker
 import app.mizan.worker.PriceRefreshWorker
 import kotlinx.coroutines.Dispatchers
@@ -217,7 +221,7 @@ fun V2HomeScreen(
             }
 
             data!!.accounts.isEmpty() -> {
-                MzEmptyState(
+                EmptyState(
                     title = stringResource(R.string.home_your_money_starts_here),
                     description = stringResource(R.string.home_add_an_account_then_record_your),
                     actionLabel = stringResource(R.string.setup_add_account),
@@ -235,11 +239,11 @@ fun V2HomeScreen(
 
 @Composable
 private fun HomeLoading() {
-    Column(Modifier.fillMaxSize().padding(MzSpacing.sideMargin), verticalArrangement = Arrangement.spacedBy(MzSpacing.gutter)) {
-        MzSkeleton(Modifier.fillMaxWidth(), 190.dp)
-        MzSkeleton(Modifier.fillMaxWidth(), 72.dp)
-        MzSkeleton(Modifier.fillMaxWidth(), 150.dp)
-        MzSkeleton(Modifier.fillMaxWidth(), 150.dp)
+    Column(Modifier.fillMaxSize().padding(MizanSpace.screen), verticalArrangement = Arrangement.spacedBy(MizanSpace.inCard)) {
+        Skeleton(Modifier.fillMaxWidth(), 190.dp)
+        Skeleton(Modifier.fillMaxWidth(), 72.dp)
+        Skeleton(Modifier.fillMaxWidth(), 150.dp)
+        Skeleton(Modifier.fillMaxWidth(), 150.dp)
     }
 }
 
@@ -255,34 +259,38 @@ private fun HomeContent(
         modifier = Modifier.fillMaxSize().testTag("home-ready"),
         contentPadding =
             androidx.compose.foundation.layout
-                .PaddingValues(horizontal = MzSpacing.sideMargin, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(MzSpacing.gutter),
+                .PaddingValues(horizontal = MizanSpace.screen, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(MizanSpace.inCard),
     ) {
         item { NetWorthHero(data.summary, hideAmounts, today) }
         item {
-            MzButton(stringResource(R.string.entry_mic_voice_entry), {
+            MizanButton(stringResource(R.string.entry_mic_voice_entry), {
                 onNavigate(V2Route.VoiceReview)
-            }, Modifier.fillMaxWidth(), MzButtonStyle.SECONDARY)
+            }, Modifier.fillMaxWidth(), MizanButtonKind.Secondary)
         }
         if (inboxDraftCount > 0) {
             item {
-                MzBanner(
+                NoteBox(
                     pluralStringResource(R.plurals.home_drafts_need_review, inboxDraftCount, inboxDraftCount),
+                    variant = NoteVariant.Warning,
                     onClick = { onNavigate(V2Route.Inbox) },
                 )
             }
         }
         if (HomeBanners.showUncategorized(data.summary.uncategorizedExpenseCount)) {
             item {
-                MzBanner(stringResource(R.string.home_records_need_a_category, data.summary.uncategorizedExpenseCount), onClick = {
-                    onNavigate(V2Route.Records)
-                })
+                NoteBox(
+                    stringResource(R.string.home_records_need_a_category, data.summary.uncategorizedExpenseCount),
+                    variant = NoteVariant.Warning,
+                    onClick = { onNavigate(V2Route.Records) },
+                )
             }
         }
         if (HomeBanners.showStaleGold(data.goldAgeHours)) {
             item {
-                MzBanner(
+                NoteBox(
                     stringResource(R.string.home_gold_prices_are_h_old, data.goldAgeHours ?: 0L),
+                    variant = NoteVariant.Warning,
                     onClick = { onNavigate(V2Route.Prices) },
                 )
             }
@@ -296,7 +304,7 @@ private fun HomeContent(
         item { AccountsCarousel(data.accounts, data.accountBuckets, hideAmounts, onNavigate) }
         if (data.recent.isEmpty()) {
             item {
-                MzEmptyState(
+                EmptyState(
                     title = stringResource(R.string.home_ready_for_your_first_record),
                     description = stringResource(R.string.home_your_accounts_are_set_up_add),
                     actionLabel = stringResource(R.string.home_add_a_record),
@@ -317,13 +325,13 @@ private fun HomeContent(
         if (data.upcoming.isNotEmpty()) {
             item { SectionTitle(stringResource(R.string.home_next_7_days)) }
             items(data.upcoming, key = { it.id }) { item ->
-                MzListRow(
+                ListRow(
                     iconName = item.icon,
                     iconDescription = item.title,
                     title = item.title,
                     subtitle = if (item.isDebt) stringResource(R.string.debt_due, item.date) else item.date.toString(),
                     modifier = Modifier.clickable { onNavigate(item.destination) },
-                    iconColor = if (item.amountMinor < 0) LocalMzTokens.current.expense else LocalMzTokens.current.income,
+                    iconColor = if (item.amountMinor < 0) Mizan.colors.expense else Mizan.colors.income,
                     trailing = {
                         AmountText(
                             item.amountMinor,
@@ -336,7 +344,7 @@ private fun HomeContent(
                                 AmountStyle.INCOME
                             },
                             hideAmounts,
-                            textStyle = MzTypography.amountSmall,
+                            textStyle = MizanType.amountSmall,
                             showCurrency = false,
                         )
                     },
@@ -364,32 +372,32 @@ private fun NetWorthHero(
     hideAmounts: Boolean,
     today: LocalDate,
 ) {
-    val tokens = LocalMzTokens.current
-    MzCard(
+    val tokens = Mizan.colors
+    ListCard(
         Modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(tokens.champagne.copy(alpha = 0.20f), Color.Transparent)), MzShapes.exterior),
+            .background(Brush.verticalGradient(listOf(tokens.primary.copy(alpha = 0.20f), Color.Transparent)), MizanShape.card),
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             androidx.compose.material3.Text(
                 stringResource(R.string.home_cash_available).uppercase(),
-                color = tokens.textDim,
-                style = MzTypography.labelCaps,
+                color = tokens.dim,
+                style = MizanType.labelCaps,
             )
-            AmountText(summary.cashMinor, "EGP", hideAmounts = hideAmounts, textStyle = MzTypography.hero)
+            AmountText(summary.cashMinor, "EGP", hideAmounts = hideAmounts, textStyle = MizanType.amountHero)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 androidx.compose.material3.Text(
                     stringResource(R.string.home_net_worth).uppercase(),
-                    color = tokens.textDim,
-                    style = MzTypography.labelCaps,
+                    color = tokens.dim,
+                    style = MizanType.labelCaps,
                 )
                 Spacer(Modifier.width(8.dp))
-                AmountText(summary.netWorthMinor, "EGP", hideAmounts = hideAmounts, textStyle = MzTypography.amountSmall)
+                AmountText(summary.netWorthMinor, "EGP", hideAmounts = hideAmounts, textStyle = MizanType.amountSmall)
             }
             androidx.compose.material3.Text(
                 stringResource(R.string.home_cash_history),
-                color = tokens.textDim,
-                style = MzTypography.bodySmall,
+                color = tokens.dim,
+                style = MizanType.bodySmall,
             )
             MzAreaChart(
                 summary.cashSparkline,
@@ -407,8 +415,8 @@ private fun NetWorthHero(
             )
             androidx.compose.material3.Text(
                 stringResource(R.string.home_cash_flow_change, changeText(summary.cashFlowChange, hideAmounts)),
-                color = tokens.textDim,
-                style = MzTypography.bodySmall,
+                color = tokens.dim,
+                style = MizanType.bodySmall,
             )
         }
     }
@@ -421,8 +429,8 @@ private fun SectionTitle(
     onAction: (() -> Unit)? = null,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        androidx.compose.material3.Text(title, style = MzTypography.title, modifier = Modifier.weight(1f))
-        if (action != null && onAction != null) MzButton(action, onAction, style = MzButtonStyle.GHOST)
+        androidx.compose.material3.Text(title, style = MizanType.section, modifier = Modifier.weight(1f))
+        if (action != null && onAction != null) MizanButton(action, onAction, kind = MizanButtonKind.Ghost)
     }
 }
 
@@ -433,16 +441,16 @@ private fun AccountsCarousel(
     hideAmounts: Boolean,
     onNavigate: (V2Route) -> Unit,
 ) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(MzSpacing.gutter)) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(MizanSpace.inCard)) {
         items(accounts, key = { it.id }) { account ->
             val accountBuckets = buckets[account.id].orEmpty()
-            MzCard(Modifier.width(244.dp).clickable { onNavigate(V2Route.AccountDetail(account.id)) }) {
+            ListCard(Modifier.width(244.dp).clickable { onNavigate(V2Route.AccountDetail(account.id)) }) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    androidx.compose.material3.Text(account.name, style = MzTypography.title)
+                    androidx.compose.material3.Text(account.name, style = MizanType.section)
                     AmountText(accountBuckets.sumOf { it.egpMinor }, "EGP", hideAmounts = hideAmounts)
-                    MzChipRow {
+                    ChipRow {
                         accountBuckets.forEach {
-                            MzChip(
+                            FilterChip(
                                 if (it.hasRate) it.currency else "${it.currency} · ${stringResource(R.string.no_rate)}",
                                 false,
                                 {},
@@ -460,9 +468,9 @@ private fun ThisMonthCard(
     summary: HomeSummary,
     hideAmounts: Boolean,
 ) {
-    MzCard(Modifier.fillMaxWidth()) {
+    ListCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            androidx.compose.material3.Text(stringResource(R.string.home_this_month), style = MzTypography.title)
+            androidx.compose.material3.Text(stringResource(R.string.home_this_month), style = MizanType.section)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 HomeAmount(stringResource(R.string.home_income), summary.cashFlow.incomeMinor, AmountStyle.INCOME, hideAmounts)
                 HomeAmount(stringResource(R.string.home_expenses), summary.cashFlow.expenseMinor, AmountStyle.EXPENSE, hideAmounts)
@@ -470,19 +478,19 @@ private fun ThisMonthCard(
             }
             MzCompositionBar(
                 listOf(
-                    MzDonutSlice(stringResource(R.string.home_income), summary.cashFlow.incomeMinor, LocalMzTokens.current.income),
-                    MzDonutSlice(stringResource(R.string.home_expenses), summary.cashFlow.expenseMinor, LocalMzTokens.current.expense),
+                    MzDonutSlice(stringResource(R.string.home_income), summary.cashFlow.incomeMinor, Mizan.colors.income),
+                    MzDonutSlice(stringResource(R.string.home_expenses), summary.cashFlow.expenseMinor, Mizan.colors.expense),
                 ),
                 hideAmounts = hideAmounts,
             )
             androidx.compose.material3.Text(
                 changeText(summary.cashFlowChange, hideAmounts),
-                color = LocalMzTokens.current.textDim,
-                style = MzTypography.bodySmall,
+                color = Mizan.colors.dim,
+                style = MizanType.bodySmall,
             )
             if (summary.investedMinor > 0) {
-                MzChip(stringResource(R.string.home_invested), false, {})
-                AmountText(summary.investedMinor, "EGP", AmountStyle.INVESTMENT, hideAmounts, textStyle = MzTypography.amountSmall)
+                FilterChip(stringResource(R.string.home_invested), false, {})
+                AmountText(summary.investedMinor, "EGP", AmountStyle.INVESTMENT, hideAmounts, textStyle = MizanType.amountSmall)
             }
         }
     }
@@ -496,8 +504,8 @@ private fun HomeAmount(
     hideAmounts: Boolean,
 ) {
     Column {
-        androidx.compose.material3.Text(label, color = LocalMzTokens.current.textDim, style = MzTypography.bodySmall)
-        AmountText(minor, "EGP", style, hideAmounts, textStyle = MzTypography.amountSmall)
+        androidx.compose.material3.Text(label, color = Mizan.colors.dim, style = MizanType.bodySmall)
+        AmountText(minor, "EGP", style, hideAmounts, textStyle = MizanType.amountSmall)
     }
 }
 
@@ -506,20 +514,20 @@ private fun BudgetCard(
     budget: BudgetCardData,
     hideAmounts: Boolean,
 ) {
-    val tokens = LocalMzTokens.current
+    val tokens = Mizan.colors
     val spentColor =
         when (budget.status) {
             BudgetStatus.ON_PACE -> tokens.text
             BudgetStatus.TRENDING_OVER -> tokens.warning
             BudgetStatus.OVER -> tokens.expense
         }
-    MzCard(Modifier.fillMaxWidth()) {
+    ListCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth()) {
                 androidx.compose.material3.Text(
                     budget.budget.name,
                     modifier = Modifier.weight(1f),
-                    style = MzTypography.body.copy(fontWeight = FontWeight.SemiBold),
+                    style = MizanType.body.copy(fontWeight = FontWeight.SemiBold),
                 )
                 androidx.compose.material3.Text(
                     stringResource(
@@ -529,33 +537,33 @@ private fun BudgetCard(
                             BudgetStatus.OVER -> R.string.budget_over
                         },
                     ),
-                    color = tokens.textDim,
-                    style = MzTypography.bodySmall,
+                    color = tokens.dim,
+                    style = MizanType.bodySmall,
                 )
             }
-            MzBudgetBar(budget.result.percentBasisPoints / 10_000f)
+            ProgressBar(budget.result.percentBasisPoints / 10_000f)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f)) {
                     androidx.compose.material3.Text(
                         stringResource(R.string.budget_spent),
-                        style = MzTypography.bodySmall,
-                        color = tokens.textDim,
+                        style = MizanType.bodySmall,
+                        color = tokens.dim,
                     )
                     AmountText(
                         budget.spentMinor,
                         "EGP",
                         hideAmounts = hideAmounts,
-                        textStyle = MzTypography.amountSmall,
+                        textStyle = MizanType.amountSmall,
                         color = spentColor,
                     )
                 }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                     androidx.compose.material3.Text(
                         stringResource(R.string.budget_limit),
-                        style = MzTypography.bodySmall,
-                        color = tokens.textDim,
+                        style = MizanType.bodySmall,
+                        color = tokens.dim,
                     )
-                    AmountText(budget.result.effectiveLimitMinor, "EGP", hideAmounts = hideAmounts, textStyle = MzTypography.amountSmall)
+                    AmountText(budget.result.effectiveLimitMinor, "EGP", hideAmounts = hideAmounts, textStyle = MizanType.amountSmall)
                 }
             }
         }
@@ -576,7 +584,7 @@ private fun RecentRow(
             "ASSET_BUY", "ASSET_SELL", "INVESTMENT" -> AmountStyle.INVESTMENT
             else -> AmountStyle.NEUTRAL
         }
-    MzListRow(
+    ListRow(
         iconName = if (record.kind == "TRANSFER") "swap_horiz" else "receipt_long",
         iconDescription = record.kind,
         title = record.categoryName ?: record.payeeName ?: record.kind.replace('_', ' '),
@@ -588,7 +596,7 @@ private fun RecentRow(
                 record.currency,
                 style,
                 hideAmounts,
-                textStyle = MzTypography.amountSmall,
+                textStyle = MizanType.amountSmall,
                 showCurrency = record.currency != "EGP",
             )
         },
@@ -602,7 +610,7 @@ private fun changeText(
 ): String =
     when {
         hideAmounts -> {
-            "••••••"
+            HIDDEN_AMOUNT
         }
 
         change.absoluteChange -> {

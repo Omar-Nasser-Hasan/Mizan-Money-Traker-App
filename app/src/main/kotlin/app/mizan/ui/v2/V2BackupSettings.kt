@@ -38,6 +38,8 @@ import app.mizan.data.backup.BackupTooNewException
 import app.mizan.data.repository.MizanRepository
 import app.mizan.data.settings.SettingFlag
 import app.mizan.data.settings.SettingText
+import app.mizan.ui.v2.theme.Mizan
+import app.mizan.ui.v2.theme.MizanType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -96,19 +98,19 @@ fun V2BackupScreen(repository: MizanRepository) {
             }
         }
     V2SettingsList {
-        if (error) item(key = "error") { Text(stringResource(R.string.p13_error), color = LocalMzTokens.current.expense) }
+        if (error) item(key = "error") { Text(stringResource(R.string.p13_error), color = Mizan.colors.expense) }
         if (busy || files == null ||
             state == null
         ) {
-            item(key = "loading") { MzSkeleton(Modifier.fillMaxWidth().testTag("p13-backup-loading"), 80.dp) }
+            item(key = "loading") { Skeleton(Modifier.fillMaxWidth().testTag("p13-backup-loading"), 80.dp) }
         }
         item(key = "phone") {
-            MzCard {
+            ListCard {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(stringResource(R.string.p13_this_phone), style = MzTypography.title)
+                    Text(stringResource(R.string.p13_this_phone), style = MizanType.section)
                     Text(stringResource(R.string.p13_local_retention))
                     Text(files?.firstOrNull()?.date?.toString() ?: stringResource(R.string.p13_no_backups))
-                    MzToggle(state?.get(SettingFlag.BACKUP) ?: true, {
+                    Toggle(state?.get(SettingFlag.BACKUP) ?: true, {
                         scope.launch { repository.settings.set(SettingFlag.BACKUP, it) }
                     }, stringResource(R.string.p13_daily_backup))
                     OutlinedTextField(
@@ -130,7 +132,7 @@ fun V2BackupScreen(repository: MizanRepository) {
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Text(stringResource(R.string.p13_passphrase_note))
-                    MzButton(stringResource(R.string.p13_backup_now), {
+                    MizanButton(stringResource(R.string.p13_backup_now), {
                         scope.launch {
                             busy = true
                             error =
@@ -165,12 +167,12 @@ fun V2BackupScreen(repository: MizanRepository) {
             item(key = "skipped-receipts") {
                 Text(
                     pluralStringResource(R.plurals.p13_backup_skipped_receipts, skippedReceipts, skippedReceipts),
-                    color = LocalMzTokens.current.expense,
+                    color = Mizan.colors.expense,
                 )
             }
         }
         item(key = "drive") {
-            MzCard {
+            ListCard {
                 V2SettingRow(
                     "cloud",
                     stringResource(R.string.p13_drive),
@@ -180,19 +182,19 @@ fun V2BackupScreen(repository: MizanRepository) {
         }
         val lastShared = state?.get(SettingText.LAST_SHARED)?.toLongOrNull() ?: 0L
         if (lastShared == 0L || System.currentTimeMillis() - lastShared > TimeUnit.DAYS.toMillis(14)) {
-            item(key = "warning") { Text(stringResource(R.string.p13_offdevice_warning), color = LocalMzTokens.current.expense) }
+            item(key = "warning") { Text(stringResource(R.string.p13_offdevice_warning), color = Mizan.colors.expense) }
         }
         files?.firstOrNull()?.let { latest ->
             item {
-                MzButton(stringResource(R.string.p13_share_latest), {
+                MizanButton(stringResource(R.string.p13_share_latest), {
                     shareP13File(context, latest.file, "application/octet-stream")
                     scope.launch { repository.settings.set(SettingText.LAST_SHARED, System.currentTimeMillis().toString()) }
-                }, style = MzButtonStyle.SECONDARY)
+                }, kind = MizanButtonKind.Secondary)
             }
         }
-        item(key = "choose") { MzButton(stringResource(R.string.p13_choose_backup), { picker.launch(arrayOf("*/*")) }, enabled = !busy) }
+        item(key = "choose") { MizanButton(stringResource(R.string.p13_choose_backup), { picker.launch(arrayOf("*/*")) }, enabled = !busy) }
         items(files.orEmpty(), key = { it.name }) { saved ->
-            MzCard {
+            ListCard {
                 V2SettingRow("restore", saved.name, stringResource(R.string.p13_backup_size, saved.bytes)) {
                     restoreFile = saved.file
                 }
@@ -243,7 +245,7 @@ fun V2BackupScreen(repository: MizanRepository) {
                     if (error) {
                         Text(
                             stringResource(if (tooNew) R.string.p13_backup_too_new else R.string.p13_error),
-                            color = LocalMzTokens.current.expense,
+                            color = Mizan.colors.expense,
                         )
                     }
                 }

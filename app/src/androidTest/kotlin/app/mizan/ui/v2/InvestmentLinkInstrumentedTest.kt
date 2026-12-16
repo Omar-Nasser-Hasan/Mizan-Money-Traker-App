@@ -21,6 +21,7 @@ import app.mizan.domain.ledger.InvestmentRequest
 import app.mizan.domain.ledger.LedgerService
 import app.mizan.domain.ledger.PaymentType
 import app.mizan.domain.ledger.TxnStatus
+import app.mizan.ui.v2.theme.MizanTheme
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking

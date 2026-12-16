@@ -63,6 +63,9 @@ import app.mizan.domain.ledger.EntryCalculator
 import app.mizan.domain.ledger.IncomeSplitCalculator
 import app.mizan.domain.ledger.SplitLine
 import app.mizan.domain.ledger.SplitMode
+import app.mizan.ui.v2.theme.Mizan
+import app.mizan.ui.v2.theme.MizanSpace
+import app.mizan.ui.v2.theme.MizanType
 import app.mizan.voice.OnDeviceVoiceRecognizer
 import app.mizan.voice.VoiceDraftCommitter
 import app.mizan.voice.VoiceSaveException
@@ -184,23 +187,23 @@ fun V2VoiceReviewScreen(
         }
     DisposableEffect(recognizer) { onDispose { recognizer.destroy() } }
     Column(
-        Modifier.fillMaxSize().padding(horizontal = MzSpacing.sideMargin, vertical = MzSpacing.gutter),
-        verticalArrangement = Arrangement.spacedBy(MzSpacing.gutter),
+        Modifier.fillMaxSize().padding(horizontal = MizanSpace.screen, vertical = MizanSpace.inCard),
+        verticalArrangement = Arrangement.spacedBy(MizanSpace.inCard),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(stringResource(R.string.shortcut_voice_entry), style = MzTypography.title)
+        Text(stringResource(R.string.shortcut_voice_entry), style = MizanType.section)
         VoiceWaveform(listening)
-        Text(status, color = LocalMzTokens.current.textDim, style = MzTypography.bodySmall)
+        Text(status, color = Mizan.colors.dim, style = MizanType.bodySmall)
         if (showVoiceSettings) {
-            MzButton(
+            MizanButton(
                 stringResource(R.string.voice_open_quick_entry_settings),
                 onOpenVoiceSettings,
                 Modifier.fillMaxWidth(),
-                MzButtonStyle.SECONDARY,
+                MizanButtonKind.Secondary,
             )
         }
         if (listening) {
-            MzButton(
+            MizanButton(
                 stringResource(R.string.voice_stop_recognition),
                 {
                     status = uiResources.getString(R.string.voice_finishing_transcript)
@@ -209,12 +212,12 @@ fun V2VoiceReviewScreen(
                 Modifier.fillMaxWidth(),
             )
         } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(MzSpacing.gutter)) {
-                MzButton(stringResource(R.string.voice_speak_arabic), {
+            Row(horizontalArrangement = Arrangement.spacedBy(MizanSpace.inCard)) {
+                MizanButton(stringResource(R.string.voice_speak_arabic), {
                     status = uiResources.getString(R.string.voice_requesting_microphone)
                     permission.launch(android.Manifest.permission.RECORD_AUDIO)
                 })
-                MzButton(stringResource(R.string.voice_speak_english), {
+                MizanButton(stringResource(R.string.voice_speak_english), {
                     if (androidx.core.content.ContextCompat
                             .checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) ==
                         android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -225,7 +228,7 @@ fun V2VoiceReviewScreen(
                         status = uiResources.getString(R.string.voice_requesting_microphone)
                         permission.launch(android.Manifest.permission.RECORD_AUDIO)
                     }
-                }, style = MzButtonStyle.SECONDARY)
+                }, kind = MizanButtonKind.Secondary)
             }
         }
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -240,11 +243,11 @@ fun V2VoiceReviewScreen(
             )
         }
         if (drafts.isNotEmpty()) {
-            MzButton(stringResource(R.string.voice_review_records, drafts.size), {
+            MizanButton(stringResource(R.string.voice_review_records, drafts.size), {
                 reviewOpen = true
             }, Modifier.fillMaxWidth())
         }
-        MzButton(stringResource(R.string.entry_discard_confirm), onDone, Modifier.fillMaxWidth(), MzButtonStyle.GHOST)
+        MizanButton(stringResource(R.string.entry_discard_confirm), onDone, Modifier.fillMaxWidth(), MizanButtonKind.Ghost)
     }
     if (reviewOpen) {
         VoiceReviewSheet(
@@ -338,7 +341,7 @@ private fun startVoice(
 
 @Composable
 private fun VoiceWaveform(listening: Boolean) {
-    val tokens = LocalMzTokens.current
+    val tokens = Mizan.colors
     val transition = rememberInfiniteTransition(label = "voice-waveform")
     val phase by transition.animateFloat(
         initialValue = 0f,
@@ -353,7 +356,7 @@ private fun VoiceWaveform(listening: Boolean) {
             val wave = if (listening) kotlin.math.abs(kotlin.math.sin(index * .52 + phase * 2)) else .08
             val height = size.height * (.12f + wave.toFloat() * .8f)
             drawLine(
-                color = if (listening) tokens.champagne else tokens.textDim.copy(alpha = .42f),
+                color = if (listening) tokens.primary else tokens.dim.copy(alpha = .42f),
                 start =
                     androidx.compose.ui.geometry
                         .Offset(index * spacing + spacing / 2, (size.height - height) / 2),
@@ -399,12 +402,12 @@ internal fun VoiceReviewSheet(
         return (amountOf(text, drafts[index]) as? EntryAmount.Valid)?.minor != drafts[index].amountMinor
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = LocalMzTokens.current.surface) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Mizan.colors.card) {
         LazyColumn(
-            Modifier.fillMaxWidth().padding(horizontal = MzSpacing.sideMargin),
-            verticalArrangement = Arrangement.spacedBy(MzSpacing.gutter),
+            Modifier.fillMaxWidth().padding(horizontal = MizanSpace.screen),
+            verticalArrangement = Arrangement.spacedBy(MizanSpace.inCard),
         ) {
-            item { Text(stringResource(R.string.voice_review_records, drafts.size), style = MzTypography.title) }
+            item { Text(stringResource(R.string.voice_review_records, drafts.size), style = MizanType.section) }
             items(drafts.indices.toList(), key = { drafts[it].sourceClause + it }) { index ->
                 var editing by remember(index, drafts[index]) {
                     mutableStateOf(
@@ -416,12 +419,12 @@ internal fun VoiceReviewSheet(
                 val amount = typedAmounts[index] ?: committedText(drafts[index])
                 val amountResult = amountOf(amount, drafts[index])
                 var payee by remember(drafts[index].payee) { mutableStateOf(drafts[index].payee.orEmpty()) }
-                MzCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(MzSpacing.gutter), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ListCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(MizanSpace.inCard), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("${drafts[index].kind.name.lowercase().replaceFirstChar(Char::uppercase)} · ${drafts[index].currency}")
-                        drafts[index].payee?.let { Text(it, style = MzTypography.body) }
+                        drafts[index].payee?.let { Text(it, style = MizanType.body) }
                         if (showEditor) {
-                            MzInput(
+                            Field(
                                 amount,
                                 { typedAmounts[index] = it },
                                 stringResource(R.string.p13_amount),
@@ -434,7 +437,7 @@ internal fun VoiceReviewSheet(
                                 masked = hideAmounts,
                             )
                             OutlinedTextField(payee, { payee = it }, label = { Text(stringResource(R.string.p13_payee)) })
-                            MzButton(stringResource(R.string.voice_done_editing), {
+                            MizanButton(stringResource(R.string.voice_done_editing), {
                                 val minor = (amountResult as? EntryAmount.Valid)?.minor
                                 if (minor != null) {
                                     val current = drafts[index]
@@ -467,8 +470,8 @@ internal fun VoiceReviewSheet(
                         if (drafts[index].amountMinor == null) {
                             Text(
                                 stringResource(app.mizan.R.string.voice_amount_not_read),
-                                color = LocalMzTokens.current.warning,
-                                style = MzTypography.bodySmall,
+                                color = Mizan.colors.warning,
+                                style = MizanType.bodySmall,
                             )
                         }
                         Text(
@@ -483,20 +486,20 @@ internal fun VoiceReviewSheet(
                                         drafts[index].categoryId,
                                     ).orEmpty()
                                     .ifBlank { stringResource(R.string.entry_choose_category) },
-                            color = LocalMzTokens.current.textDim,
+                            color = Mizan.colors.dim,
                         )
                         if (drafts[index].incomeSplitLines.isNotEmpty()) {
                             Text(
                                 stringResource(R.string.voice_saved_default_split_destinations, drafts[index].incomeAllocations.size),
-                                color = LocalMzTokens.current.textDim,
-                                style = MzTypography.bodySmall,
+                                color = Mizan.colors.dim,
+                                style = MizanType.bodySmall,
                             )
                         }
                         if (showEditor) {
-                            Text(stringResource(R.string.p13_account), style = MzTypography.labelCaps)
-                            MzChipRow {
+                            Text(stringResource(R.string.p13_account), style = MizanType.labelCaps)
+                            ChipRow {
                                 accounts.forEach { (id, name) ->
-                                    MzChip(name, drafts[index].accountId == id, {
+                                    FilterChip(name, drafts[index].accountId == id, {
                                         onEdit(
                                             index,
                                             drafts[index].copy(
@@ -508,10 +511,10 @@ internal fun VoiceReviewSheet(
                                     })
                                 }
                             }
-                            Text(stringResource(R.string.p13_category), style = MzTypography.labelCaps)
-                            MzChipRow {
+                            Text(stringResource(R.string.p13_category), style = MizanType.labelCaps)
+                            ChipRow {
                                 categories[drafts[index].kind].orEmpty().forEach { (id, name) ->
-                                    MzChip(name, drafts[index].categoryId == id, {
+                                    FilterChip(name, drafts[index].categoryId == id, {
                                         onEdit(index, drafts[index].copy(categoryId = id))
                                     })
                                 }
@@ -527,9 +530,9 @@ internal fun VoiceReviewSheet(
                                     } else {
                                         stringResource(R.string.trade_paid_with)
                                     },
-                                    style = MzTypography.labelCaps,
+                                    style = MizanType.labelCaps,
                                 )
-                                MzChipRow {
+                                ChipRow {
                                     listOf(
                                         app.mizan.domain.ledger.PaymentType.CASH to stringResource(R.string.trade_method_cash),
                                         app.mizan.domain.ledger.PaymentType.DEBIT to stringResource(R.string.entry_debit_card),
@@ -547,7 +550,7 @@ internal fun VoiceReviewSheet(
                                                 label
                                             }
                                     }.forEach { (type, label) ->
-                                        MzChip(label, drafts[index].paymentType == type, {
+                                        FilterChip(label, drafts[index].paymentType == type, {
                                             onEdit(index, drafts[index].copy(paymentType = type))
                                         })
                                     }
@@ -560,9 +563,9 @@ internal fun VoiceReviewSheet(
                                 "●".repeat((drafts[index].confidence / 20).coerceIn(1, 5)) +
                                     "○".repeat(5 - (drafts[index].confidence / 20).coerceIn(1, 5)),
                             ),
-                            color = LocalMzTokens.current.accentText,
+                            color = Mizan.colors.accentText,
                         )
-                        MzButton(stringResource(R.string.p13_edit), { editing = true }, style = MzButtonStyle.GHOST)
+                        MizanButton(stringResource(R.string.p13_edit), { editing = true }, kind = MizanButtonKind.Ghost)
                     }
                 }
             }
@@ -583,12 +586,12 @@ internal fun VoiceReviewSheet(
                 item {
                     Text(
                         stringResource(R.string.voice_choose_destination_category_and_cash_bank),
-                        color = LocalMzTokens.current.warning,
+                        color = Mizan.colors.warning,
                     )
                 }
             }
             item {
-                MzButton(
+                MizanButton(
                     if (saving) stringResource(R.string.voice_saving) else stringResource(R.string.voice_save_all),
                     onSaveAll,
                     Modifier.fillMaxWidth(),
@@ -596,7 +599,7 @@ internal fun VoiceReviewSheet(
                         !saving && ready,
                 )
             }
-            item { MzButton(stringResource(R.string.entry_discard_confirm), onDismiss, Modifier.fillMaxWidth(), MzButtonStyle.GHOST) }
+            item { MizanButton(stringResource(R.string.entry_discard_confirm), onDismiss, Modifier.fillMaxWidth(), MizanButtonKind.Ghost) }
         }
     }
 }

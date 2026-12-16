@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import app.mizan.R
 import app.mizan.data.db.CategoryEntity
 import app.mizan.data.repository.MizanRepository
+import app.mizan.ui.v2.theme.Mizan
+import app.mizan.ui.v2.theme.MizanType
 
 @Composable
 fun V2CategoriesSetupScreen(
@@ -76,7 +78,7 @@ fun V2CategoriesSetupScreen(
             }
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.setup_selected, selected.size), Modifier.weight(1f), style = MzTypography.bodySmall)
+                    Text(stringResource(R.string.setup_selected, selected.size), Modifier.weight(1f), style = MizanType.bodySmall)
                     TextButton(onClick = { onChange(V2CategorySelection.all(categories)) }) {
                         Text(stringResource(R.string.setup_select_all))
                     }
@@ -84,10 +86,10 @@ fun V2CategoriesSetupScreen(
                 }
             }
             if (categories.isEmpty()) {
-                items(4) { MzSkeleton(Modifier.fillMaxWidth(), 80.dp) }
+                items(4) { Skeleton(Modifier.fillMaxWidth(), 80.dp) }
             } else if (roots.isEmpty()) {
                 item {
-                    MzEmptyState(
+                    EmptyState(
                         stringResource(R.string.setup_no_categories),
                         stringResource(R.string.setup_no_categories_description),
                         stringResource(R.string.setup_clear),
@@ -104,7 +106,7 @@ fun V2CategoriesSetupScreen(
                         members.any { it in selected } -> ToggleableState.Indeterminate
                         else -> ToggleableState.Off
                     }
-                MzCard(Modifier.fillMaxWidth()) {
+                ListCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             TriStateCheckbox(
@@ -112,14 +114,14 @@ fun V2CategoriesSetupScreen(
                                 onClick = { onChange(V2CategorySelection.toggleBranch(parent.id, selected, categories)) },
                                 enabled = parent.id != MizanRepository.UNCATEGORIZED_ID,
                             )
-                            MzIcon(parent.icon, parent.name, tint = LocalMzTokens.current.champagne)
+                            MzIcon(parent.icon, parent.name, tint = Mizan.colors.primary)
                             Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                                Text(parent.name, style = MzTypography.body)
+                                Text(parent.name, style = MizanType.body)
                                 if (children.isNotEmpty()) {
                                     Text(
                                         stringResource(R.string.setup_child_count, children.count { it.id in selected }, children.size),
-                                        style = MzTypography.bodySmall,
-                                        color = LocalMzTokens.current.textDim,
+                                        style = MizanType.bodySmall,
+                                        color = Mizan.colors.dim,
                                     )
                                 }
                             }
@@ -132,7 +134,7 @@ fun V2CategoriesSetupScreen(
                         if (parent.id in expanded || query.isNotBlank()) {
                             children.forEach { child ->
                                 Row(Modifier.padding(start = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(child.name, Modifier.weight(1f), style = MzTypography.bodySmall)
+                                    Text(child.name, Modifier.weight(1f), style = MizanType.bodySmall)
                                     Checkbox(
                                         child.id in selected,
                                         { onChange(V2CategorySelection.toggleLeaf(child.id, selected, categories)) },

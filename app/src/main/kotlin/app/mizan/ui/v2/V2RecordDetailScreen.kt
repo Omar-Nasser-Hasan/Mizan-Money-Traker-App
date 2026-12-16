@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -45,6 +44,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.mizan.R
 import app.mizan.data.db.RecordRow
 import app.mizan.data.repository.MizanRepository
+import app.mizan.ui.v2.theme.Mizan
+import app.mizan.ui.v2.theme.MizanSpace
+import app.mizan.ui.v2.theme.MizanType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -81,7 +83,7 @@ fun V2RecordDetailScreen(
         }
     val first = rows.firstOrNull()
     if (first == null) {
-        MzEmptyState(
+        EmptyState(
             title = stringResource(R.string.record_record_unavailable),
             description = stringResource(R.string.record_this_record_may_have_been_deleted),
             actionLabel = stringResource(R.string.setup_back),
@@ -122,29 +124,29 @@ fun V2RecordDetailScreen(
         }
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(horizontal = MzSpacing.sideMargin),
-            verticalArrangement = Arrangement.spacedBy(MzSpacing.gutter),
+            modifier = Modifier.fillMaxSize().padding(horizontal = MizanSpace.screen),
+            verticalArrangement = Arrangement.spacedBy(MizanSpace.inCard),
         ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 8.dp)) {
-                    Text(first.categoryName ?: first.payeeName ?: kindTitle, style = MzTypography.title)
+                    Text(first.categoryName ?: first.payeeName ?: kindTitle, style = MizanType.section)
                     Text(
                         "$kindTitle · ${first.bookedDate} · ${first.status.lowercase()}",
-                        color = LocalMzTokens.current.textDim,
-                        style = MzTypography.bodySmall,
+                        color = Mizan.colors.dim,
+                        style = MizanType.bodySmall,
                     )
-                    if (first.status == "UNCLEARED") MzChip(stringResource(R.string.record_uncleared), true, {})
+                    if (first.status == "UNCLEARED") FilterChip(stringResource(R.string.record_uncleared), true, {})
                     if (first.kind.startsWith("ASSET_") ||
                         first.kind == "INVESTMENT"
                     ) {
-                        MzChip(stringResource(R.string.home_invested), true, {})
+                        FilterChip(stringResource(R.string.home_invested), true, {})
                     }
                     AmountText(
                         headlineAmount,
                         headlineCurrency,
                         kindAmountStyle(first),
                         hideAmounts,
-                        textStyle = MzTypography.hero,
+                        textStyle = MizanType.amountHero,
                         showCurrency = true,
                     )
                 }
@@ -155,23 +157,23 @@ fun V2RecordDetailScreen(
                     val received = rows.firstOrNull { it.amountMinor > 0 }
                     if (sent != null && received != null) {
                         val rate = impliedRate(sent, received)
-                        MzCard(Modifier.fillMaxWidth().clickable(onClick = editRecord)) {
-                            Column(Modifier.padding(MzSpacing.gutter), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(stringResource(R.string.record_from, sent.accountName), style = MzTypography.body)
+                        ListCard(Modifier.fillMaxWidth().clickable(onClick = editRecord)) {
+                            Column(Modifier.padding(MizanSpace.inCard), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(stringResource(R.string.record_from, sent.accountName), style = MizanType.body)
                                 AmountText(sent.amountMinor, sent.currency, AmountStyle.TRANSFER, hideAmounts)
-                                Text(stringResource(R.string.record_to, received.accountName), style = MzTypography.body)
+                                Text(stringResource(R.string.record_to, received.accountName), style = MizanType.body)
                                 AmountText(received.amountMinor, received.currency, AmountStyle.TRANSFER, hideAmounts)
                                 Text(
                                     stringResource(R.string.record_implied_rate_1, sent.currency, rate, received.currency),
-                                    color = LocalMzTokens.current.textDim,
-                                    style = MzTypography.bodySmall,
+                                    color = Mizan.colors.dim,
+                                    style = MizanType.bodySmall,
                                 )
                             }
                         }
                     }
                 }
             } else if (first.kind == "INCOME" && rows.size > 1) {
-                item { Text(stringResource(R.string.record_income_allocations), style = MzTypography.labelCaps) }
+                item { Text(stringResource(R.string.record_income_allocations), style = MizanType.labelCaps) }
                 items(
                     rows,
                     key = RecordRow::entryId,
@@ -203,26 +205,26 @@ fun V2RecordDetailScreen(
             }
             first.note.takeIf(String::isNotBlank)?.let { note ->
                 item {
-                    MzCard(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(MzSpacing.gutter)) {
-                            Text(stringResource(R.string.p13_note), style = MzTypography.labelCaps)
-                            Text(note, style = MzTypography.body)
+                    ListCard(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(MizanSpace.inCard)) {
+                            Text(stringResource(R.string.p13_note), style = MizanType.labelCaps)
+                            Text(note, style = MizanType.body)
                         }
                     }
                 }
             }
             first.labels.takeIf(String::isNotBlank)?.let { labels ->
-                item { Text(stringResource(R.string.record_labels, labels.replace('|', '·')), style = MzTypography.bodySmall) }
+                item { Text(stringResource(R.string.record_labels, labels.replace('|', '·')), style = MizanType.bodySmall) }
             }
             item {
-                Text(stringResource(R.string.record_attachments), style = MzTypography.labelCaps)
+                Text(stringResource(R.string.record_attachments), style = MizanType.labelCaps)
                 val attachments = first.attachments.split('|').filter(String::isNotBlank)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
                     items(attachments, key = { it }) { uri ->
                         RecordAttachment(uri, Modifier.size(96.dp).clickable { zoomedUri = uri })
                     }
                     item {
-                        MzChip(stringResource(R.string.record_add_receipt), false, {
+                        FilterChip(stringResource(R.string.record_add_receipt), false, {
                             launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                         })
                     }
@@ -239,28 +241,28 @@ fun V2RecordDetailScreen(
                                         lot
                                 }
                             }
-                    MzCard(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(MzSpacing.gutter), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(stringResource(R.string.record_link_title), style = MzTypography.title)
+                    ListCard(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(MizanSpace.inCard), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(stringResource(R.string.record_link_title), style = MizanType.section)
                             Text(
                                 stringResource(R.string.record_link_help),
-                                style = MzTypography.bodySmall,
-                                color = LocalMzTokens.current.textDim,
+                                style = MizanType.bodySmall,
+                                color = Mizan.colors.dim,
                             )
                             if (matchingLots.isEmpty()) {
-                                Text(stringResource(R.string.record_link_no_lots, first.currency), style = MzTypography.bodySmall)
+                                Text(stringResource(R.string.record_link_no_lots, first.currency), style = MizanType.bodySmall)
                             } else {
                                 matchingLots.forEach { (asset, lot) ->
-                                    MzChip(
+                                    FilterChip(
                                         lotLabel(asset, lot, hideAmounts),
                                         selectedAssetTransactionId == lot.id,
                                         { selectedAssetTransactionId = lot.id },
                                     )
                                 }
-                                MzButton(
+                                MizanButton(
                                     stringResource(if (linking) R.string.record_link_busy else R.string.record_link_action),
                                     onClick = {
-                                        val lotId = selectedAssetTransactionId ?: return@MzButton
+                                        val lotId = selectedAssetTransactionId ?: return@MizanButton
                                         linking = true
                                         scope.launch {
                                             runCatching { repository.linkInvestmentRecordsToLot(lotId, setOf(transactionId)) }
@@ -270,7 +272,7 @@ fun V2RecordDetailScreen(
                                         }
                                     },
                                     Modifier.fillMaxWidth(),
-                                    MzButtonStyle.SECONDARY,
+                                    MizanButtonKind.Secondary,
                                     enabled = !linking,
                                 )
                             }
@@ -281,22 +283,22 @@ fun V2RecordDetailScreen(
             item {
                 if (first.kind == "INVESTMENT" && first.assetTxnId != null) {
                     val linkedAsset = linkedLot?.let { lot -> assets.firstOrNull { it.id == lot.assetId } }
-                    MzCard(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(MzSpacing.gutter), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(stringResource(R.string.investment_unlink_title), style = MzTypography.title)
+                    ListCard(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(MizanSpace.inCard), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(stringResource(R.string.investment_unlink_title), style = MizanType.section)
                             if (linkedLot != null && linkedAsset != null) {
-                                Text(lotLabel(linkedAsset, linkedLot, hideAmounts), style = MzTypography.body)
+                                Text(lotLabel(linkedAsset, linkedLot, hideAmounts), style = MizanType.body)
                             }
                             Text(
                                 stringResource(R.string.investment_unlink_help),
-                                style = MzTypography.bodySmall,
-                                color = LocalMzTokens.current.textDim,
+                                style = MizanType.bodySmall,
+                                color = Mizan.colors.dim,
                             )
-                            MzButton(
+                            MizanButton(
                                 stringResource(R.string.investment_unlink_action),
                                 { confirmUnlink = true },
                                 Modifier.fillMaxWidth(),
-                                MzButtonStyle.SECONDARY,
+                                MizanButtonKind.Secondary,
                             )
                         }
                     }
@@ -304,11 +306,11 @@ fun V2RecordDetailScreen(
             }
             item {
                 if (first.status == "RECONCILED" && !confirmReconciledEdit) {
-                    MzButton(stringResource(R.string.record_edit_reconciled_record), {
+                    MizanButton(stringResource(R.string.record_edit_reconciled_record), {
                         confirmReconciledEdit = true
-                    }, Modifier.fillMaxWidth(), MzButtonStyle.SECONDARY)
+                    }, Modifier.fillMaxWidth(), MizanButtonKind.Secondary)
                 } else {
-                    MzButton(
+                    MizanButton(
                         if (first.status ==
                             "RECONCILED"
                         ) {
@@ -323,7 +325,7 @@ fun V2RecordDetailScreen(
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MzButton(stringResource(R.string.record_duplicate_record), {
+                    MizanButton(stringResource(R.string.record_duplicate_record), {
                         scope.launch {
                             if (first.debtId != null || first.assetTxnId != null) {
                                 snackbar.showSnackbar(linkedDuplicateBlocked)
@@ -331,8 +333,8 @@ fun V2RecordDetailScreen(
                                 repository.duplicateRecord(transactionId)?.let(onDuplicated)
                             }
                         }
-                    }, Modifier.weight(1f), MzButtonStyle.SECONDARY)
-                    MzButton(stringResource(R.string.record_delete), {
+                    }, Modifier.weight(1f), MizanButtonKind.Secondary)
+                    MizanButton(stringResource(R.string.record_delete), {
                         scope.launch {
                             val refused = runCatching { repository.deleteRecord(transactionId) }.exceptionOrNull()
                             if (refused != null) {
@@ -352,20 +354,20 @@ fun V2RecordDetailScreen(
                                 onBack()
                             }
                         }
-                    }, Modifier.weight(1f), MzButtonStyle.SECONDARY)
+                    }, Modifier.weight(1f), MizanButtonKind.Secondary)
                 }
             }
             if (confirmReconciledEdit) {
                 item {
                     Text(
                         stringResource(R.string.record_this_record_is_reconciled_confirming_will),
-                        color = LocalMzTokens.current.warning,
-                        style = MzTypography.bodySmall,
+                        color = Mizan.colors.warning,
+                        style = MizanType.bodySmall,
                     )
                 }
             }
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+        UndoSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
     if (confirmUnlink) {
         AlertDialog(
@@ -422,16 +424,16 @@ private fun RecordLeg(
     onEdit: () -> Unit,
 ) {
     val style = if (row.kind == "TRANSFER") AmountStyle.TRANSFER else kindAmountStyle(row)
-    MzCard(Modifier.fillMaxWidth().clickable(onClick = onEdit)) {
-        Column(Modifier.padding(MzSpacing.gutter), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(row.accountName, style = MzTypography.body)
+    ListCard(Modifier.fillMaxWidth().clickable(onClick = onEdit)) {
+        Column(Modifier.padding(MizanSpace.inCard), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(row.accountName, style = MizanType.body)
             AmountText(row.amountMinor, row.currency, style, hideAmounts, showCurrency = row.currency != "EGP")
             Text(
                 stringResource(R.string.record_booked_at_egp_per_unit, row.rateToBase),
-                color = LocalMzTokens.current.textDim,
-                style = MzTypography.bodySmall,
+                color = Mizan.colors.dim,
+                style = MizanType.bodySmall,
             )
-            tag?.let { MzChip(it, true, {}) }
+            tag?.let { FilterChip(it, true, {}) }
         }
     }
 }
@@ -458,8 +460,8 @@ private fun RecordAttachment(
             contentScale = ContentScale.Crop,
         )
     } else {
-        MzCard(modifier) {
-            Text(stringResource(R.string.record_receipt), modifier = Modifier.padding(12.dp), color = LocalMzTokens.current.textDim)
+        ListCard(modifier) {
+            Text(stringResource(R.string.record_receipt), modifier = Modifier.padding(12.dp), color = Mizan.colors.dim)
         }
     }
 }

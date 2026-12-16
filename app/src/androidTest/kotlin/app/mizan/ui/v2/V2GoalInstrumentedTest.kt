@@ -18,6 +18,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.mizan.data.db.GoalContributionEntity
 import app.mizan.data.db.GoalEntity
 import app.mizan.di.RepositoryEntryPoint
+import app.mizan.ui.v2.theme.MizanTheme
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking

@@ -26,6 +26,9 @@ import app.mizan.domain.ledger.reconciledByDefault
 import app.mizan.domain.money.MoneyMath
 import app.mizan.domain.plan.CreditCardBalance
 import app.mizan.domain.plan.CreditMath
+import app.mizan.ui.v2.theme.Mizan
+import app.mizan.ui.v2.theme.MizanSpace
+import app.mizan.ui.v2.theme.MizanType
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -139,36 +142,36 @@ fun V2AccountDetailScreen(
     val peakUtil = CreditMath.maximumUtilization(dailyUtil) ?: currentUtil
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = MzSpacing.sideMargin, vertical = 12.dp),
+        contentPadding = PaddingValues(horizontal = MizanSpace.screen, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "hero") {
-            MzCard(Modifier.fillMaxWidth()) {
+            ListCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(account?.name ?: stringResource(R.string.p13_account), style = MzTypography.title)
+                    Text(account?.name ?: stringResource(R.string.p13_account), style = MizanType.section)
                     Text(
                         if (card) stringResource(R.string.account_amount_owed) else stringResource(R.string.account_total_at_today_s_rates),
-                        style = MzTypography.bodySmall,
-                        color = LocalMzTokens.current.textDim,
+                        style = MizanType.bodySmall,
+                        color = Mizan.colors.dim,
                     )
                     AmountText(
                         if (card) (-totalEgp).coerceAtLeast(0L) else totalEgp,
                         "EGP",
                         hideAmounts = hideAmounts,
-                        textStyle = MzTypography.hero,
+                        textStyle = MizanType.amountHero,
                     )
                     if (card) {
                         val limit = account?.creditLimitMinor ?: 0L
                         val utilization = CreditMath.perCardUtilization(CreditCardBalance(limit, totalEgp)) ?: 0L
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(R.string.account_limit), style = MzTypography.bodySmall)
-                            AmountText(limit, "EGP", hideAmounts = hideAmounts, textStyle = MzTypography.bodySmall)
-                            Text(stringResource(R.string.account_available), style = MzTypography.bodySmall)
+                            Text(stringResource(R.string.account_limit), style = MizanType.bodySmall)
+                            AmountText(limit, "EGP", hideAmounts = hideAmounts, textStyle = MizanType.bodySmall)
+                            Text(stringResource(R.string.account_available), style = MizanType.bodySmall)
                             AmountText(
                                 (limit + totalEgp).coerceAtLeast(0L),
                                 "EGP",
                                 hideAmounts = hideAmounts,
-                                textStyle = MzTypography.bodySmall,
+                                textStyle = MizanType.bodySmall,
                             )
                         }
                         Text(
@@ -181,7 +184,7 @@ fun V2AccountDetailScreen(
                                     (peakUtil ?: utilization) / 100,
                                 )
                             },
-                            style = MzTypography.bodySmall,
+                            style = MizanType.bodySmall,
                         )
                         Text(
                             if (dueIn != null) {
@@ -194,14 +197,14 @@ fun V2AccountDetailScreen(
                             } else {
                                 stringResource(R.string.account_statement_days, account?.statementDay ?: "—", account?.dueDay ?: "—")
                             },
-                            style = MzTypography.bodySmall,
+                            style = MizanType.bodySmall,
                         )
                     }
                 }
             }
         }
         item(key = "trend") {
-            MzCard(Modifier.fillMaxWidth()) {
+            ListCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         if (card) {
@@ -211,7 +214,7 @@ fun V2AccountDetailScreen(
                         } else {
                             stringResource(R.string.account_balance_last_30_days)
                         },
-                        style = MzTypography.title,
+                        style = MizanType.section,
                     )
                     MzLineChart(
                         trendValues,
@@ -228,8 +231,8 @@ fun V2AccountDetailScreen(
                         } else {
                             stringResource(R.string.account_30_day_change_2, changePct)
                         },
-                        style = MzTypography.bodySmall,
-                        color = LocalMzTokens.current.textDim,
+                        style = MizanType.bodySmall,
+                        color = Mizan.colors.dim,
                     )
                 }
             }
@@ -237,18 +240,18 @@ fun V2AccountDetailScreen(
         item(key = "bucket_heading") {
             Text(
                 if (card) stringResource(R.string.account_card_buckets) else stringResource(R.string.account_currencies),
-                style = MzTypography.title,
+                style = MizanType.section,
             )
         }
         items(balances, key = { it.first.currency }) { (bucket, minor) ->
             val rate = fx.firstOrNull { it.currency == bucket.currency }
-            MzListRow(
+            ListRow(
                 iconName = "currency_exchange",
                 iconDescription = bucket.currency,
                 title = bucket.currency,
                 subtitle =
                     if (hideAmounts) {
-                        "••••••"
+                        HIDDEN_AMOUNT
                     } else {
                         "${formatAccountMinor(
                             minor,
@@ -272,37 +275,46 @@ fun V2AccountDetailScreen(
                             } else {
                                 stringResource(R.string.account_unavailable)
                             },
-                        style = MzTypography.bodySmall,
-                        color = LocalMzTokens.current.textDim,
+                        style = MizanType.bodySmall,
+                        color = Mizan.colors.dim,
                     )
                 },
             )
         }
         item(key = "actions") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MzButton(stringResource(R.string.account_fix_balance), { fixOpen = true }, Modifier.weight(1f), MzButtonStyle.SECONDARY)
-                MzButton(stringResource(R.string.p13_edit), { onNavigate(V2Route.EditAccount(accountId)) }, Modifier.weight(1f))
+                MizanButton(
+                    stringResource(R.string.account_fix_balance),
+                    { fixOpen = true },
+                    Modifier.weight(1f),
+                    MizanButtonKind.Secondary,
+                )
+                MizanButton(stringResource(R.string.p13_edit), { onNavigate(V2Route.EditAccount(accountId)) }, Modifier.weight(1f))
             }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MzButton(
+                MizanButton(
                     stringResource(R.string.account_see_all),
                     { onNavigate(V2Route.Records) },
                     Modifier.weight(1f),
-                    MzButtonStyle.SECONDARY,
+                    MizanButtonKind.Secondary,
                 )
                 if (card) {
-                    MzButton(stringResource(R.string.account_pay_card), { onNavigate(V2Route.CardPayment(accountId)) }, Modifier.weight(1f))
+                    MizanButton(
+                        stringResource(R.string.account_pay_card),
+                        { onNavigate(V2Route.CardPayment(accountId)) },
+                        Modifier.weight(1f),
+                    )
                 } else {
-                    MzButton(stringResource(R.string.ui_add_record), { onNavigate(V2Route.ExpenseEntry) }, Modifier.weight(1f))
+                    MizanButton(stringResource(R.string.ui_add_record), { onNavigate(V2Route.ExpenseEntry) }, Modifier.weight(1f))
                 }
             }
         }
-        item(key = "recent_heading") { Text(stringResource(R.string.account_recent_records), style = MzTypography.title) }
+        item(key = "recent_heading") { Text(stringResource(R.string.account_recent_records), style = MizanType.section) }
         items(accountRecords, key = {
             it.id
         }) { row ->
-            MzListRow(
+            ListRow(
                 iconName = "receipt_long",
                 iconDescription = row.kind,
                 title =
@@ -342,38 +354,38 @@ fun V2WealthAccountsScreen(
     val rows by remember(repository) { repository.observeAllAccountBalances() }.collectAsStateWithLifecycle(emptyList())
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(MzSpacing.sideMargin, 12.dp),
+        contentPadding = PaddingValues(MizanSpace.screen, 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { Text(stringResource(R.string.ui_wealth), style = MzTypography.title) }
-        item { Text(stringResource(R.string.account_accounts), style = MzTypography.bodySmall, color = LocalMzTokens.current.textDim) }
+        item { Text(stringResource(R.string.ui_wealth), style = MizanType.section) }
+        item { Text(stringResource(R.string.account_accounts), style = MizanType.bodySmall, color = Mizan.colors.dim) }
         items(accounts, key = { it.id }) { account ->
             val accountRows = rows.filter { it.accountId == account.id }
             val current = accountRows.sumOf { it.currentEgpMinor ?: 0L }
-            MzCard(Modifier.fillMaxWidth().clickable { onOpenAccount(account.id) }) {
+            ListCard(Modifier.fillMaxWidth().clickable { onOpenAccount(account.id) }) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(account.name, style = MzTypography.title)
+                        Text(account.name, style = MizanType.section)
                         AmountText(current, "EGP", hideAmounts = hideAmounts)
                     }
                     accountRows.forEach { row ->
                         val amount = row.balanceMinor
                         val value = row.currentEgpMinor
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(row.currency, style = MzTypography.bodySmall)
-                            AmountText(amount, row.currency, hideAmounts = hideAmounts, textStyle = MzTypography.bodySmall)
+                            Text(row.currency, style = MizanType.bodySmall)
+                            AmountText(amount, row.currency, hideAmounts = hideAmounts, textStyle = MizanType.bodySmall)
                             if (value == null) {
                                 Text(
                                     stringResource(R.string.no_rate),
-                                    style = MzTypography.bodySmall,
-                                    color = LocalMzTokens.current.warning,
+                                    style = MizanType.bodySmall,
+                                    color = Mizan.colors.warning,
                                 )
                             } else {
-                                AmountText(value, "EGP", hideAmounts = hideAmounts, textStyle = MzTypography.bodySmall)
+                                AmountText(value, "EGP", hideAmounts = hideAmounts, textStyle = MizanType.bodySmall)
                             }
                         }
                     }
@@ -404,11 +416,11 @@ private fun FixBalanceSheet(
     var actual by remember { mutableStateOf("") }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.account_fix_balance), style = MzTypography.title)
+            Text(stringResource(R.string.account_fix_balance), style = MizanType.section)
             balances.forEach { (bucket, balance) ->
-                MzChip(
+                FilterChip(
                     "${bucket.currency} · ${if (hideAmounts) {
-                        "••••••"
+                        HIDDEN_AMOUNT
                     } else {
                         formatAccountMinor(
                             balance,
@@ -431,7 +443,7 @@ private fun FixBalanceSheet(
                     ?.setScale(0, java.math.RoundingMode.HALF_UP)
                     ?.longValueExact()
                     ?.minus(current)
-            MzButton(
+            MizanButton(
                 stringResource(R.string.account_save_adjustment),
                 { delta?.let { onSave(currency, it) } },
                 Modifier.fillMaxWidth(),
@@ -497,7 +509,7 @@ fun V2AccountForm(
         Column(Modifier.fillMaxSize()) {
             LazyColumn(
                 Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(MzSpacing.sideMargin),
+                contentPadding = PaddingValues(MizanSpace.screen),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item {
@@ -509,7 +521,7 @@ fun V2AccountForm(
                         } else {
                             stringResource(R.string.account_edit_account)
                         },
-                        style = MzTypography.title,
+                        style = MizanType.section,
                     )
                 }
                 item {
@@ -520,13 +532,13 @@ fun V2AccountForm(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                item { Text(stringResource(R.string.account_type), style = MzTypography.bodySmall) }
+                item { Text(stringResource(R.string.account_type), style = MizanType.bodySmall) }
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         accountTypes.chunked(3).forEach { row ->
-                            MzChipRow {
+                            ChipRow {
                                 row.forEach { value ->
-                                    MzChip(
+                                    FilterChip(
                                         value.replace('_', ' '),
                                         type == value,
                                         { type = value },
@@ -536,7 +548,7 @@ fun V2AccountForm(
                         }
                     }
                 }
-                item { Text(stringResource(R.string.account_color), style = MzTypography.bodySmall) }
+                item { Text(stringResource(R.string.account_color), style = MizanType.bodySmall) }
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         accountPalette.take(6).forEach { swatch ->
@@ -548,7 +560,7 @@ fun V2AccountForm(
                                         if (color ==
                                             swatch
                                         ) {
-                                            Modifier.border(2.dp, LocalMzTokens.current.champagne, CircleShape)
+                                            Modifier.border(2.dp, Mizan.colors.primary, CircleShape)
                                         } else {
                                             Modifier
                                         },
@@ -568,7 +580,7 @@ fun V2AccountForm(
                                         if (color ==
                                             swatch
                                         ) {
-                                            Modifier.border(2.dp, LocalMzTokens.current.champagne, CircleShape)
+                                            Modifier.border(2.dp, Mizan.colors.primary, CircleShape)
                                         } else {
                                             Modifier
                                         },
@@ -577,7 +589,7 @@ fun V2AccountForm(
                         }
                     }
                 }
-                item { Text(stringResource(R.string.account_icon_emblem), style = MzTypography.bodySmall) }
+                item { Text(stringResource(R.string.account_icon_emblem), style = MizanType.bodySmall) }
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(
@@ -597,9 +609,9 @@ fun V2AccountForm(
                                             if (icon ==
                                                 emblem
                                             ) {
-                                                LocalMzTokens.current.champagne
+                                                Mizan.colors.primary
                                             } else {
-                                                LocalMzTokens.current.raisedSurface
+                                                Mizan.colors.raised
                                             },
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
@@ -610,9 +622,9 @@ fun V2AccountForm(
                                                     if (icon ==
                                                         emblem
                                                     ) {
-                                                        LocalMzTokens.current.onChampagne
+                                                        Mizan.colors.onPrimary
                                                     } else {
-                                                        LocalMzTokens.current.textDim
+                                                        Mizan.colors.dim
                                                     },
                                             )
                                         }
@@ -632,11 +644,11 @@ fun V2AccountForm(
                     }
                 }
                 item {
-                    MzButton(
+                    MizanButton(
                         stringResource(R.string.account_add_currency),
                         { showCurrencySheet = true },
                         Modifier.fillMaxWidth(),
-                        MzButtonStyle.SECONDARY,
+                        MizanButtonKind.Secondary,
                     )
                 }
                 item {
@@ -647,9 +659,9 @@ fun V2AccountForm(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                item { MzToggle(include, { include = it }, stringResource(R.string.account_include_in_totals), Modifier.fillMaxWidth()) }
+                item { Toggle(include, { include = it }, stringResource(R.string.account_include_in_totals), Modifier.fillMaxWidth()) }
                 item {
-                    MzToggle(
+                    Toggle(
                         reconciliationChoice
                             ?: (include && reconciledByDefault(type)),
                         { reconciliationChoice = it },
@@ -660,8 +672,8 @@ fun V2AccountForm(
                 item {
                     Text(
                         stringResource(app.mizan.R.string.account_source_reconciliation_help),
-                        style = MzTypography.labelCaps,
-                        color = LocalMzTokens.current.textDim,
+                        style = MizanType.labelCaps,
+                        color = Mizan.colors.dim,
                     )
                 }
                 if (type == "CREDIT_CARD") {
@@ -709,8 +721,8 @@ fun V2AccountForm(
                     }
                 }
             }
-            MzActionBar {
-                MzButton(
+            FormActionBar {
+                MizanButton(
                     stringResource(R.string.account_save_account),
                     {
                         scope.launch {
@@ -769,14 +781,14 @@ fun V2AccountForm(
                 )
             }
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+        UndoSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
     if (showCurrencySheet) {
         ModalBottomSheet(onDismissRequest = { showCurrencySheet = false }) {
             LazyColumn(contentPadding = PaddingValues(20.dp)) {
-                item { Text(stringResource(R.string.account_add_currency), style = MzTypography.title) }
+                item { Text(stringResource(R.string.account_add_currency), style = MizanType.section) }
                 items(enabled.filter { it.code !in bucketAmounts }, key = CurrencyEntity::code) { currency ->
-                    MzListRow(
+                    ListRow(
                         "currency_exchange",
                         currency.code,
                         currency.code,

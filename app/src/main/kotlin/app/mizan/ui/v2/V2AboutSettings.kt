@@ -23,6 +23,8 @@ import app.mizan.BuildConfig
 import app.mizan.R
 import app.mizan.data.backup.LocalCrashLog
 import app.mizan.data.repository.MizanRepository
+import app.mizan.ui.v2.theme.Mizan
+import app.mizan.ui.v2.theme.MizanType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -35,17 +37,17 @@ fun V2AboutScreen(repository: MizanRepository) {
     var error by remember { mutableStateOf(false) }
     V2SettingsList {
         item {
-            MzCard {
+            ListCard {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(stringResource(R.string.p13_version, BuildConfig.VERSION_NAME), style = MzTypography.title)
+                    Text(stringResource(R.string.p13_version, BuildConfig.VERSION_NAME), style = MizanType.section)
                     Text(stringResource(R.string.p13_privacy))
                 }
             }
         }
         item {
-            MzCard {
+            ListCard {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(stringResource(R.string.p13_licenses), style = MzTypography.title)
+                    Text(stringResource(R.string.p13_licenses), style = MizanType.section)
                     Text(stringResource(R.string.p13_font_license))
                     V2SettingRow("open_in_new", "ExchangeRate-API") {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.exchangerate-api.com")))
@@ -57,10 +59,10 @@ fun V2AboutScreen(repository: MizanRepository) {
             }
         }
         item {
-            MzCard {
+            ListCard {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(stringResource(R.string.p13_log_note))
-                    MzButton(stringResource(R.string.p13_export_log), {
+                    MizanButton(stringResource(R.string.p13_export_log), {
                         scope.launch {
                             error =
                                 runCatching {
@@ -79,6 +81,6 @@ fun V2AboutScreen(repository: MizanRepository) {
                 }
             }
         }
-        if (error) item { Text(stringResource(R.string.p13_error), color = LocalMzTokens.current.expense) }
+        if (error) item { Text(stringResource(R.string.p13_error), color = Mizan.colors.expense) }
     }
 }

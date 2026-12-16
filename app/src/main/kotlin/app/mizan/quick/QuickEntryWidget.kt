@@ -119,4 +119,4 @@ internal fun widgetAmountText(
     minor: Long,
     currency: String,
     hideAmounts: Boolean,
-): String = formatMizanAmount(minor, currency, AmountStyle.NEUTRAL, hideAmounts)
+): String = if (hideAmounts) "$currency ••••••" else formatMizanAmount(minor, currency, AmountStyle.NEUTRAL, false)

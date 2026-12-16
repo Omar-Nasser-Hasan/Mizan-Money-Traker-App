@@ -19,10 +19,12 @@ import app.mizan.data.repository.MizanRepository
 import app.mizan.quick.EXTRA_QUICK_ACTION
 import app.mizan.security.AppLock
 import app.mizan.security.StartupSettings
-import app.mizan.ui.v2.LocalMzTokens
-import app.mizan.ui.v2.MzSkeleton
+import app.mizan.ui.v2.Skeleton
 import app.mizan.ui.v2.V2OnboardingFlow
 import app.mizan.ui.v2.V2PrivacyGate
+import app.mizan.ui.v2.theme.Mizan
+import app.mizan.ui.v2.theme.MizanTheme
+import app.mizan.ui.v2.theme.MizanThemeMode
 import app.mizan.ui.v2.v2MizanApp
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -62,7 +64,7 @@ class MainActivity : FragmentActivity() {
             )
             val appearance = preferences[app.mizan.data.settings.SettingText.APPEARANCE]
             val themeMode =
-                app.mizan.ui.v2.MizanThemeMode
+                MizanThemeMode
                     .valueOf(appearance)
             val restoring by repository.restoreInProgress.collectAsStateWithLifecycle()
             val settings by startup.collectAsStateWithLifecycle()
@@ -70,9 +72,9 @@ class MainActivity : FragmentActivity() {
             val message by appLock.message.collectAsStateWithLifecycle()
             val prompting by appLock.prompting.collectAsStateWithLifecycle()
             val savedContent = rememberSaveableStateHolder()
-            app.mizan.ui.v2.MizanTheme(themeMode) {
+            MizanTheme(themeMode) {
                 if (settings == null || !lock.loaded) {
-                    Box(Modifier.fillMaxSize().background(LocalMzTokens.current.canvas)) { MzSkeleton() }
+                    Box(Modifier.fillMaxSize().background(Mizan.colors.bg)) { Skeleton() }
                 } else {
                     V2PrivacyGate(
                         lock.blocksShell,
@@ -101,7 +103,7 @@ class MainActivity : FragmentActivity() {
                                 }
                             }
                             // Keep in-flight pickers alive during the grace period while Recents sees an opaque curtain.
-                            if (!lock.foreground || restoring) Box(Modifier.fillMaxSize().background(LocalMzTokens.current.canvas))
+                            if (!lock.foreground || restoring) Box(Modifier.fillMaxSize().background(Mizan.colors.bg))
                         }
                     }
                 }

@@ -27,6 +27,9 @@ import app.mizan.R
 import app.mizan.data.db.AccountEntity
 import app.mizan.data.db.InboxDraftEntity
 import app.mizan.data.repository.MizanRepository
+import app.mizan.ui.v2.theme.Mizan
+import app.mizan.ui.v2.theme.MizanSpace
+import app.mizan.ui.v2.theme.MizanType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -57,7 +60,7 @@ fun V2InboxScreen(
             }
     }
     if (drafts.isEmpty()) {
-        MzEmptyState(
+        EmptyState(
             stringResource(R.string.inbox_inbox_is_clear),
             stringResource(R.string.inbox_sms_and_notification_drafts_appear_here),
             stringResource(R.string.setup_back),
@@ -67,13 +70,13 @@ fun V2InboxScreen(
         return
     }
     LazyColumn(
-        Modifier.fillMaxSize().padding(horizontal = MzSpacing.sideMargin),
-        verticalArrangement = Arrangement.spacedBy(MzSpacing.gutter),
+        Modifier.fillMaxSize().padding(horizontal = MizanSpace.screen),
+        verticalArrangement = Arrangement.spacedBy(MizanSpace.inCard),
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(R.string.inbox_inbox), style = MzTypography.title)
-                Text(stringResource(R.string.inbox_review_each_draft_before_it_reaches), color = LocalMzTokens.current.textDim)
+                Text(stringResource(R.string.inbox_inbox), style = MizanType.section)
+                Text(stringResource(R.string.inbox_review_each_draft_before_it_reaches), color = Mizan.colors.dim)
             }
         }
         items(drafts, key = InboxDraftEntity::id) { draft ->
@@ -107,15 +110,15 @@ internal fun InboxDraftCard(
     onEdit: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    MzCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(MzSpacing.gutter), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+    ListCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(MizanSpace.inCard), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(draft.merchant ?: draft.kind.lowercase().replaceFirstChar(Char::uppercase), style = MzTypography.title)
+                Text(draft.merchant ?: draft.kind.lowercase().replaceFirstChar(Char::uppercase), style = MizanType.section)
                 if (possibleDuplicate) {
                     Text(
                         stringResource(R.string.inbox_possible_duplicate),
-                        color = LocalMzTokens.current.expense,
-                        style = MzTypography.bodySmall,
+                        color = Mizan.colors.expense,
+                        style = MizanType.bodySmall,
                     )
                 }
             }
@@ -134,20 +137,20 @@ internal fun InboxDraftCard(
                     hideAmounts,
                 )
             } else {
-                Text(stringResource(R.string.amount_not_read), color = LocalMzTokens.current.warning, style = MzTypography.title)
+                Text(stringResource(R.string.amount_not_read), color = Mizan.colors.warning, style = MizanType.section)
             }
             val occurred = Instant.ofEpochMilli(draft.occurredAt).atZone(java.time.ZoneId.of("Africa/Cairo"))
             Text(
                 "${draft.source} · ${draft.sender} · ${occurred.toLocalDate()} ${occurred.toLocalTime().withSecond(0).withNano(0)}",
-                style = MzTypography.bodySmall,
+                style = MizanType.bodySmall,
             )
             Text(
                 stringResource(R.string.inbox_suggested_category, suggestedCategory ?: stringResource(R.string.inbox_choose_in_entry)),
-                style = MzTypography.bodySmall,
+                style = MizanType.bodySmall,
             )
             Text(
                 stringResource(R.string.inbox_suggested_account, account?.name ?: stringResource(R.string.inbox_choose_in_entry)),
-                style = MzTypography.bodySmall,
+                style = MizanType.bodySmall,
             )
             if (draft.kind == "REVERSAL") {
                 Text(
@@ -158,12 +161,12 @@ internal fun InboxDraftCard(
                     } else {
                         stringResource(R.string.inbox_possible_reversal_confirm_as_a_balance)
                     },
-                    color = LocalMzTokens.current.textDim,
+                    color = Mizan.colors.dim,
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (amount != null) {
-                    MzButton(
+                    MizanButton(
                         if (draft.kind ==
                             "REVERSAL"
                         ) {
@@ -175,9 +178,9 @@ internal fun InboxDraftCard(
                         Modifier.weight(1f),
                     )
                 }
-                MzButton(stringResource(R.string.p13_edit), onEdit, Modifier.weight(1f), MzButtonStyle.SECONDARY)
+                MizanButton(stringResource(R.string.p13_edit), onEdit, Modifier.weight(1f), MizanButtonKind.Secondary)
             }
-            MzButton(stringResource(R.string.inbox_dismiss), onDismiss, Modifier.fillMaxWidth(), MzButtonStyle.GHOST)
+            MizanButton(stringResource(R.string.inbox_dismiss), onDismiss, Modifier.fillMaxWidth(), MizanButtonKind.Ghost)
         }
     }
 }

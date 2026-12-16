@@ -2,6 +2,9 @@
 package app.mizan.ui.v2
 
 import androidx.compose.ui.graphics.Color
+import app.mizan.ui.v2.theme.MizanBlack
+import app.mizan.ui.v2.theme.MizanDark
+import app.mizan.ui.v2.theme.MizanLight
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -11,9 +14,9 @@ class MzThemeContrastTest {
         val pairs =
             listOf(
                 Color(0xFFE9E6DE) to Color(0xFF121316),
-                Color(0xFFBEB9AF) to Color(0xFF121316),
+                Color(0xFFB3AEA4) to Color(0xFF121316),
                 Color(0xFFE9E6DE) to Color(0xFF292A2D),
-                Color(0xFFBEB9AF) to Color(0xFF292A2D),
+                Color(0xFFB3AEA4) to Color(0xFF292A2D),
                 Color(0xFF2D291E) to Color(0xFFD9C27F),
                 Color(0xFF58CFC4) to Color(0xFF121316),
                 Color(0xFFF4806E) to Color(0xFF121316),
@@ -30,11 +33,11 @@ class MzThemeContrastTest {
                 Color(0xFF875A15) to Color(0xFFFFFCF5),
             )
         val actualPairs =
-            listOf(DarkTokens, LightTokens, TrueBlackTokens).flatMap { tokens ->
-                listOf(tokens.canvas, tokens.surface, tokens.raisedSurface, tokens.lowestSurface).flatMap { background ->
+            listOf(MizanDark, MizanLight, MizanBlack).flatMap { tokens ->
+                listOf(tokens.bg, tokens.card, tokens.raised, tokens.bg).flatMap { background ->
                     listOf(
                         tokens.text,
-                        tokens.textDim,
+                        tokens.dim,
                         tokens.accentText,
                         tokens.income,
                         tokens.expense,
@@ -45,7 +48,10 @@ class MzThemeContrastTest {
                         it to
                             background
                     }
-                } + (tokens.onChampagne to tokens.champagne)
+                } + (tokens.onPrimary to tokens.primary) +
+                    // `hi` holds the selected segment and the operator keys: plain, dim and accent text only.
+                    // DESIGN-QUESTION: the kind colours on `hi` in light (income 4.14, expense 4.44, warning 4.38) are under 4.5:1.
+                    listOf(tokens.text, tokens.dim, tokens.accentText).map { it to tokens.hi }
             }
         (pairs + actualPairs).forEach { (foreground, background) ->
             assertTrue("${foreground.value.toString(16)} on ${background.value.toString(16)}", contrast(foreground, background) >= 4.5)

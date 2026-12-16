@@ -43,6 +43,7 @@ import app.mizan.domain.ledger.LedgerService
 import app.mizan.domain.ledger.SplitIncomeRequest
 import app.mizan.domain.ledger.TransferRequest
 import app.mizan.security.LockGate
+import app.mizan.ui.v2.theme.MizanTheme
 import app.mizan.voice.VoiceDraftCommitter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking

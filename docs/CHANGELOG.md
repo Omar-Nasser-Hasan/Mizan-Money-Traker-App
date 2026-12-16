@@ -1,5 +1,14 @@
 # Changelog
 
+## Redesign phase 0: theme and shared components
+
+- **One theme** in `ui/v2/theme/` (colours, spacing, shapes, Manrope type, `MizanTheme`) built from the `docs/redesign` handoff, wired to the existing Appearance setting (System, Light, Dark, True black; Dark by default). True black changes surfaces only. The old `MzTokens`, `MzTypography`, `MzShapes` and `MizanTheme` are gone and about 70 files use the new token names.
+- **Shared components** to `docs/redesign/COMPONENTS.md`: AmountText, buttons, cards and rows, chips, segmented control, tabs, fields, amount input, keypad, toggle, top, back and close bars, bottom navigation with filled active icon, add button, form action bar, bottom sheet, confirm dialog, undo snackbar, empty state, skeleton, account card, month beam, notes and badges, progress bar, chart styling. Manrope fonts replaced with the handoff files.
+- **Amount format** is now "EGP − 280.00": small code, sign, number with dimmed decimals; transfer and investment have no sign, investment shows an INVESTED tag; hidden is "EGP ••••". The AmountText colour fix: the whole-number part now takes the kind colour.
+- Chart readouts and legends restyled (area fill 10%, dashed comparison lines, thinner donut).
+- **Debug-only component gallery** (`DesignGalleryActivity`) with theme, Hide amounts and 1.3x switches, plus screenshot and component tests (3 themes x Hide amounts x font scale). Screenshots are in `docs/UI/shots/redesign-p0/`.
+- `docs/**` is excluded from Spotless.
+
 ## Area 2 fixes (c): backup, restore, import and export
 
 - **Wallet re-import skips what is already in** (finding 6). A row is keyed by what it says (date, account, kind, category, amount, currency, note, destination) plus how many identical rows came before it, instead of a hash of the whole file, so importing a longer export again adds only the new rows. The preview says "N already imported; they will be skipped", and Import is off when nothing is new. Rows imported by earlier versions are recognised by their old key too.

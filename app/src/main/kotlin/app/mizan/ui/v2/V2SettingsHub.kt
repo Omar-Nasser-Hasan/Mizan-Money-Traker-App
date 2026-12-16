@@ -32,6 +32,8 @@ import app.mizan.R
 import app.mizan.data.repository.MizanRepository
 import app.mizan.data.settings.SettingText
 import app.mizan.data.settings.SettingsSnapshot
+import app.mizan.ui.v2.theme.Mizan
+import app.mizan.ui.v2.theme.MizanType
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 
@@ -52,7 +54,7 @@ fun V2SettingRow(
     subtitle: String = "",
     onClick: () -> Unit,
 ) {
-    MzListRow(icon, title, title, subtitle, Modifier.clickable(onClick = onClick), trailing = { MzIcon("chevron_right", title) })
+    ListRow(icon, title, title, subtitle, Modifier.clickable(onClick = onClick), trailing = { MzIcon("chevron_right", title) })
 }
 
 @Composable
@@ -95,34 +97,34 @@ fun V2SettingsHub(
         )
     V2SettingsList {
         if (state == null) {
-            items(5) { MzSkeleton(Modifier.fillMaxWidth(), 80.dp) }
+            items(5) { Skeleton(Modifier.fillMaxWidth(), 80.dp) }
         } else {
-            if (error) item { Text(stringResource(R.string.p13_error), color = LocalMzTokens.current.expense) }
+            if (error) item { Text(stringResource(R.string.p13_error), color = Mizan.colors.expense) }
             item {
-                MzCard(Modifier.fillMaxWidth()) {
+                ListCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Text(stringResource(R.string.p13_appearance), style = MzTypography.title)
-                        MzChipRow {
+                        Text(stringResource(R.string.p13_appearance), style = MizanType.section)
+                        ChipRow {
                             listOf(
                                 "DARK" to R.string.p13_dark,
                                 "LIGHT" to R.string.p13_light,
                                 "FOLLOW_SYSTEM" to R.string.p13_system,
                             ).forEach { (value, label) ->
-                                MzChip(
+                                FilterChip(
                                     stringResource(label),
                                     state[SettingText.APPEARANCE] == value,
                                     { onChange(SettingText.APPEARANCE, value) },
                                 )
                             }
                         }
-                        MzToggle(state[SettingText.APPEARANCE] == "TRUE_BLACK", {
+                        Toggle(state[SettingText.APPEARANCE] == "TRUE_BLACK", {
                             onChange(SettingText.APPEARANCE, if (it) "TRUE_BLACK" else "DARK")
                         }, stringResource(R.string.p13_black))
                     }
                 }
             }
             item {
-                MzCard {
+                ListCard {
                     V2SettingRow("tune", stringResource(R.string.p13_week_start), days[state.weekStart - 1]) { showDays = true }
                     DropdownMenu(showDays, { showDays = false }) {
                         days.forEachIndexed { index, day ->
@@ -135,20 +137,20 @@ fun V2SettingsHub(
                 }
             }
             item {
-                MzCard(Modifier.fillMaxWidth()) {
+                ListCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(stringResource(R.string.settings_stats_targets), style = MzTypography.title)
+                        Text(stringResource(R.string.settings_stats_targets), style = MizanType.section)
                         Text(
                             stringResource(R.string.settings_invest_target_explanation),
-                            color = LocalMzTokens.current.textDim,
-                            style = MzTypography.bodySmall,
+                            color = Mizan.colors.dim,
+                            style = MizanType.bodySmall,
                         )
-                        MzInput(investmentTarget, { investmentTarget = it }, stringResource(R.string.settings_investing_target))
+                        Field(investmentTarget, { investmentTarget = it }, stringResource(R.string.settings_investing_target))
                         val validTarget =
                             runCatching {
                                 BigDecimal(investmentTarget).let { it >= BigDecimal.ZERO && it <= BigDecimal("100") }
                             }.getOrDefault(false)
-                        MzButton(
+                        MizanButton(
                             stringResource(R.string.settings_save_target),
                             {
                                 if (validTarget) {
@@ -165,7 +167,7 @@ fun V2SettingsHub(
                 }
             }
             items(destinations, key = { it.first.path }) { (route, label, icon) ->
-                MzCard { V2SettingRow(icon, stringResource(label)) { onNavigate(route) } }
+                ListCard { V2SettingRow(icon, stringResource(label)) { onNavigate(route) } }
             }
         }
     }

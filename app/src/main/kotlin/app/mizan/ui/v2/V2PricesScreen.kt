@@ -33,6 +33,9 @@ import app.mizan.data.db.AssetEntity
 import app.mizan.data.db.PriceSnapshotEntity
 import app.mizan.data.prices.priceKey
 import app.mizan.data.repository.MizanRepository
+import app.mizan.ui.v2.theme.Mizan
+import app.mizan.ui.v2.theme.MizanSpace
+import app.mizan.ui.v2.theme.MizanType
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.time.Duration
@@ -56,19 +59,19 @@ fun V2PricesScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = MzSpacing.sideMargin, vertical = 12.dp),
+        contentPadding = PaddingValues(horizontal = MizanSpace.screen, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            MzCard(Modifier.fillMaxWidth()) {
+            ListCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.p13_update_prices), style = MzTypography.title)
-                    Text(stringResource(R.string.prices_saved_prices_stay_available_when_providers), style = MzTypography.bodySmall)
+                    Text(stringResource(R.string.p13_update_prices), style = MizanType.section)
+                    Text(stringResource(R.string.prices_saved_prices_stay_available_when_providers), style = MizanType.bodySmall)
                     if (goldQuote == null) {
                         Text(
                             stringResource(R.string.prices_no_saved_21k_gold_price),
-                            style = MzTypography.bodySmall,
-                            color = LocalMzTokens.current.warning,
+                            style = MizanType.bodySmall,
+                            color = Mizan.colors.warning,
                         )
                     } else {
                         Text(
@@ -77,27 +80,27 @@ fun V2PricesScreen(
                                 if (hideAmounts) "••••" else goldQuote.price,
                                 goldQuote.source,
                             ),
-                            style = MzTypography.bodySmall,
+                            style = MizanType.bodySmall,
                         )
-                        Text(priceAgeText(goldQuote.asOf), style = MzTypography.bodySmall, color = LocalMzTokens.current.textDim)
+                        Text(priceAgeText(goldQuote.asOf), style = MizanType.bodySmall, color = Mizan.colors.dim)
                         if (isStale(goldQuote.asOf)) {
                             Text(
                                 stringResource(R.string.prices_stale_last_known_price_retained),
-                                style = MzTypography.bodySmall,
-                                color = LocalMzTokens.current.warning,
+                                style = MizanType.bodySmall,
+                                color = Mizan.colors.warning,
                             )
                         }
                     }
                     Text(
                         stringResource(R.string.prices_indicative_dealer_aggregation_confirm_the_price),
-                        style = MzTypography.bodySmall,
-                        color = LocalMzTokens.current.textDim,
+                        style = MizanType.bodySmall,
+                        color = Mizan.colors.dim,
                     )
                     Text(
                         stringResource(R.string.prices_daleelak_getdaleelak_com),
                         modifier = Modifier.clickable { uriHandler.openUri("https://getdaleelak.com") },
-                        style = MzTypography.bodySmall,
-                        color = LocalMzTokens.current.champagne,
+                        style = MizanType.bodySmall,
+                        color = Mizan.colors.primary,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
@@ -112,7 +115,7 @@ fun V2PricesScreen(
                                     androidx.compose.ui.text.input.VisualTransformation.None
                                 },
                         )
-                        MzButton(
+                        MizanButton(
                             stringResource(R.string.p13_save),
                             {
                                 runCatching { BigDecimal(goldPrice) }.getOrNull()?.let { value ->
@@ -128,10 +131,10 @@ fun V2PricesScreen(
                                     }
                                 } ?: run { refreshMessage = uiResources.getString(R.string.prices_enter_a_valid_21k_price) }
                             },
-                            style = MzButtonStyle.SECONDARY,
+                            kind = MizanButtonKind.Secondary,
                         )
                     }
-                    MzButton(
+                    MizanButton(
                         if (refreshing) stringResource(R.string.prices_updating) else stringResource(R.string.prices_update_from_daleelak),
                         {
                             refreshing = true
@@ -147,29 +150,29 @@ fun V2PricesScreen(
                             }
                         },
                         Modifier.fillMaxWidth(),
-                        MzButtonStyle.PRIMARY,
+                        MizanButtonKind.Primary,
                         enabled = !refreshing,
                     )
-                    refreshMessage?.let { Text(it, style = MzTypography.bodySmall, color = LocalMzTokens.current.textDim) }
+                    refreshMessage?.let { Text(it, style = MizanType.bodySmall, color = Mizan.colors.dim) }
                 }
             }
         }
         item {
-            MzCard(Modifier.fillMaxWidth()) {
+            ListCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.prices_gold_price_ratios), style = MzTypography.title)
+                    Text(stringResource(R.string.prices_gold_price_ratios), style = MizanType.section)
                     listOf("GOLD_24K", "GOLD_18K", "GOLD_POUND").forEach { key ->
                         val quote = prices.firstOrNull { it.key == key }
                         PriceLine(key.removePrefix("GOLD_"), quote, hideAmounts)
                     }
-                    Text(stringResource(R.string.prices_24k_24_21_18k_18_21), style = MzTypography.bodySmall)
+                    Text(stringResource(R.string.prices_24k_24_21_18k_18_21), style = MizanType.bodySmall)
                 }
             }
         }
-        item { Text(stringResource(R.string.prices_other_holdings), style = MzTypography.title) }
+        item { Text(stringResource(R.string.prices_other_holdings), style = MizanType.section) }
         if (assets.isEmpty()) {
             item {
-                MzEmptyState(
+                EmptyState(
                     stringResource(R.string.asset_no_holdings),
                     stringResource(R.string.prices_add_a_holding_to_track_its),
                     stringResource(R.string.holding_add_holding),
@@ -182,9 +185,9 @@ fun V2PricesScreen(
                 val quote = prices.firstOrNull { it.key == key }
                 if (asset.type == "GOLD") {
                     val mode = goldPriceMode(asset, quote)
-                    MzCard(Modifier.fillMaxWidth()) {
+                    ListCard(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(asset.name, style = MzTypography.body)
+                            Text(asset.name, style = MizanType.body)
                             PriceLine(mode, quote, hideAmounts)
                         }
                     }
@@ -201,8 +204,8 @@ fun V2PricesScreen(
         item {
             Text(
                 stringResource(R.string.prices_egx_and_fund_automatic_quotes_are),
-                style = MzTypography.bodySmall,
-                color = LocalMzTokens.current.textDim,
+                style = MizanType.bodySmall,
+                color = Mizan.colors.dim,
             )
         }
     }
@@ -217,18 +220,18 @@ private fun ManualAssetPriceRow(
     onSave: (BigDecimal) -> Unit,
 ) {
     var value by remember(asset.id, quote?.asOf) { mutableStateOf(quote?.price.orEmpty()) }
-    MzCard(Modifier.fillMaxWidth()) {
+    ListCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column {
-                    Text(asset.name, style = MzTypography.body)
+                    Text(asset.name, style = MizanType.body)
                     Text(
                         "${asset.priceMode.lowercase().replaceFirstChar(Char::uppercase)} · ${asset.quoteCurrency}/${asset.unit}",
-                        style = MzTypography.bodySmall,
+                        style = MizanType.bodySmall,
                     )
                 }
                 if (quote != null && isStale(quote.asOf)) {
-                    Text(stringResource(R.string.prices_stale), style = MzTypography.bodySmall, color = LocalMzTokens.current.warning)
+                    Text(stringResource(R.string.prices_stale), style = MizanType.bodySmall, color = Mizan.colors.warning)
                 }
             }
             if (quote != null) PriceLine(quote.source, quote, hideAmounts)
@@ -244,11 +247,11 @@ private fun ManualAssetPriceRow(
                         androidx.compose.ui.text.input.VisualTransformation.None
                     },
             )
-            MzButton(
+            MizanButton(
                 stringResource(R.string.prices_save_price),
                 { runCatching { BigDecimal(value) }.getOrNull()?.let(onSave) },
                 Modifier.fillMaxWidth(),
-                MzButtonStyle.SECONDARY,
+                MizanButtonKind.Secondary,
             )
         }
     }
@@ -261,10 +264,10 @@ private fun PriceLine(
     hideAmounts: Boolean,
 ) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, style = MzTypography.bodySmall)
+        Text(label, style = MizanType.bodySmall)
         Text(
             quote?.let { "${if (hideAmounts) "••••" else it.price} ${it.currency}" } ?: "—",
-            style = MzTypography.bodySmall,
+            style = MizanType.bodySmall,
         )
     }
     if (quote != null) {
@@ -272,8 +275,8 @@ private fun PriceLine(
             "${quote.source} · ${priceAgeText(
                 quote.asOf,
             )}${if (isStale(quote.asOf)) " · ${stringResource(R.string.prices_stale)}" else ""}",
-            style = MzTypography.bodySmall,
-            color = LocalMzTokens.current.textDim,
+            style = MizanType.bodySmall,
+            color = Mizan.colors.dim,
         )
     }
 }

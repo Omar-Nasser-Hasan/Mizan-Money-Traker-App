@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.mizan.ui.v2.theme.MizanTheme
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test

@@ -22,6 +22,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.mizan.R
 import app.mizan.data.repository.MizanRepository
 import app.mizan.data.settings.SettingFlag
+import app.mizan.ui.v2.theme.Mizan
+import app.mizan.ui.v2.theme.MizanType
 import kotlinx.coroutines.launch
 
 @Composable
@@ -35,35 +37,35 @@ fun V2DataSourcesScreen(
     val context = LocalContext.current
     V2SettingsList {
         if (state == null) {
-            items(3) { MzSkeleton(Modifier.fillMaxWidth(), 80.dp) }
+            items(3) { Skeleton(Modifier.fillMaxWidth(), 80.dp) }
         } else {
             item {
-                MzCard {
+                ListCard {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(stringResource(R.string.p13_gold_provider), style = MzTypography.title)
-                        MzToggle(
+                        Text(stringResource(R.string.p13_gold_provider), style = MizanType.section)
+                        Toggle(
                             state!![SettingFlag.GOLD_AUTO],
                             { scope.launch { repository.settings.set(SettingFlag.GOLD_AUTO, it) } },
                             stringResource(R.string.p13_gold_auto),
                         )
                         Text(stringResource(R.string.p13_gold_provider_note))
-                        MzButton(stringResource(R.string.p13_provider_link), {
+                        MizanButton(stringResource(R.string.p13_provider_link), {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://getdaleelak.com")))
-                        }, style = MzButtonStyle.GHOST)
+                        }, kind = MizanButtonKind.Ghost)
                     }
                 }
             }
             item {
-                MzCard {
+                ListCard {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(stringResource(R.string.p13_stock_provider), style = MzTypography.title)
+                        Text(stringResource(R.string.p13_stock_provider), style = MizanType.section)
                         Text(stringResource(R.string.p13_stock_manual))
-                        MzButton(stringResource(R.string.p13_update_prices), { onNavigate(V2Route.Prices) })
+                        MizanButton(stringResource(R.string.p13_update_prices), { onNavigate(V2Route.Prices) })
                     }
                 }
             }
             item {
-                MzCard {
+                ListCard {
                     V2SettingRow(
                         "currency_exchange",
                         stringResource(R.string.p13_currencies),
@@ -73,9 +75,9 @@ fun V2DataSourcesScreen(
             }
             prices.forEach { price ->
                 item(key = "${price.key}:${price.asOf}") {
-                    MzCard {
+                    ListCard {
                         Column(Modifier.padding(16.dp)) {
-                            Text(price.assetId ?: price.key, style = MzTypography.title)
+                            Text(price.assetId ?: price.key, style = MizanType.section)
                             Text(price.source)
                             Text(
                                 java.time.Instant
@@ -87,7 +89,7 @@ fun V2DataSourcesScreen(
                     }
                 }
             }
-            item { Text(stringResource(R.string.p13_price_fallback), color = LocalMzTokens.current.textDim) }
+            item { Text(stringResource(R.string.p13_price_fallback), color = Mizan.colors.dim) }
         }
     }
 }

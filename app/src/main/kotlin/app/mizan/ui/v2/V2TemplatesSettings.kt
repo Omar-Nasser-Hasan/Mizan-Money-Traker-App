@@ -31,6 +31,8 @@ import app.mizan.data.db.RecordTemplateEntity
 import app.mizan.data.db.SplitLineEntity
 import app.mizan.data.db.SplitTemplateEntity
 import app.mizan.data.repository.MizanRepository
+import app.mizan.ui.v2.theme.Mizan
+import app.mizan.ui.v2.theme.MizanType
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.util.UUID
@@ -55,7 +57,7 @@ fun V2TemplatesScreen(
     if (splits != null && accounts.isEmpty()) {
         V2SettingsList {
             item {
-                MzEmptyState(
+                EmptyState(
                     stringResource(R.string.p13_need_account),
                     stringResource(R.string.p13_categories_hint),
                     stringResource(R.string.p13_create_account),
@@ -142,17 +144,17 @@ fun V2TemplatesContent(
     var recordForm by remember { mutableStateOf<RecordTemplateEntity?>(null) }
     val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
     V2SettingsList {
-        if (error) item { Text(stringResource(R.string.p13_error), color = LocalMzTokens.current.expense) }
-        if (onUndo != null) item { MzButton(stringResource(R.string.p13_undo), onUndo, style = MzButtonStyle.GHOST) }
-        item { Text(stringResource(R.string.p13_income_splits), style = MzTypography.title) }
+        if (error) item { Text(stringResource(R.string.p13_error), color = Mizan.colors.expense) }
+        if (onUndo != null) item { MizanButton(stringResource(R.string.p13_undo), onUndo, kind = MizanButtonKind.Ghost) }
+        item { Text(stringResource(R.string.p13_income_splits), style = MizanType.section) }
         if (splits == null) {
-            items(3) { MzSkeleton(Modifier.fillMaxWidth(), 100.dp) }
+            items(3) { Skeleton(Modifier.fillMaxWidth(), 100.dp) }
         } else {
-            if (splits.isEmpty()) item { Text(stringResource(R.string.p13_no_splits), style = MzTypography.bodySmall) }
+            if (splits.isEmpty()) item { Text(stringResource(R.string.p13_no_splits), style = MizanType.bodySmall) }
             items(splits, key = SplitTemplateEntity::id) { split ->
-                MzCard(Modifier.fillMaxWidth()) {
+                ListCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(split.name, style = MzTypography.title)
+                        Text(split.name, style = MizanType.section)
                         lines.filter { it.templateId == split.id }.forEach { line ->
                             Row {
                                 Text(accountNames[line.accountId] ?: stringResource(R.string.p13_account), Modifier.weight(1f))
@@ -183,15 +185,15 @@ fun V2TemplatesContent(
             }
         }
         item {
-            MzButton(stringResource(R.string.p13_new_split), {
+            MizanButton(stringResource(R.string.p13_new_split), {
                 splitForm =
                     SplitTemplateEntity(UUID.randomUUID().toString(), "", accounts.firstOrNull()?.id)
-            }, style = MzButtonStyle.SECONDARY)
+            }, kind = MizanButtonKind.Secondary)
         }
-        item { Text(stringResource(R.string.p13_income_sources), style = MzTypography.title) }
+        item { Text(stringResource(R.string.p13_income_sources), style = MizanType.section) }
         items(sources, key = IncomeSourceEntity::id) { source ->
-            MzCard {
-                MzListRow(
+            ListCard {
+                ListRow(
                     "work",
                     source.name,
                     source.name,
@@ -204,18 +206,18 @@ fun V2TemplatesContent(
             }
         }
         item {
-            MzButton(stringResource(R.string.p13_new_source), {
+            MizanButton(stringResource(R.string.p13_new_source), {
                 sourceForm = IncomeSourceEntity(UUID.randomUUID().toString(), "")
-            }, style = MzButtonStyle.SECONDARY)
+            }, kind = MizanButtonKind.Secondary)
         }
-        item { Text(stringResource(R.string.p13_record_templates), style = MzTypography.title) }
+        item { Text(stringResource(R.string.p13_record_templates), style = MizanType.section) }
         items(records, key = RecordTemplateEntity::id) { record ->
-            MzCard {
+            ListCard {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(record.name, style = MzTypography.title)
+                    Text(record.name, style = MizanType.section)
                     Text(
                         accountNames[record.accountId] ?: stringResource(R.string.p13_choose_when_used),
-                        style = MzTypography.bodySmall,
+                        style = MizanType.bodySmall,
                     )
                     record.amountMinor?.let {
                         AmountText(
@@ -238,10 +240,10 @@ fun V2TemplatesContent(
             }
         }
         item {
-            MzButton(stringResource(R.string.p13_new_record_template), {
+            MizanButton(stringResource(R.string.p13_new_record_template), {
                 recordForm =
                     RecordTemplateEntity(UUID.randomUUID().toString(), "", "EXPENSE")
-            }, style = MzButtonStyle.SECONDARY)
+            }, kind = MizanButtonKind.Secondary)
         }
     }
     splitForm?.let { value ->

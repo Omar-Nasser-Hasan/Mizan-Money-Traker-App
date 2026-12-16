@@ -27,6 +27,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.mizan.data.db.CategoryEntity
 import app.mizan.data.db.CurrencyEntity
+import app.mizan.ui.v2.theme.MizanTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule

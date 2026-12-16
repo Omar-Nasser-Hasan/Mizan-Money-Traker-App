@@ -278,3 +278,15 @@
 - **CSV keeps raw minor units** and its column set; only text cells are guarded against formulas, so a note such as "-5 coffee" is exported as "'-5 coffee".
 - **Restore failure.** A failure before the switch changes nothing. A failure after Room was closed puts the previous files back and restarts the app, because Room cannot be reopened inside the running process.
 - **Backups from older schemas** still restore (Room migrates them on the next open); newer ones are refused.
+
+## Redesign phase 0
+
+- **Theme setting mapping.** `MizanThemeMode` keeps the names FOLLOW_SYSTEM, LIGHT, DARK and TRUE_BLACK because the stored Appearance value is read with `valueOf`. Default stays DARK.
+- **Token migration.** canvas and lowestSurface became `bg`; surface `card`; raisedSurface `raised`; textDim `dim`; champagne and onChampagne `primary` and `onPrimary`; faint outlines `line`, other outlines `line2`. Typography: headline is `screenTitle`, title is `section`, hero is `amountHero` for amounts and `onboardingTitle` elsewhere. Spacing: sideMargin `screen`, gutter `inCard`, touchTarget `touch`. Shapes: exterior `card`, inner `field`, utility `tile`. Values changed with the handoff (dark card #1C1D20, raised #292A2D, dim #B3AEA4).
+- **SPEC section 9** still lists the old palette and says true black changes the canvas and lowest surface only. The handoff wins for visuals; SPEC is not edited.
+- **Light theme contrast.** `hi` (selected segment, operator keys) is checked for text, dim and accent text only: income, expense and warning on light `hi` are 4.14, 4.44 and 4.38 to 1. DESIGN-QUESTION left in `MzThemeContrastTest`.
+- **MzCard became ListCard** (no padding) to avoid double padding; `MizanCard` is the padded card for new screens. `ListRow` draws a divider by default; last rows pass `divider = false`.
+- **48 dp targets beat the spec's 44 dp** for tabs and icon buttons. The keypad keeps an "=" row (DESIGN-QUESTION in code).
+- **BottomSheet header is optional** so existing sheets keep their own headers until their phase.
+- **Test isolation.** Before a full instrumented run the app and test package data are cleared with `adb shell pm clear`, then run with `am instrument`; Test Orchestrator would add a dependency.
+- **Quick-entry widget** keeps its own six-dot mask (not changed in this phase).

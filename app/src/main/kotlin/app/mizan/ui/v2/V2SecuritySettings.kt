@@ -24,6 +24,7 @@ import app.mizan.data.repository.MizanRepository
 import app.mizan.data.settings.SettingFlag
 import app.mizan.data.settings.SettingsSnapshot
 import app.mizan.security.DeviceSecurity
+import app.mizan.ui.v2.theme.Mizan
 import kotlinx.coroutines.launch
 
 @Composable
@@ -58,13 +59,13 @@ fun V2SecuritySettingsContent(
 ) {
     V2SettingsList {
         if (state == null) {
-            items(4) { MzSkeleton(Modifier.fillMaxWidth(), 80.dp) }
+            items(4) { Skeleton(Modifier.fillMaxWidth(), 80.dp) }
         } else {
-            if (error) item { Text(stringResource(R.string.p13_error), color = LocalMzTokens.current.expense) }
+            if (error) item { Text(stringResource(R.string.p13_error), color = Mizan.colors.expense) }
             item {
-                MzCard {
+                ListCard {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        MzToggle(
+                        Toggle(
                             state[SettingFlag.LOCK],
                             { onToggle(SettingFlag.LOCK, it) },
                             stringResource(R.string.setup_lock_toggle),
@@ -89,10 +90,10 @@ fun V2SecuritySettingsContent(
                 }
             }
             item {
-                MzCard {
+                ListCard {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        MzToggle(state[SettingFlag.HIDE], { onToggle(SettingFlag.HIDE, it) }, stringResource(R.string.lock_hide_amounts))
-                        MzToggle(
+                        Toggle(state[SettingFlag.HIDE], { onToggle(SettingFlag.HIDE, it) }, stringResource(R.string.lock_hide_amounts))
+                        Toggle(
                             state[SettingFlag.SECURE],
                             { onToggle(SettingFlag.SECURE, it) },
                             stringResource(R.string.lock_screen_secure),

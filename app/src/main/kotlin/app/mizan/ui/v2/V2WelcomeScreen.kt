@@ -22,6 +22,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.mizan.R
+import app.mizan.ui.v2.theme.Mizan
+import app.mizan.ui.v2.theme.MizanType
 
 @Composable
 fun V2WelcomeScreen(
@@ -31,7 +33,7 @@ fun V2WelcomeScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .background(LocalMzTokens.current.canvas)
+            .background(Mizan.colors.bg)
             .safeDrawingPadding()
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -43,12 +45,12 @@ fun V2WelcomeScreen(
             modifier = Modifier.size(88.dp),
         )
         Spacer(Modifier.height(20.dp))
-        Text(stringResource(R.string.app_name), style = MzTypography.hero, color = LocalMzTokens.current.text)
+        Text(stringResource(R.string.app_name), style = MizanType.onboardingTitle, color = Mizan.colors.text)
         Spacer(Modifier.height(8.dp))
-        Text(stringResource(R.string.setup_tagline), style = MzTypography.title, color = LocalMzTokens.current.textDim)
+        Text(stringResource(R.string.setup_tagline), style = MizanType.section, color = Mizan.colors.dim)
         Spacer(Modifier.height(64.dp))
-        MzButton(stringResource(R.string.setup_start), onStart, Modifier.fillMaxWidth())
+        MizanButton(stringResource(R.string.setup_start), onStart, Modifier.fillMaxWidth())
         Spacer(Modifier.height(12.dp))
-        MzButton(stringResource(R.string.setup_restore), onRestore, Modifier.fillMaxWidth(), MzButtonStyle.SECONDARY)
+        MizanButton(stringResource(R.string.setup_restore), onRestore, Modifier.fillMaxWidth(), MizanButtonKind.Secondary)
     }
 }

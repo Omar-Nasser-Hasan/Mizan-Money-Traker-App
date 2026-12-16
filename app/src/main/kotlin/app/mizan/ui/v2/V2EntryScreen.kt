@@ -72,6 +72,9 @@ import app.mizan.domain.plan.BudgetPeriod
 import app.mizan.domain.plan.DEFAULT_WEEK_START
 import app.mizan.domain.plan.budgetWindow
 import app.mizan.domain.stats.TrackerRules
+import app.mizan.ui.v2.theme.Mizan
+import app.mizan.ui.v2.theme.MizanSpace
+import app.mizan.ui.v2.theme.MizanType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -627,8 +630,8 @@ fun V2EntryScreen(
     if (editRows.firstOrNull()?.assetTxnId != null) {
         // Records linked to a holding lot are edited from the holding; Entry would turn them into something else.
         Column(
-            modifier = modifier.fillMaxSize().padding(horizontal = MzSpacing.sideMargin),
-            verticalArrangement = Arrangement.spacedBy(MzSpacing.gutter),
+            modifier = modifier.fillMaxSize().padding(horizontal = MizanSpace.screen),
+            verticalArrangement = Arrangement.spacedBy(MizanSpace.inCard),
         ) {
             Text(
                 stringResource(
@@ -638,38 +641,38 @@ fun V2EntryScreen(
                         R.string.record_asset_linked_edit_blocked
                     },
                 ),
-                style = MzTypography.body,
+                style = MizanType.body,
             )
-            MzButton(stringResource(R.string.entry_blocked_back), onDone, Modifier.fillMaxWidth(), MzButtonStyle.SECONDARY)
+            MizanButton(stringResource(R.string.entry_blocked_back), onDone, Modifier.fillMaxWidth(), MizanButtonKind.Secondary)
         }
         return
     }
 
     Column(modifier = modifier.fillMaxSize()) {
         // The form is one lazy item so every control is composed (and reachable by scroll-to-node) while the list still scrolls.
-        LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = MzSpacing.sideMargin)) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = MizanSpace.screen)) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(MzSpacing.gutter)) {
+                Column(verticalArrangement = Arrangement.spacedBy(MizanSpace.inCard)) {
                     Column {
-                        MzButton(
+                        MizanButton(
                             stringResource(R.string.entry_mic_voice_entry),
                             onOpenVoice,
                             Modifier.fillMaxWidth(),
-                            MzButtonStyle.GHOST,
+                            MizanButtonKind.Ghost,
                         )
                     }
                     Column {
                         if (debtRecord) {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(stringResource(debtKindLabel(kind)), style = MzTypography.title)
+                                Text(stringResource(debtKindLabel(kind)), style = MizanType.section)
                                 Text(
                                     stringResource(R.string.entry_debt_locked_note),
-                                    color = LocalMzTokens.current.textDim,
-                                    style = MzTypography.bodySmall,
+                                    color = Mizan.colors.dim,
+                                    style = MizanType.bodySmall,
                                 )
                             }
                         } else {
-                            MzSegmented(
+                            Segmented(
                                 options =
                                     entryKinds.map {
                                         if (it ==
@@ -689,18 +692,18 @@ fun V2EntryScreen(
                         Column {
                             Text(
                                 stringResource(app.mizan.R.string.entry_kind_investment_description),
-                                style = MzTypography.bodySmall,
-                                color = LocalMzTokens.current.textDim,
+                                style = MizanType.bodySmall,
+                                color = Mizan.colors.dim,
                             )
                         }
                     }
                     if (recordTemplates.isNotEmpty()) {
                         Column {
-                            MzChip(stringResource(R.string.p13_templates), false, { showRecordTemplates = true })
+                            FilterChip(stringResource(R.string.p13_templates), false, { showRecordTemplates = true })
                         }
                     }
                     Column {
-                        MzInput(
+                        Field(
                             expression,
                             { expression = it },
                             stringResource(R.string.entry_amount_label),
@@ -718,11 +721,11 @@ fun V2EntryScreen(
                                 else -> AmountStyle.NEUTRAL
                             },
                             hideAmounts,
-                            textStyle = MzTypography.hero,
+                            textStyle = MizanType.amountHero,
                         )
                     }
                     Column {
-                        MzKeypad(onKey = { key ->
+                        Keypad(onKey = { key ->
                             when (key) {
                                 "⌫" -> {
                                     expression = expression.dropLast(1)
@@ -741,23 +744,23 @@ fun V2EntryScreen(
                         })
                     }
                     if (kind == "EXPENSE" || kind == "INVESTMENT") {
-                        Column { Text(stringResource(R.string.trade_paid_with), style = MzTypography.labelCaps) }
+                        Column { Text(stringResource(R.string.trade_paid_with), style = MizanType.labelCaps) }
                         Column {
-                            MzChipRow {
+                            ChipRow {
                                 listOf(
                                     PaymentType.CASH to stringResource(R.string.trade_method_cash),
                                     PaymentType.DEBIT to stringResource(R.string.entry_debit_card),
                                     PaymentType.CREDIT to stringResource(R.string.entry_credit_card),
                                 ).forEach { (candidate, label) ->
-                                    MzChip(label, paymentType == candidate, { paymentType = candidate })
+                                    FilterChip(label, paymentType == candidate, { paymentType = candidate })
                                 }
                             }
                         }
                     } else if (debtRecord) {
                         Column {
-                            MzChipRow {
+                            ChipRow {
                                 listOf(PaymentType.CASH, PaymentType.BANK_TRANSFER).forEach { option ->
-                                    MzChip(
+                                    FilterChip(
                                         stringResource(
                                             if (option ==
                                                 PaymentType.CASH
@@ -774,27 +777,27 @@ fun V2EntryScreen(
                             }
                         }
                     } else if (kind == "INCOME") {
-                        Column { Text(stringResource(R.string.trade_received_into), style = MzTypography.labelCaps) }
+                        Column { Text(stringResource(R.string.trade_received_into), style = MizanType.labelCaps) }
                         Column {
-                            MzChipRow {
+                            ChipRow {
                                 listOf(
                                     PaymentType.CASH to stringResource(R.string.trade_method_cash),
                                     PaymentType.DEBIT to stringResource(R.string.trade_method_bank),
                                 ).forEach { (candidate, label) ->
-                                    MzChip(label, paymentType == candidate, { paymentType = candidate })
+                                    FilterChip(label, paymentType == candidate, { paymentType = candidate })
                                 }
                             }
                         }
                     }
                     Column {
-                        Text(stringResource(R.string.p13_account), style = MzTypography.labelCaps)
+                        Text(stringResource(R.string.p13_account), style = MizanType.labelCaps)
                     }
                     Column {
                         if (paymentAccounts.isEmpty() && (kind == "EXPENSE" || paysCard)) {
                             Text(
                                 stringResource(app.mizan.R.string.entry_add_account),
-                                style = MzTypography.bodySmall,
-                                color = LocalMzTokens.current.textDim,
+                                style = MizanType.bodySmall,
+                                color = Mizan.colors.dim,
                             )
                         } else {
                             AccountChips(paymentAccounts, accountId) {
@@ -809,19 +812,19 @@ fun V2EntryScreen(
                         }
                     }
                     if (kind == "EXPENSE") {
-                        Column { Text(stringResource(R.string.p13_category), style = MzTypography.labelCaps) }
+                        Column { Text(stringResource(R.string.p13_category), style = MizanType.labelCaps) }
                         Column {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                MzChipRow {
+                                ChipRow {
                                     categories.take(6).forEach { category ->
-                                        MzChip(category.name, category.id == categoryId, { categoryId = category.id })
+                                        FilterChip(category.name, category.id == categoryId, { categoryId = category.id })
                                     }
                                 }
-                                MzButton(
+                                MizanButton(
                                     stringResource(R.string.entry_browse_all_categories),
                                     { showCategoryPicker = true },
                                     Modifier.fillMaxWidth(),
-                                    MzButtonStyle.GHOST,
+                                    MizanButtonKind.Ghost,
                                 )
                             }
                         }
@@ -832,8 +835,8 @@ fun V2EntryScreen(
                                         R.string.entry_account_below_zero,
                                         account?.name ?: stringResource(R.string.entry_this_account),
                                     ),
-                                    color = LocalMzTokens.current.warning,
-                                    style = MzTypography.bodySmall,
+                                    color = Mizan.colors.warning,
+                                    style = MizanType.bodySmall,
                                 )
                             }
                         }
@@ -849,17 +852,17 @@ fun V2EntryScreen(
                         }
                     }
                     Column {
-                        MzChipRow {
-                            MzChip(bookedDate.toString(), false, { showDatePicker = true })
-                            MzChip(stringResource(R.string.p13_more), showMore, { showMore = true })
+                        ChipRow {
+                            FilterChip(bookedDate.toString(), false, { showDatePicker = true })
+                            FilterChip(stringResource(R.string.p13_more), showMore, { showMore = true })
                         }
                     }
                     if (kind == "INCOME") {
-                        Column { Text(stringResource(R.string.entry_source), style = MzTypography.labelCaps) }
+                        Column { Text(stringResource(R.string.entry_source), style = MizanType.labelCaps) }
                         Column {
-                            MzChipRow {
+                            ChipRow {
                                 sources.forEach { source ->
-                                    MzChip(
+                                    FilterChip(
                                         source.name,
                                         source.id == sourceId,
                                         {
@@ -871,10 +874,10 @@ fun V2EntryScreen(
                                 }
                             }
                         }
-                        Column { Text(stringResource(R.string.entry_split), style = MzTypography.labelCaps) }
+                        Column { Text(stringResource(R.string.entry_split), style = MizanType.labelCaps) }
                         Column {
-                            MzChipRow {
-                                MzChip(
+                            ChipRow {
+                                FilterChip(
                                     templates.firstOrNull { it.id == templateId }?.name
                                         ?: if (customSplitLines !=
                                             null
@@ -889,7 +892,7 @@ fun V2EntryScreen(
                                     true,
                                     { showSplitSheet = true },
                                 )
-                                MzChip(stringResource(R.string.p13_templates), false, { showSplitSheet = true })
+                                FilterChip(stringResource(R.string.p13_templates), false, { showSplitSheet = true })
                             }
                         }
                         if (allocations.isNotEmpty()) {
@@ -901,14 +904,14 @@ fun V2EntryScreen(
                                             accounts.firstOrNull { it.id == allocation.accountId }?.name.orEmpty(),
                                             amountLabel(allocation.amountMinor, currency, AmountStyle.NEUTRAL, hideAmounts),
                                         ),
-                                        style = MzTypography.bodySmall,
+                                        style = MizanType.bodySmall,
                                     )
                                 }
                             }
                         }
                     }
                     if (kind == "TRANSFER") {
-                        Column { Text(stringResource(R.string.asset_to_account), style = MzTypography.labelCaps) }
+                        Column { Text(stringResource(R.string.asset_to_account), style = MizanType.labelCaps) }
                         Column {
                             AccountChips(accounts.filter { !paysCard || it.id == targetId }, targetId) {
                                 chosenTargetId = it
@@ -917,7 +920,7 @@ fun V2EntryScreen(
                         }
                         if (!paysCard) {
                             Column {
-                                MzChip(stringResource(R.string.entry_swap_from_and_to), false, onClick = {
+                                FilterChip(stringResource(R.string.entry_swap_from_and_to), false, onClick = {
                                     val previousAccountId = accountId
                                     val previousCurrency = currency
                                     chosenAccountId = targetId
@@ -933,7 +936,7 @@ fun V2EntryScreen(
                             }
                         }
                         Column {
-                            MzInput(
+                            Field(
                                 value = receivedExpression,
                                 onValueChange = { received = Triple(currency, targetCurrency, it) },
                                 label =
@@ -948,7 +951,7 @@ fun V2EntryScreen(
                             )
                         }
                         Column {
-                            MzInput(
+                            Field(
                                 value = feeExpression,
                                 onValueChange = { feeExpression = it },
                                 label = stringResource(R.string.entry_optional_fee_in, currency),
@@ -978,48 +981,48 @@ fun V2EntryScreen(
                                 } else {
                                     stringResource(R.string.entry_market_rate, currency, quote, targetCurrency)
                                 },
-                                style = MzTypography.bodySmall,
+                                style = MizanType.bodySmall,
                             )
                         }
                         Column {
                             Text(
                                 stringResource(R.string.entry_not_income_or_expense),
-                                color = LocalMzTokens.current.textDim,
-                                style = MzTypography.bodySmall,
+                                color = Mizan.colors.dim,
+                                style = MizanType.bodySmall,
                             )
                         }
                     }
                 }
             }
         }
-        MzActionBar {
+        FormActionBar {
             if (splitInvalid) {
                 Text(
                     stringResource(R.string.entry_split_invalid),
-                    color = LocalMzTokens.current.expense,
-                    style = MzTypography.bodySmall,
+                    color = Mizan.colors.expense,
+                    style = MizanType.bodySmall,
                 )
             }
-            if (message.isNotBlank()) Text(message, color = LocalMzTokens.current.warning, style = MzTypography.bodySmall)
-            MzButton(
+            if (message.isNotBlank()) Text(message, color = Mizan.colors.warning, style = MizanType.bodySmall)
+            MizanButton(
                 stringResource(R.string.p13_save),
                 { scope.launch { saveEntry(keepOpen = false) } },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = save.allowed && !splitInvalid,
             )
-            MzButton(
+            MizanButton(
                 stringResource(R.string.entry_save_and_add_another),
                 { scope.launch { saveEntry(keepOpen = true) } },
                 modifier = Modifier.fillMaxWidth(),
-                style = MzButtonStyle.SECONDARY,
+                kind = MizanButtonKind.Secondary,
                 enabled = save.allowed && !splitInvalid,
             )
             if (editTransactionId != null) {
-                MzButton(
+                MizanButton(
                     stringResource(R.string.entry_discard_action),
                     { confirmDiscardEdit = true },
                     modifier = Modifier.fillMaxWidth(),
-                    style = MzButtonStyle.GHOST,
+                    kind = MizanButtonKind.Ghost,
                 )
             }
         }
@@ -1041,7 +1044,7 @@ fun V2EntryScreen(
         )
     }
     if (showDatePicker) {
-        MzDatePickerSheet(
+        DatePickerSheet(
             date = bookedDate,
             onDismissRequest = { showDatePicker = false },
             onDateSelected = {
@@ -1051,21 +1054,21 @@ fun V2EntryScreen(
         )
     }
     if (showMore) {
-        MzSheet(onDismissRequest = { showMore = false }) {
-            Text(stringResource(R.string.entry_more_details), style = MzTypography.title)
-            MzInput(note, { note = it }, stringResource(R.string.p13_note), singleLine = false)
-            MzInput(payeeQuery, { payeeQuery = it }, stringResource(R.string.p13_payee))
+        BottomSheet(onDismissRequest = { showMore = false }) {
+            Text(stringResource(R.string.entry_more_details), style = MizanType.section)
+            Field(note, { note = it }, stringResource(R.string.p13_note), singleLine = false)
+            Field(payeeQuery, { payeeQuery = it }, stringResource(R.string.p13_payee))
             payees.filter { it.name.contains(payeeQuery, ignoreCase = true) }.take(4).forEach { payee ->
-                MzChip(payee.name, payee.name.equals(payeeQuery, ignoreCase = true), onClick = { payeeQuery = payee.name })
+                FilterChip(payee.name, payee.name.equals(payeeQuery, ignoreCase = true), onClick = { payeeQuery = payee.name })
             }
-            Text(stringResource(R.string.entry_labels), style = MzTypography.labelCaps)
+            Text(stringResource(R.string.entry_labels), style = MizanType.labelCaps)
             labels.forEach { label ->
-                MzChip(label.name, label.id in selectedLabelIds, onClick = {
+                FilterChip(label.name, label.id in selectedLabelIds, onClick = {
                     selectedLabelIds = if (label.id in selectedLabelIds) selectedLabelIds - label.id else selectedLabelIds + label.id
                 })
             }
-            MzInput(newLabelName, { newLabelName = it }, stringResource(R.string.entry_create_label))
-            MzButton(stringResource(R.string.entry_add_label), onClick = {
+            Field(newLabelName, { newLabelName = it }, stringResource(R.string.entry_create_label))
+            MizanButton(stringResource(R.string.entry_add_label), onClick = {
                 val name = newLabelName.trim()
                 if (name.isNotEmpty()) {
                     scope.launch {
@@ -1075,14 +1078,14 @@ fun V2EntryScreen(
                         newLabelName = ""
                     }
                 }
-            }, style = MzButtonStyle.GHOST)
-            Text(stringResource(R.string.entry_receipts), style = MzTypography.labelCaps)
-            MzButton(
+            }, kind = MizanButtonKind.Ghost)
+            Text(stringResource(R.string.entry_receipts), style = MizanType.labelCaps)
+            MizanButton(
                 stringResource(R.string.entry_add_receipt),
                 onClick = {
                     receiptPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 },
-                style = MzButtonStyle.SECONDARY,
+                kind = MizanButtonKind.Secondary,
             )
             receiptUris.forEachIndexed { index, uri ->
                 ReceiptThumbnail(
@@ -1092,34 +1095,34 @@ fun V2EntryScreen(
                 )
             }
             if (kind != "EXPENSE") {
-                Text(stringResource(R.string.entry_payment_type), style = MzTypography.labelCaps)
-                MzChipRow {
+                Text(stringResource(R.string.entry_payment_type), style = MizanType.labelCaps)
+                ChipRow {
                     PaymentType.entries.forEach { candidate ->
-                        MzChip(candidate.name.lowercase().replace('_', ' '), paymentType == candidate, { paymentType = candidate })
+                        FilterChip(candidate.name.lowercase().replace('_', ' '), paymentType == candidate, { paymentType = candidate })
                     }
                 }
             }
-            Text(stringResource(R.string.entry_status), style = MzTypography.labelCaps)
-            MzChipRow {
+            Text(stringResource(R.string.entry_status), style = MizanType.labelCaps)
+            ChipRow {
                 TxnStatus.entries.forEach { candidate ->
-                    MzChip(candidate.name.lowercase(), status == candidate, { status = candidate })
+                    FilterChip(candidate.name.lowercase(), status == candidate, { status = candidate })
                 }
             }
-            MzInput(timeText, { timeText = it }, stringResource(R.string.entry_time_hh_mm))
-            MzButton(stringResource(R.string.entry_done), { showMore = false }, modifier = Modifier.fillMaxWidth())
+            Field(timeText, { timeText = it }, stringResource(R.string.entry_time_hh_mm))
+            MizanButton(stringResource(R.string.entry_done), { showMore = false }, modifier = Modifier.fillMaxWidth())
         }
     }
     if (showSplitSheet) {
-        MzSheet(onDismissRequest = { showSplitSheet = false }) {
-            Text(stringResource(R.string.entry_income_split), style = MzTypography.title)
-            Text(stringResource(R.string.entry_saved_templates), style = MzTypography.labelCaps)
+        BottomSheet(onDismissRequest = { showSplitSheet = false }) {
+            Text(stringResource(R.string.entry_income_split), style = MizanType.section)
+            Text(stringResource(R.string.entry_saved_templates), style = MizanType.labelCaps)
             templates.forEach { template ->
-                MzChip(template.name, template.id == templateId && customSplitLines == null, onClick = {
+                FilterChip(template.name, template.id == templateId && customSplitLines == null, onClick = {
                     templateId = template.id
                     customSplitLines = null
                 })
             }
-            MzChip(
+            FilterChip(
                 stringResource(R.string.entry_all_to, account?.name ?: stringResource(R.string.entry_account_fallback)),
                 templateId == null && customSplitLines == null,
                 onClick = {
@@ -1127,7 +1130,7 @@ fun V2EntryScreen(
                     customSplitLines = null
                 },
             )
-            MzChip(stringResource(R.string.entry_custom), customSplitLines != null, onClick = {
+            FilterChip(stringResource(R.string.entry_custom), customSplitLines != null, onClick = {
                 templateId = null
                 customSplitMode = SplitMode.PERCENT
                 customSplitLines =
@@ -1136,13 +1139,13 @@ fun V2EntryScreen(
                     }
             })
             customSplitLines?.let { customLines ->
-                Text(stringResource(R.string.entry_custom_allocation), style = MzTypography.labelCaps)
-                MzChipRow {
-                    MzChip(stringResource(R.string.entry_percent), customSplitMode == SplitMode.PERCENT, {
+                Text(stringResource(R.string.entry_custom_allocation), style = MizanType.labelCaps)
+                ChipRow {
+                    FilterChip(stringResource(R.string.entry_percent), customSplitMode == SplitMode.PERCENT, {
                         customSplitMode = SplitMode.PERCENT
                         customSplitLines = customLines.map { it.copy(mode = SplitMode.PERCENT) }
                     })
-                    MzChip(stringResource(R.string.p13_fixed), customSplitMode == SplitMode.FIXED, {
+                    FilterChip(stringResource(R.string.p13_fixed), customSplitMode == SplitMode.FIXED, {
                         customSplitMode = SplitMode.FIXED
                         customSplitLines = customLines.map { it.copy(mode = SplitMode.FIXED) }
                     })
@@ -1157,7 +1160,7 @@ fun V2EntryScreen(
                             .movePointLeft(shift)
                             .stripTrailingZeros()
                             .toPlainString()
-                    MzInput(
+                    Field(
                         value = value,
                         onValueChange = { entered ->
                             val nextValue = runCatching { BigDecimal(entered).movePointRight(shift).longValueExact() }.getOrDefault(0)
@@ -1191,14 +1194,14 @@ fun V2EntryScreen(
             val splitNow = splitAllocations(amount, activeSplitLines, templates.firstOrNull { it.id == templateId }?.remainderAccountId)
             val live = splitNow.allocations
             if (splitNow.invalid) {
-                Text(stringResource(R.string.entry_split_invalid), color = LocalMzTokens.current.expense, style = MzTypography.bodySmall)
+                Text(stringResource(R.string.entry_split_invalid), color = Mizan.colors.expense, style = MizanType.bodySmall)
             }
             Text(
                 stringResource(
                     R.string.entry_split_remainder,
                     amountLabel(amount - live.sumOf { it.amountMinor }, currency, AmountStyle.NEUTRAL, hideAmounts),
                 ),
-                style = MzTypography.bodySmall,
+                style = MizanType.bodySmall,
             )
             live.forEach { allocation ->
                 Text(
@@ -1209,14 +1212,14 @@ fun V2EntryScreen(
                     ),
                 )
             }
-            MzButton(stringResource(R.string.entry_apply_split), { showSplitSheet = false }, modifier = Modifier.fillMaxWidth())
+            MizanButton(stringResource(R.string.entry_apply_split), { showSplitSheet = false }, modifier = Modifier.fillMaxWidth())
         }
     }
     if (showRecordTemplates) {
-        MzSheet(onDismissRequest = { showRecordTemplates = false }) {
-            Text(stringResource(R.string.entry_one_tap_templates), style = MzTypography.title)
+        BottomSheet(onDismissRequest = { showRecordTemplates = false }) {
+            Text(stringResource(R.string.entry_one_tap_templates), style = MizanType.section)
             recordTemplates.forEach { preset ->
-                MzChip(preset.name, false, onClick = {
+                FilterChip(preset.name, false, onClick = {
                     applyPreset(preset)
                     showRecordTemplates = false
                 })
@@ -1224,23 +1227,23 @@ fun V2EntryScreen(
         }
     }
     if (showCategoryPicker) {
-        MzSheet(onDismissRequest = { showCategoryPicker = false }, expanded = true) {
+        BottomSheet(onDismissRequest = { showCategoryPicker = false }, expanded = true) {
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(stringResource(R.string.entry_choose_category), style = MzTypography.title)
-                MzInput(categorySearch, { categorySearch = it }, stringResource(R.string.setup_categories_search))
-                Text(stringResource(R.string.entry_frequent), style = MzTypography.labelCaps)
+                Text(stringResource(R.string.entry_choose_category), style = MizanType.section)
+                Field(categorySearch, { categorySearch = it }, stringResource(R.string.setup_categories_search))
+                Text(stringResource(R.string.entry_frequent), style = MizanType.labelCaps)
                 categories.take(6).forEach { category ->
-                    MzChip(category.name, category.id == categoryId, onClick = {
+                    FilterChip(category.name, category.id == categoryId, onClick = {
                         categoryId = category.id
                         showCategoryPicker = false
                     })
                 }
-                Text(stringResource(R.string.entry_all_categories), style = MzTypography.labelCaps)
+                Text(stringResource(R.string.entry_all_categories), style = MizanType.labelCaps)
                 categories.filter { it.parentId == null && it.name.contains(categorySearch, ignoreCase = true) }.forEach { parent ->
-                    MzChip(
+                    FilterChip(
                         label = if (expandedCategoryParentId == parent.id) "⌄ ${parent.name}" else "› ${parent.name}",
                         selected = parent.id == categoryId,
                         onClick = {
@@ -1255,15 +1258,15 @@ fun V2EntryScreen(
                     )
                     if (expandedCategoryParentId == parent.id) {
                         categories.filter { it.parentId == parent.id }.forEach { child ->
-                            MzChip("  ${child.name}", child.id == categoryId, onClick = {
+                            FilterChip("  ${child.name}", child.id == categoryId, onClick = {
                                 categoryId = child.id
                                 showCategoryPicker = false
                             })
                         }
                     }
                 }
-                MzInput(newCategoryName, { newCategoryName = it }, stringResource(R.string.entry_new_category))
-                MzButton(
+                Field(newCategoryName, { newCategoryName = it }, stringResource(R.string.entry_new_category))
+                MizanButton(
                     stringResource(R.string.entry_create_category),
                     onClick = {
                         val name = newCategoryName.trim()
@@ -1309,9 +1312,9 @@ private fun AccountChips(
     selectedId: String,
     onSelected: (String) -> Unit,
 ) {
-    MzChipRow {
+    ChipRow {
         accounts.forEach { account ->
-            MzChip(account.name, account.id == selectedId, { onSelected(account.id) })
+            FilterChip(account.name, account.id == selectedId, { onSelected(account.id) })
         }
     }
 }
@@ -1322,9 +1325,9 @@ private fun CurrencyChips(
     selected: String,
     onSelected: (String) -> Unit,
 ) {
-    MzChipRow {
+    ChipRow {
         currencies.forEach { currency ->
-            MzChip(currency, currency == selected, { onSelected(currency) })
+            FilterChip(currency, currency == selected, { onSelected(currency) })
         }
     }
 }
@@ -1366,15 +1369,15 @@ private fun ReceiptThumbnail(
                 }.getOrNull()
             }
     }
-    MzCard(
+    ListCard(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .clickable(onClick = onRemove),
     ) {
         Row(
-            modifier = Modifier.padding(MzSpacing.gutter),
-            horizontalArrangement = Arrangement.spacedBy(MzSpacing.gutter),
+            modifier = Modifier.padding(MizanSpace.inCard),
+            horizontalArrangement = Arrangement.spacedBy(MizanSpace.inCard),
         ) {
             image?.let {
                 Image(
@@ -1392,7 +1395,7 @@ private fun ReceiptThumbnail(
                 } else {
                     stringResource(R.string.entry_receipt_tap_to_remove_2, ordinal)
                 },
-                style = MzTypography.bodySmall,
+                style = MizanType.bodySmall,
             )
         }
     }
@@ -1450,8 +1453,8 @@ private fun V2EntryBudgetLine(
                 name,
                 amountLabel(kotlin.math.abs(remaining), "EGP", AmountStyle.NEUTRAL, hideAmounts),
             ),
-            color = LocalMzTokens.current.textDim,
-            style = MzTypography.bodySmall,
+            color = Mizan.colors.dim,
+            style = MizanType.bodySmall,
         )
     }
 }

@@ -21,6 +21,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.mizan.R
 import app.mizan.data.repository.MizanRepository
 import app.mizan.data.settings.SettingFlag
+import app.mizan.ui.v2.theme.Mizan
+import app.mizan.ui.v2.theme.MizanType
 import kotlinx.coroutines.launch
 
 @Composable
@@ -42,9 +44,9 @@ fun V2MoreScreen(onNavigate: (V2Route) -> Unit) {
         )
     V2SettingsList {
         groups.forEach { (heading, rows) ->
-            item { Text(stringResource(heading), color = LocalMzTokens.current.text, style = MzTypography.title) }
+            item { Text(stringResource(heading), color = Mizan.colors.text, style = MizanType.section) }
             item {
-                MzCard {
+                ListCard {
                     Column {
                         rows.forEach { (icon, label, route) ->
                             V2SettingRow(icon, stringResource(label)) { onNavigate(route) }
@@ -53,6 +55,6 @@ fun V2MoreScreen(onNavigate: (V2Route) -> Unit) {
                 }
             }
         }
-        item { Text(stringResource(R.string.p13_privacy), color = LocalMzTokens.current.textDim) }
+        item { Text(stringResource(R.string.p13_privacy), color = Mizan.colors.dim) }
     }
 }

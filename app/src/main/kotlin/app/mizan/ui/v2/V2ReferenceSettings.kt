@@ -33,6 +33,8 @@ import app.mizan.data.db.LabelEntity
 import app.mizan.data.repository.MizanRepository
 import app.mizan.data.repository.ReferenceSettingsWriter
 import app.mizan.data.settings.SettingText
+import app.mizan.ui.v2.theme.Mizan
+import app.mizan.ui.v2.theme.MizanType
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -106,10 +108,10 @@ fun V2ReferenceSettingsContent(
     val shown = remember(categories, tab, archived) { categories.orEmpty().filter { it.kind == kind && it.archived == archived } }
     val roots = if (archived) shown else shown.filter { it.parentId == null }
     V2SettingsList {
-        item { MzSegmented(tabs, tab, { tab = it }) }
+        item { Segmented(tabs, tab, { tab = it }) }
         item {
             Row {
-                MzButton(stringResource(R.string.p13_add), {
+                MizanButton(stringResource(R.string.p13_add), {
                     if (tab == 2) {
                         labelForm = LabelEntity(UUID.randomUUID().toString(), "", P13Palette.first())
                     } else {
@@ -122,21 +124,21 @@ fun V2ReferenceSettingsContent(
                                 kind = kind,
                             )
                     }
-                }, style = MzButtonStyle.SECONDARY)
+                }, kind = MizanButtonKind.Secondary)
                 TextButton(onClick = { archived = !archived }) {
                     Text(stringResource(if (archived) R.string.p13_active else R.string.p13_archived))
                 }
             }
         }
-        if (error) item { Text(stringResource(R.string.p13_error), color = LocalMzTokens.current.expense) }
-        if (onUndo != null) item { MzButton(stringResource(R.string.p13_undo), onUndo, style = MzButtonStyle.GHOST) }
+        if (error) item { Text(stringResource(R.string.p13_error), color = Mizan.colors.expense) }
+        if (onUndo != null) item { MizanButton(stringResource(R.string.p13_undo), onUndo, kind = MizanButtonKind.Ghost) }
         if (categories == null) {
-            items(4) { MzSkeleton(Modifier.fillMaxWidth(), 80.dp) }
+            items(4) { Skeleton(Modifier.fillMaxWidth(), 80.dp) }
         } else if (tab == 2) {
             val visible = labels.filter { it.archived == archived }
             if (visible.isEmpty()) {
                 item {
-                    MzEmptyState(
+                    EmptyState(
                         stringResource(R.string.p13_empty),
                         stringResource(R.string.p13_labels_hint),
                         stringResource(R.string.p13_add),
@@ -147,9 +149,9 @@ fun V2ReferenceSettingsContent(
                 }
             }
             items(visible, key = LabelEntity::id) { label ->
-                MzCard {
+                ListCard {
                     Column {
-                        MzListRow("label", label.name, label.name, "", trailing = {
+                        ListRow("label", label.name, label.name, "", trailing = {
                             TextButton(onClick = { labelForm = label }) { Text(stringResource(R.string.p13_edit)) }
                             TextButton(onClick = { onArchiveLabel(label) }) {
                                 Text(stringResource(if (archived) R.string.p13_restore else R.string.p13_archive))
@@ -176,7 +178,7 @@ fun V2ReferenceSettingsContent(
         } else {
             if (roots.isEmpty()) {
                 item {
-                    MzEmptyState(
+                    EmptyState(
                         stringResource(R.string.p13_empty),
                         stringResource(R.string.p13_categories_hint),
                         stringResource(R.string.p13_add),
@@ -200,13 +202,13 @@ fun V2ReferenceSettingsContent(
                         it.id in ReferenceSettingsWriter.branch(parent.id, categories.orEmpty()) && ReferenceSettingsWriter.locked(it)
                     }
                 val locked = ReferenceSettingsWriter.locked(parent)
-                MzCard(Modifier.fillMaxWidth()) {
+                ListCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row {
                             Column(Modifier.weight(1f)) {
                                 Text(
                                     if (parent.isDebtService) stringResource(R.string.p13_debt_payments) else parent.name,
-                                    style = MzTypography.title,
+                                    style = MizanType.section,
                                 )
                                 Text(
                                     if (locked) {
@@ -214,7 +216,7 @@ fun V2ReferenceSettingsContent(
                                     } else {
                                         stringResource(R.string.p13_children, children.size)
                                     },
-                                    style = MzTypography.bodySmall,
+                                    style = MizanType.bodySmall,
                                 )
                             }
                             if (children.isNotEmpty()) {
@@ -257,7 +259,7 @@ fun V2ReferenceSettingsContent(
                                         Text(
                                             if (child.isDebtService) stringResource(R.string.p13_debt_payments) else child.name,
                                             Modifier.weight(1f),
-                                            style = MzTypography.body,
+                                            style = MizanType.body,
                                         )
                                         if (ReferenceSettingsWriter.locked(child)) {
                                             MzIcon(
@@ -326,7 +328,7 @@ private fun ReferenceNameDialog(
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(text, { text = it }, label = { Text(stringResource(R.string.p13_name)) }, singleLine = true)
                 P13ColorPicker(tone) { tone = it }
-                if (invalid) Text(stringResource(R.string.p13_error), color = LocalMzTokens.current.expense)
+                if (invalid) Text(stringResource(R.string.p13_error), color = Mizan.colors.expense)
             }
         },
         confirmButton = {

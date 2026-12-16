@@ -34,6 +34,8 @@ import app.mizan.data.db.CurrencyEntity
 import app.mizan.data.db.FxRateEntity
 import app.mizan.data.repository.MizanRepository
 import app.mizan.data.settings.SettingsSnapshot
+import app.mizan.ui.v2.theme.Mizan
+import app.mizan.ui.v2.theme.MizanType
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 
@@ -82,8 +84,8 @@ fun V2CurrenciesContent(
     val rateByCurrency = remember(rates) { rates.associateBy { it.currency } }
     V2SettingsList {
         item {
-            MzCard {
-                MzListRow(
+            ListCard {
+                ListRow(
                     "lock",
                     stringResource(R.string.p13_base_locked),
                     stringResource(R.string.p13_base_locked),
@@ -91,20 +93,20 @@ fun V2CurrenciesContent(
                 )
             }
         }
-        item { MzButton(stringResource(R.string.p13_refresh), onRefresh, style = MzButtonStyle.SECONDARY) }
-        if (error != null) item { Text(error, color = LocalMzTokens.current.expense) }
+        item { MizanButton(stringResource(R.string.p13_refresh), onRefresh, kind = MizanButtonKind.Secondary) }
+        if (error != null) item { Text(error, color = Mizan.colors.expense) }
         if (currencies == null) {
-            items(4) { MzSkeleton(Modifier.fillMaxWidth(), 80.dp) }
+            items(4) { Skeleton(Modifier.fillMaxWidth(), 80.dp) }
         } else {
             items(currencies.filter { it.code != "EGP" }, key = CurrencyEntity::code) { currency ->
                 val rate = rateByCurrency[currency.code]
-                MzCard(Modifier.fillMaxWidth()) {
+                ListCard(Modifier.fillMaxWidth()) {
                     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(currency.code, style = MzTypography.title)
-                            Text(currency.name, style = MzTypography.bodySmall)
+                            Text(currency.code, style = MizanType.section)
+                            Text(currency.name, style = MizanType.bodySmall)
                             if (rate != null) {
-                                Text(stringResource(R.string.p13_fx_rate, currency.code, rate.egpPerUnit), style = MzTypography.bodySmall)
+                                Text(stringResource(R.string.p13_fx_rate, currency.code, rate.egpPerUnit), style = MizanType.bodySmall)
                                 Text(
                                     stringResource(
                                         if (currency.code in
@@ -115,16 +117,16 @@ fun V2CurrenciesContent(
                                             R.string.p13_midmarket
                                         },
                                     ),
-                                    style = MzTypography.bodySmall,
+                                    style = MizanType.bodySmall,
                                 )
                                 val ageHours = ((System.currentTimeMillis() - rate.fetchedAt).coerceAtLeast(0) / 3_600_000)
                                 Text(
                                     stringResource(if (ageHours >= 48) R.string.p13_rate_stale else R.string.p13_rate_age, ageHours),
-                                    color = if (ageHours >= 48) LocalMzTokens.current.warning else LocalMzTokens.current.textDim,
-                                    style = MzTypography.bodySmall,
+                                    color = if (ageHours >= 48) Mizan.colors.warning else Mizan.colors.dim,
+                                    style = MizanType.bodySmall,
                                 )
                             } else {
-                                Text(stringResource(R.string.p13_no_rate), color = LocalMzTokens.current.warning)
+                                Text(stringResource(R.string.p13_no_rate), color = Mizan.colors.warning)
                             }
                         }
                         Switch(currency.enabled, { onEnable(currency.code, it) })
@@ -144,7 +146,7 @@ fun V2CurrenciesContent(
                     .clickable {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.exchangerate-api.com")))
                     }.padding(12.dp),
-                color = LocalMzTokens.current.champagne,
+                color = Mizan.colors.primary,
             )
         }
     }

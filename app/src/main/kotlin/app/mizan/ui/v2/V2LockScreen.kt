@@ -24,6 +24,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.mizan.R
+import app.mizan.ui.v2.theme.Mizan
+import app.mizan.ui.v2.theme.MizanType
 
 @Composable
 fun V2LockScreen(
@@ -33,7 +35,7 @@ fun V2LockScreen(
     message: String? = null,
     prompting: Boolean = false,
 ) {
-    Box(Modifier.fillMaxSize().background(LocalMzTokens.current.canvas).safeDrawingPadding()) {
+    Box(Modifier.fillMaxSize().background(Mizan.colors.bg).safeDrawingPadding()) {
         Column(
             Modifier.align(Alignment.Center).fillMaxWidth().padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -47,27 +49,33 @@ fun V2LockScreen(
             Spacer(Modifier.height(20.dp))
             Text(
                 stringResource(R.string.lock_title),
-                style = MzTypography.headline,
-                color = LocalMzTokens.current.text,
+                style = MizanType.screenTitle,
+                color = Mizan.colors.text,
                 textAlign = TextAlign.Center,
             )
-            Text(stringResource(R.string.lock_hidden), style = MzTypography.body, color = LocalMzTokens.current.textDim)
+            Text(stringResource(R.string.lock_hidden), style = MizanType.body, color = Mizan.colors.dim)
             Spacer(Modifier.height(24.dp))
-            MzButton(stringResource(R.string.lock_unlock), onUnlock, Modifier.fillMaxWidth(), MzButtonStyle.SECONDARY, enabled = !prompting)
-            MzButton(
+            MizanButton(
+                stringResource(R.string.lock_unlock),
+                onUnlock,
+                Modifier.fillMaxWidth(),
+                MizanButtonKind.Secondary,
+                enabled = !prompting,
+            )
+            MizanButton(
                 stringResource(R.string.lock_device_pin),
                 onDevicePin,
                 Modifier.fillMaxWidth(),
-                MzButtonStyle.GHOST,
+                MizanButtonKind.Ghost,
                 enabled = !prompting,
             )
-            message?.let { Text(it, style = MzTypography.bodySmall, color = LocalMzTokens.current.warning, textAlign = TextAlign.Center) }
+            message?.let { Text(it, style = MizanType.bodySmall, color = Mizan.colors.warning, textAlign = TextAlign.Center) }
         }
         Text(
             if (timeoutSeconds == 0) stringResource(R.string.lock_immediate) else stringResource(R.string.lock_timeout, timeoutSeconds),
             Modifier.align(Alignment.BottomCenter).padding(24.dp),
-            style = MzTypography.bodySmall,
-            color = LocalMzTokens.current.textDim,
+            style = MizanType.bodySmall,
+            color = Mizan.colors.dim,
             textAlign = TextAlign.Center,
         )
     }

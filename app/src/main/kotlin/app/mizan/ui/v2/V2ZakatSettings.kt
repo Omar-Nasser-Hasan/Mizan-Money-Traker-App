@@ -35,6 +35,7 @@ import app.mizan.domain.money.MoneyMath
 import app.mizan.domain.plan.DebtBalance
 import app.mizan.domain.zakat.ZakatCalculator
 import app.mizan.domain.zakat.ZakatInput
+import app.mizan.ui.v2.theme.Mizan
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -221,34 +222,34 @@ fun V2ZakatContent(
         }
     V2SettingsList {
         if (model == null) {
-            items(4) { MzSkeleton(Modifier.fillMaxWidth().testTag("p13-zakat-loading"), 80.dp) }
+            items(4) { Skeleton(Modifier.fillMaxWidth().testTag("p13-zakat-loading"), 80.dp) }
         } else {
-            item { Text(stringResource(R.string.p13_zakat_disclaimer), color = LocalMzTokens.current.text) }
+            item { Text(stringResource(R.string.p13_zakat_disclaimer), color = Mizan.colors.text) }
             if (model.incomplete) {
                 item {
                     Text(
                         stringResource(R.string.p13_zakat_incomplete),
-                        color = LocalMzTokens.current.expense,
+                        color = Mizan.colors.expense,
                     )
                 }
             }
             item {
-                MzCard {
+                ListCard {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         P13ZakatField(R.string.p13_zakat_cash, cashEdit, model.cash, hideAmounts) { cashEdit = it }
                         P13ZakatField(R.string.p13_zakat_debts, debtEdit, model.debts, hideAmounts) { debtEdit = it }
                         P13ZakatField(R.string.p13_zakat_cards, cardEdit, model.cards, hideAmounts) { cardEdit = it }
                         P13ZakatField(R.string.p13_zakat_gold_rate, priceEdit, model.gold24, hideAmounts) { priceEdit = it }
                         OutlinedTextField(grams, { grams = it }, label = { Text(stringResource(R.string.p13_nisab_grams)) })
-                        MzToggle(receivables, { receivables = it }, stringResource(R.string.p13_include_receivables))
+                        Toggle(receivables, { receivables = it }, stringResource(R.string.p13_include_receivables))
                         AmountText(model.receivables, "EGP", hideAmounts = hideAmounts)
                     }
                 }
             }
             items(model.holdings, key = { it.asset.id }) { position ->
-                MzCard {
+                ListCard {
                     Column(Modifier.padding(16.dp)) {
-                        MzToggle(position.asset.id !in excluded, {
+                        Toggle(position.asset.id !in excluded, {
                             excluded = if (it) excluded - position.asset.id else excluded + position.asset.id
                         }, position.asset.name)
                         AmountText(position.valueEgpMinor, "EGP", hideAmounts = hideAmounts)
@@ -258,7 +259,7 @@ fun V2ZakatContent(
             }
             result?.let { calculated ->
                 item {
-                    MzCard {
+                    ListCard {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(stringResource(R.string.p13_eligible))
                             AmountText(calculated.eligibleMinor, "EGP", hideAmounts = hideAmounts)
@@ -266,14 +267,14 @@ fun V2ZakatContent(
                             AmountText(calculated.nisabMinor, "EGP", hideAmounts = hideAmounts)
                             Text(stringResource(R.string.p13_zakat_due))
                             AmountText(calculated.dueMinor, "EGP", hideAmounts = hideAmounts)
-                            MzButton(stringResource(R.string.p13_log_zakat), onPay)
+                            MizanButton(stringResource(R.string.p13_log_zakat), onPay)
                         }
                     }
                 }
             }
-            if (result == null) item { Text(stringResource(R.string.p13_error), color = LocalMzTokens.current.expense) }
+            if (result == null) item { Text(stringResource(R.string.p13_error), color = Mizan.colors.expense) }
             item {
-                MzCard {
+                ListCard {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(stringResource(R.string.p13_hijri_reminder))
                         OutlinedTextField(
@@ -292,7 +293,7 @@ fun V2ZakatContent(
                             },
                             label = { Text(stringResource(R.string.p13_hijri_day)) },
                         )
-                        MzButton(stringResource(R.string.p13_save), {
+                        MizanButton(stringResource(R.string.p13_save), {
                             onReminder(month.toInt(), day.toInt())
                             reminderSaved = true
                         }, enabled = month.toIntOrNull() in 1..12 && day.toIntOrNull() in 1..30)

@@ -28,6 +28,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import app.mizan.R
+import app.mizan.ui.v2.theme.Mizan
+import app.mizan.ui.v2.theme.MizanType
 
 @Composable
 fun V2SecureSetupScreen(
@@ -65,27 +67,27 @@ fun V2SecureSetupScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item {
-                MzCard(Modifier.fillMaxWidth()) {
+                ListCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(stringResource(R.string.setup_lock_toggle), style = MzTypography.title)
-                                Text(stringResource(R.string.setup_lock_description), style = MzTypography.bodySmall)
+                                Text(stringResource(R.string.setup_lock_toggle), style = MizanType.section)
+                                Text(stringResource(R.string.setup_lock_description), style = MizanType.bodySmall)
                             }
                             Switch(lockEnabled, { lockEnabled = it }, enabled = canLock && !saving)
                         }
-                        if (!canLock) Text(stringResource(R.string.setup_lock_unavailable), style = MzTypography.bodySmall)
+                        if (!canLock) Text(stringResource(R.string.setup_lock_unavailable), style = MizanType.bodySmall)
                     }
                 }
             }
             item {
-                MzCard(Modifier.fillMaxWidth()) {
+                ListCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        MzIcon("encrypted", stringResource(R.string.setup_passphrase), tint = LocalMzTokens.current.champagne)
+                        MzIcon("encrypted", stringResource(R.string.setup_passphrase), tint = Mizan.colors.primary)
                         Text(
                             stringResource(R.string.setup_passphrase_warning),
-                            color = LocalMzTokens.current.warning,
-                            style = MzTypography.body,
+                            color = Mizan.colors.warning,
+                            style = MizanType.body,
                         )
                         OutlinedTextField(
                             passphrase,

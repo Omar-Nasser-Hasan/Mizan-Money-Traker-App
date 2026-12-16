@@ -47,6 +47,9 @@ import app.mizan.domain.money.MoneyMath
 import app.mizan.domain.plan.GoalMath
 import app.mizan.domain.plan.GoalProgress
 import app.mizan.domain.plan.GoalStatus
+import app.mizan.ui.v2.theme.Mizan
+import app.mizan.ui.v2.theme.MizanSpace
+import app.mizan.ui.v2.theme.MizanType
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -128,7 +131,7 @@ fun V2GoalsScreen(
     val contributions = selectedContributionsState?.value.orEmpty()
     val visible = cards.filter { it.goal.status == tab }
     Column(Modifier.fillMaxSize()) {
-        MzSegmented(
+        Segmented(
             listOf(
                 stringResource(R.string.home_budgets),
                 stringResource(R.string.stats_waterfall_planned),
@@ -155,9 +158,9 @@ fun V2GoalsScreen(
                     },
                 )
             },
-            Modifier.padding(horizontal = MzSpacing.sideMargin, vertical = 8.dp),
+            Modifier.padding(horizontal = MizanSpace.screen, vertical = 8.dp),
         )
-        MzSegmented(
+        Segmented(
             listOf(
                 stringResource(R.string.goal_active),
                 stringResource(R.string.goal_paused),
@@ -168,20 +171,20 @@ fun V2GoalsScreen(
                 tab =
                     listOf("ACTIVE", "PAUSED", "REACHED")[it]
             },
-            Modifier.padding(horizontal = MzSpacing.sideMargin),
+            Modifier.padding(horizontal = MizanSpace.screen),
         )
         LazyColumn(
-            Modifier.weight(1f).padding(horizontal = MzSpacing.sideMargin),
-            verticalArrangement = Arrangement.spacedBy(MzSpacing.gutter),
+            Modifier.weight(1f).padding(horizontal = MizanSpace.screen),
+            verticalArrangement = Arrangement.spacedBy(MizanSpace.inCard),
             contentPadding =
                 androidx.compose.foundation.layout
                     .PaddingValues(vertical = 12.dp),
         ) {
             val active = cards.filter { it.goal.status == "ACTIVE" }
             item {
-                MzCard(Modifier.fillMaxWidth()) {
+                ListCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(R.string.goal_saved_of_target), style = MzTypography.labelCaps)
+                        Text(stringResource(R.string.goal_saved_of_target), style = MizanType.labelCaps)
                         GoalAmountLine(stringResource(R.string.goal_saved), active.sumOf { it.progress.progressMinor }, hideAmounts)
                         GoalAmountLine(stringResource(R.string.goal_target), active.sumOf { it.goal.targetMinor }, hideAmounts)
                         val pct =
@@ -189,17 +192,17 @@ fun V2GoalsScreen(
                                 val target = active.sumOf { it.goal.targetMinor }
                                 if (target > 0) (saved * 100 / target).coerceAtMost(100) else 0
                             } ?: 0
-                        MzBudgetBar(pct / 100f)
+                        ProgressBar(pct / 100f)
                         Text(
                             stringResource(R.string.goal_across_active, if (hideAmounts) "•••" else "$pct%", active.size),
-                            style = MzTypography.bodySmall,
+                            style = MizanType.bodySmall,
                         )
                     }
                 }
             }
             if (visible.isEmpty()) {
                 item {
-                    MzCard(Modifier.fillMaxWidth()) {
+                    ListCard(Modifier.fillMaxWidth()) {
                         Text(
                             stringResource(
                                 when (tab) {
@@ -209,13 +212,13 @@ fun V2GoalsScreen(
                                 },
                             ),
                             Modifier.padding(18.dp),
-                            style = MzTypography.bodySmall,
+                            style = MizanType.bodySmall,
                         )
                     }
                 }
             }
             items(visible, key = { it.goal.id }) { card ->
-                MzCard(Modifier.fillMaxWidth().clickable { selected = card.goal.id }) {
+                ListCard(Modifier.fillMaxWidth().clickable { selected = card.goal.id }) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
@@ -230,15 +233,15 @@ fun V2GoalsScreen(
                                     ),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                MzIcon(card.goal.icon, card.goal.name, tint = LocalMzTokens.current.canvas)
+                                MzIcon(card.goal.icon, card.goal.name, tint = Mizan.colors.bg)
                             }
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(card.goal.name, style = MzTypography.title)
+                                Text(card.goal.name, style = MizanType.section)
                                 Text(
                                     card.sources.firstOrNull()?.let { stringResource(R.string.goal_backed_by, it.name) }
                                         ?: stringResource(R.string.goal_manual_contributions),
-                                    style = MzTypography.bodySmall,
+                                    style = MizanType.bodySmall,
                                 )
                             }
                             Text(
@@ -249,10 +252,10 @@ fun V2GoalsScreen(
                                         .takeIf { card.goal.targetMinor > 0 }
                                         ?.let { it * 100 / card.goal.targetMinor } ?: 0}%"
                                 },
-                                style = MzTypography.title,
+                                style = MizanType.section,
                             )
                         }
-                        MzBudgetBar(if (card.goal.targetMinor > 0) card.progress.progressMinor.toFloat() / card.goal.targetMinor else 0f)
+                        ProgressBar(if (card.goal.targetMinor > 0) card.progress.progressMinor.toFloat() / card.goal.targetMinor else 0f)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             AmountText(card.progress.progressMinor, "EGP", hideAmounts = hideAmounts)
                             AmountText(card.goal.targetMinor, "EGP", hideAmounts = hideAmounts)
@@ -267,18 +270,18 @@ fun V2GoalsScreen(
                                     )
                                 }
                                     ?: stringResource(R.string.goal_no_target_date),
-                                style = MzTypography.bodySmall,
+                                style = MizanType.bodySmall,
                             )
-                            Text(stringResource(R.string.goal_monthly_needed), style = MzTypography.bodySmall)
+                            Text(stringResource(R.string.goal_monthly_needed), style = MizanType.bodySmall)
                             AmountText(
                                 card.progress.monthlyNeeded(today),
                                 "EGP",
                                 hideAmounts = hideAmounts,
-                                textStyle = MzTypography.bodySmall,
+                                textStyle = MizanType.bodySmall,
                             )
                         }
                         if (card.goal.status == "ACTIVE" && card.progress.needsReachedPrompt) {
-                            MzButton(
+                            MizanButton(
                                 stringResource(R.string.goal_mark_as_reached),
                                 { scope.launch { repository.setGoalStatus(card.goal.id, "REACHED") } },
                                 Modifier.fillMaxWidth(),
@@ -286,11 +289,11 @@ fun V2GoalsScreen(
                         } else if (card.goal.status == "ACTIVE" && card.monthsBehind > 0L) {
                             Text(
                                 stringResource(R.string.goal_behind_by_months, card.monthsBehind),
-                                style = MzTypography.bodySmall,
-                                color = LocalMzTokens.current.warning,
+                                style = MizanType.bodySmall,
+                                color = Mizan.colors.warning,
                             )
                         } else if (card.goal.status == "ACTIVE") {
-                            Text(stringResource(R.string.goal_on_track), style = MzTypography.bodySmall)
+                            Text(stringResource(R.string.goal_on_track), style = MizanType.bodySmall)
                         }
                     }
                 }
@@ -300,38 +303,38 @@ fun V2GoalsScreen(
     selected?.let { id ->
         val card = cards.firstOrNull { it.goal.id == id }
         if (card != null) {
-            MzSheet(onDismissRequest = { selected = null }) {
-                Text(card.goal.name, style = MzTypography.title)
-                Text(stringResource(R.string.goal_linked_sources), style = MzTypography.labelCaps)
-                if (card.sources.isEmpty()) Text(stringResource(R.string.goal_no_linked_sources), style = MzTypography.bodySmall)
+            BottomSheet(onDismissRequest = { selected = null }) {
+                Text(card.goal.name, style = MizanType.section)
+                Text(stringResource(R.string.goal_linked_sources), style = MizanType.labelCaps)
+                if (card.sources.isEmpty()) Text(stringResource(R.string.goal_no_linked_sources), style = MizanType.bodySmall)
                 card.sources.forEach { source ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("${source.name} · ${if (hideAmounts) "•••" else "${source.allocationPct}%"}", style = MzTypography.bodySmall)
+                        Text("${source.name} · ${if (hideAmounts) "•••" else "${source.allocationPct}%"}", style = MizanType.bodySmall)
                         AmountText(
                             MoneyMath.percentOf(source.valueMinor, source.allocationPct),
                             "EGP",
                             hideAmounts = hideAmounts,
-                            textStyle = MzTypography.bodySmall,
+                            textStyle = MizanType.bodySmall,
                         )
                     }
                 }
-                Text(stringResource(R.string.goal_manual_contributions), style = MzTypography.labelCaps)
+                Text(stringResource(R.string.goal_manual_contributions), style = MizanType.labelCaps)
                 contributions.forEach { contribution ->
-                    Text("${contribution.date} · ${contribution.note}", style = MzTypography.bodySmall)
+                    Text("${contribution.date} · ${contribution.note}", style = MizanType.bodySmall)
                     AmountText(contribution.amountMinor, "EGP", hideAmounts = hideAmounts)
                 }
                 var amount by rememberSaveable(id) { mutableStateOf("") }
                 var note by rememberSaveable(id) { mutableStateOf("") }
                 val contribution = EntryCalculator.parse(amount, egpDecimals)
-                MzInput(
+                Field(
                     amount,
                     { amount = it },
                     stringResource(R.string.goal_add_contribution_egp),
                     errorText = amountInputError(contribution, "EGP", egpDecimals),
                     masked = hideAmounts,
                 )
-                MzInput(note, { note = it }, stringResource(R.string.p13_note))
-                MzButton(stringResource(R.string.goal_add_contribution), {
+                Field(note, { note = it }, stringResource(R.string.p13_note))
+                MizanButton(stringResource(R.string.goal_add_contribution), {
                     val minor = (contribution as? EntryAmount.Valid)?.minor
                     if (minor != null) {
                         scope.launch {
@@ -344,11 +347,11 @@ fun V2GoalsScreen(
                         }
                     }
                 }, Modifier.fillMaxWidth(), enabled = contribution is EntryAmount.Valid)
-                MzButton(stringResource(R.string.goal_edit_goal), {
+                MizanButton(stringResource(R.string.goal_edit_goal), {
                     selected = null
                     onNavigate(V2Route.EditGoal(id))
-                }, Modifier.fillMaxWidth(), MzButtonStyle.GHOST)
-                MzButton(
+                }, Modifier.fillMaxWidth(), MizanButtonKind.Ghost)
+                MizanButton(
                     if (card.goal.status ==
                         "PAUSED"
                     ) {
@@ -372,13 +375,13 @@ fun V2GoalsScreen(
                         }
                     },
                     Modifier.fillMaxWidth(),
-                    MzButtonStyle.GHOST,
+                    MizanButtonKind.Ghost,
                 )
                 var deleted by rememberSaveable(id) { mutableStateOf(card.goal.status == "DELETED") }
                 var restoreStatus by rememberSaveable(id) { mutableStateOf("ACTIVE") }
                 if (deleted) {
-                    Text(stringResource(R.string.goal_goal_deleted), style = MzTypography.bodySmall)
-                    MzButton(stringResource(R.string.p13_undo), {
+                    Text(stringResource(R.string.goal_goal_deleted), style = MizanType.bodySmall)
+                    MizanButton(stringResource(R.string.p13_undo), {
                         scope.launch {
                             repository.setGoalStatus(id, restoreStatus)
                             deleted = false
@@ -386,13 +389,13 @@ fun V2GoalsScreen(
                         }
                     }, Modifier.fillMaxWidth())
                 } else {
-                    MzButton(stringResource(R.string.goal_delete_goal), {
+                    MizanButton(stringResource(R.string.goal_delete_goal), {
                         restoreStatus = card.goal.status
                         scope.launch {
                             repository.setGoalStatus(id, "DELETED")
                             deleted = true
                         }
-                    }, Modifier.fillMaxWidth(), MzButtonStyle.GHOST)
+                    }, Modifier.fillMaxWidth(), MizanButtonKind.Ghost)
                 }
             }
         }
@@ -502,15 +505,15 @@ fun V2GoalForm(
     val sources = accounts.map { "account:${it.id}" to it.name } + assets.map { "asset:${it.id}" to it.name }
     Column(Modifier.fillMaxSize()) {
         LazyColumn(
-            Modifier.weight(1f).fillMaxWidth().padding(horizontal = MzSpacing.sideMargin),
-            verticalArrangement = Arrangement.spacedBy(MzSpacing.gutter),
+            Modifier.weight(1f).fillMaxWidth().padding(horizontal = MizanSpace.screen),
+            verticalArrangement = Arrangement.spacedBy(MizanSpace.inCard),
             contentPadding =
                 androidx.compose.foundation.layout
                     .PaddingValues(vertical = 12.dp),
         ) {
-            item { MzInput(name, { name = it }, stringResource(R.string.goal_goal_name)) }
+            item { Field(name, { name = it }, stringResource(R.string.goal_goal_name)) }
             item {
-                Text(stringResource(R.string.goal_emblem), style = MzTypography.labelCaps)
+                Text(stringResource(R.string.goal_emblem), style = MizanType.labelCaps)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     goalIcons.forEach { candidate ->
                         Box(
@@ -521,9 +524,9 @@ fun V2GoalForm(
                                     if (candidate ==
                                         icon
                                     ) {
-                                        LocalMzTokens.current.champagne
+                                        Mizan.colors.primary
                                     } else {
-                                        LocalMzTokens.current.raisedSurface
+                                        Mizan.colors.raised
                                     },
                                 ).clickable { icon = candidate },
                             contentAlignment = Alignment.Center,
@@ -535,15 +538,15 @@ fun V2GoalForm(
                                     if (candidate ==
                                         icon
                                     ) {
-                                        LocalMzTokens.current.onChampagne
+                                        Mizan.colors.onPrimary
                                     } else {
-                                        LocalMzTokens.current.textDim
+                                        Mizan.colors.dim
                                     },
                             )
                         }
                     }
                 }
-                Text(stringResource(R.string.goal_palette_tone), style = MzTypography.labelCaps)
+                Text(stringResource(R.string.goal_palette_tone), style = MizanType.labelCaps)
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     goalTones.forEach { tone ->
                         Box(
@@ -571,26 +574,26 @@ fun V2GoalForm(
                 }
             }
             item {
-                MzInput(
+                Field(
                     target,
                     { target = it },
                     stringResource(R.string.goal_target_amount_egp),
                     errorText = amountInputError(targetResult, "EGP", egpDecimals),
                     masked = hideAmounts,
                 )
-                MzInput(targetDate, { targetDate = it }, stringResource(R.string.goal_target_date_yyyy_mm_dd))
-                Text(stringResource(R.string.goal_a_target_a_few_years_ahead), style = MzTypography.bodySmall)
+                Field(targetDate, { targetDate = it }, stringResource(R.string.goal_target_date_yyyy_mm_dd))
+                Text(stringResource(R.string.goal_a_target_a_few_years_ahead), style = MizanType.bodySmall)
             }
-            item { Text(stringResource(R.string.goal_funding_sources), style = MzTypography.labelCaps) }
+            item { Text(stringResource(R.string.goal_funding_sources), style = MizanType.labelCaps) }
             items(sources, key = { it.first }) { (key, label) ->
                 val selected = key in selectedSources
                 Column {
-                    MzChip(if (selected) "✓  $label" else label, selected, {
+                    FilterChip(if (selected) "✓  $label" else label, selected, {
                         selectedSources =
                             if (selected) selectedSources - key else selectedSources + (key to "100")
                     })
                     if (selected) {
-                        MzInput(selectedSources[key].orEmpty(), { value ->
+                        Field(selectedSources[key].orEmpty(), { value ->
                             selectedSources =
                                 selectedSources + (key to value.filter(Char::isDigit))
                         }, stringResource(R.string.goal_allocation_other_goals_use, otherAllocations[key] ?: 0))
@@ -601,13 +604,13 @@ fun V2GoalForm(
                 item {
                     Text(
                         stringResource(R.string.goal_a_source_can_be_allocated_at),
-                        color = LocalMzTokens.current.warning,
-                        style = MzTypography.bodySmall,
+                        color = Mizan.colors.warning,
+                        style = MizanType.bodySmall,
                     )
                 }
             }
             item {
-                MzInput(
+                Field(
                     deposit,
                     { deposit = it },
                     stringResource(R.string.goal_one_time_initial_deposit_egp),
@@ -616,9 +619,9 @@ fun V2GoalForm(
                 )
             }
             item {
-                MzCard(Modifier.fillMaxWidth()) {
+                ListCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(R.string.goal_projection), style = MzTypography.title)
+                        Text(stringResource(R.string.goal_projection), style = MizanType.section)
                         GoalAmountLine(stringResource(R.string.goal_monthly_needed), preview.monthlyNeeded(today), hideAmounts)
                         Text(
                             stringResource(
@@ -626,18 +629,18 @@ fun V2GoalForm(
                                 preview.eta(today, preview.monthlyNeeded(today))
                                     ?: targetDate.ifBlank { stringResource(R.string.goal_set_a_target_date) },
                             ),
-                            style = MzTypography.bodySmall,
+                            style = MizanType.bodySmall,
                         )
                     }
                 }
             }
         }
-        MzActionBar {
-            MzButton(
+        FormActionBar {
+            MizanButton(
                 if (goalId == null) stringResource(R.string.goal_create_goal) else stringResource(R.string.asset_save_changes),
                 {
                     val blocked = name.isBlank() || targets <= 0L || !validDeposit
-                    if (blocked || !validTargetDate || !validAllocations()) return@MzButton
+                    if (blocked || !validTargetDate || !validAllocations()) return@MizanButton
                     val id = goalId ?: UUID.randomUUID().toString()
                     val entity =
                         GoalEntity(
@@ -675,7 +678,7 @@ fun V2GoalForm(
                 enabled =
                     name.isNotBlank() && targets > 0L && validDeposit && validTargetDate && validAllocations(),
             )
-            MzButton(stringResource(R.string.p13_cancel), onBack, Modifier.fillMaxWidth(), MzButtonStyle.GHOST)
+            MizanButton(stringResource(R.string.p13_cancel), onBack, Modifier.fillMaxWidth(), MizanButtonKind.Ghost)
         }
     }
 }
@@ -687,7 +690,7 @@ private fun GoalAmountLine(
     hideAmounts: Boolean,
 ) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, style = MzTypography.bodySmall)
-        AmountText(amount, "EGP", hideAmounts = hideAmounts, textStyle = MzTypography.bodySmall)
+        Text(label, style = MizanType.bodySmall)
+        AmountText(amount, "EGP", hideAmounts = hideAmounts, textStyle = MizanType.bodySmall)
     }
 }

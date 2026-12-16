@@ -29,6 +29,7 @@ import app.mizan.data.db.PriceSnapshotEntity
 import app.mizan.data.db.StatsEntryRow
 import app.mizan.data.db.StatsRecordRow
 import app.mizan.domain.stats.Period
+import app.mizan.ui.v2.theme.MizanTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue

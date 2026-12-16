@@ -56,6 +56,9 @@ import app.mizan.domain.entry.ParserContext
 import app.mizan.domain.entry.VoiceParser
 import app.mizan.domain.ledger.ExpenseRequest
 import app.mizan.domain.ledger.LedgerService
+import app.mizan.ui.v2.theme.Mizan
+import app.mizan.ui.v2.theme.MizanTheme
+import app.mizan.ui.v2.theme.MizanThemeMode
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -83,7 +86,7 @@ class P15QualityInstrumentedTest {
         compose.setContent {
             CompositionLocalProvider(LocalDensity provides Density(3.5f, 1.3f)) {
                 MizanTheme {
-                    MzChip("A long category label", false, {}, Modifier.width(100.dp).testTag("wrap-chip"))
+                    FilterChip("A long category label", false, {}, Modifier.width(100.dp).testTag("wrap-chip"))
                 }
             }
         }
@@ -211,14 +214,14 @@ class P15QualityInstrumentedTest {
                         .toFloat() / width
                 CompositionLocalProvider(LocalDensity provides Density(density, 1.3f), LocalConfiguration provides config) {
                     MizanTheme(mode) {
-                        assertEquals(LocalMzTokens.current.text, LocalContentColor.current)
-                        Box(Modifier.fillMaxSize().background(LocalMzTokens.current.canvas)) {
+                        assertEquals(Mizan.colors.text, LocalContentColor.current)
+                        Box(Modifier.fillMaxSize().background(Mizan.colors.bg)) {
                             Box(
                                 Modifier
                                     .requiredSize(
                                         width.dp,
                                         height.dp,
-                                    ).background(LocalMzTokens.current.canvas)
+                                    ).background(Mizan.colors.bg)
                                     .testTag("quality-screen")
                                     .safeDrawingPadding(),
                             ) {

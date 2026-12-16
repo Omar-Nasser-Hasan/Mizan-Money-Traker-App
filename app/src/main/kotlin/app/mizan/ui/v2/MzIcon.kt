@@ -10,11 +10,23 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import app.mizan.R
+import app.mizan.ui.v2.theme.Mizan
 
 private val MaterialSymbolsRounded = FontFamily(Font(R.font.material_symbols_rounded_variable, FontWeight.Light))
+private val MaterialSymbolsRoundedFilled =
+    FontFamily(
+        Font(
+            R.font.material_symbols_rounded_variable,
+            FontWeight.Light,
+            variationSettings =
+                FontVariation.Settings(FontWeight.Light, FontStyle.Normal, FontVariation.Setting("FILL", 1f)),
+        ),
+    )
 private val directGlyphs =
     mapOf(
         "account_balance_wallet" to 0xE850,
@@ -23,15 +35,16 @@ private val directGlyphs =
         "currency_exchange" to 0xEB70,
     )
 
-/** Renders a Material Symbols Rounded ligature at the reference's 300 outlined weight. */
+/** Renders a Material Symbols Rounded ligature at the reference's 300 outlined weight, or filled for an active nav item. */
 @Composable
 @Suppress("ktlint:standard:function-naming")
 fun MzIcon(
     name: String,
     contentDescription: String,
     modifier: Modifier = Modifier,
-    tint: Color = LocalMzTokens.current.textDim,
+    tint: Color = Mizan.colors.dim,
     size: androidx.compose.ui.unit.TextUnit = 24.sp,
+    filled: Boolean = false,
 ) {
     Text(
         text = directGlyphs[name]?.toChar()?.toString() ?: name,
@@ -39,7 +52,7 @@ fun MzIcon(
         color = tint,
         style =
             TextStyle(
-                fontFamily = MaterialSymbolsRounded,
+                fontFamily = if (filled) MaterialSymbolsRoundedFilled else MaterialSymbolsRounded,
                 fontWeight = FontWeight.Light,
                 fontSize = size,
                 lineHeight = size,

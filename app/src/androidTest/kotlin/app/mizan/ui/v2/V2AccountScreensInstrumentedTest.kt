@@ -28,6 +28,7 @@ import app.mizan.data.db.FxRateEntity
 import app.mizan.di.RepositoryEntryPoint
 import app.mizan.domain.plan.CreditCardBalance
 import app.mizan.domain.plan.CreditMath
+import app.mizan.ui.v2.theme.MizanTheme
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking

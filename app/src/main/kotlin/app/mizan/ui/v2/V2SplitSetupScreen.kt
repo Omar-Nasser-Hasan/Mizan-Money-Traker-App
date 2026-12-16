@@ -23,6 +23,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.mizan.R
 import app.mizan.domain.accounts.OnboardingSetup
+import app.mizan.ui.v2.theme.Mizan
+import app.mizan.ui.v2.theme.MizanType
 import java.math.BigDecimal
 
 @Composable
@@ -60,7 +62,7 @@ fun V2SplitSetupScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item {
-                MzCard(Modifier.fillMaxWidth()) {
+                ListCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         TextButton(onClick = {
                             onChange(draft.copy(percentages = V2OnboardingDraft.defaultPercentages(draft.accounts), singleAccountId = null))
@@ -70,18 +72,18 @@ fun V2SplitSetupScreen(
                                 R.string.setup_split_total,
                                 total?.let { BigDecimal.valueOf(it, 2).stripTrailingZeros().toPlainString() } ?: "—",
                             ),
-                            style = MzTypography.bodySmall,
-                            color = if (total == 10_000L) LocalMzTokens.current.income else LocalMzTokens.current.expense,
+                            style = MizanType.bodySmall,
+                            color = if (total == 10_000L) Mizan.colors.income else Mizan.colors.expense,
                         )
                         draft.accounts.forEach { account ->
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                MzIcon(account.icon, account.name, tint = LocalMzTokens.current.investment)
+                                MzIcon(account.icon, account.name, tint = Mizan.colors.investment)
                                 if (draft.singleAccountId != null) {
                                     RadioButton(
                                         selected = draft.singleAccountId == account.id,
                                         onClick = { onChange(draft.copy(singleAccountId = account.id)) },
                                     )
-                                    Text(account.name, style = MzTypography.body)
+                                    Text(account.name, style = MizanType.body)
                                 } else {
                                     OutlinedTextField(
                                         draft.percentages[account.id].orEmpty(),
@@ -98,11 +100,11 @@ fun V2SplitSetupScreen(
                 }
             }
             item {
-                MzButton(
+                MizanButton(
                     stringResource(if (draft.singleAccountId == null) R.string.setup_split_single else R.string.setup_split_reset),
                     { onChange(draft.copy(singleAccountId = if (draft.singleAccountId == null) draft.accounts.first().id else null)) },
                     Modifier.fillMaxWidth(),
-                    MzButtonStyle.GHOST,
+                    MizanButtonKind.Ghost,
                 )
             }
         }

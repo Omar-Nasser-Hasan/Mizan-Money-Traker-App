@@ -38,6 +38,8 @@ import app.mizan.data.db.TrashRow
 import app.mizan.data.settings.SettingFlag
 import app.mizan.data.settings.SettingText
 import app.mizan.data.settings.SettingsSnapshot
+import app.mizan.ui.v2.theme.Mizan
+import app.mizan.ui.v2.theme.MizanTheme
 import app.mizan.worker.WorkerEntryPoint
 import dagger.hilt.android.EntryPointAccessors
 import org.junit.Assert.assertEquals
@@ -355,9 +357,9 @@ class P13ScreensInstrumentedTest {
         compose.setContent {
             screenView = LocalView.current
             MizanTheme {
-                androidx.compose.material3.Surface(color = LocalMzTokens.current.canvas, contentColor = LocalMzTokens.current.text) {
+                androidx.compose.material3.Surface(color = Mizan.colors.bg, contentColor = Mizan.colors.text) {
                     androidx.compose.foundation.layout.Column {
-                        MzTopBar("P13 · Settings")
+                        ScreenTopBar("P13 · Settings")
                         content()
                     }
                 }

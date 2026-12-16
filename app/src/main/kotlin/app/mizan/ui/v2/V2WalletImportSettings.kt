@@ -29,6 +29,7 @@ import app.mizan.data.repository.MizanRepository
 import app.mizan.domain.io.MizanImportPreview
 import app.mizan.domain.io.WalletCsvImporter
 import app.mizan.domain.io.WalletImportPreview
+import app.mizan.ui.v2.theme.Mizan
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -107,9 +108,9 @@ fun V2WalletImportScreen(repository: MizanRepository) {
         }
 
     V2SettingsList {
-        item { Text(stringResource(R.string.p13_import_note), color = LocalMzTokens.current.text) }
+        item { Text(stringResource(R.string.p13_import_note), color = Mizan.colors.text) }
         item {
-            MzButton(
+            MizanButton(
                 stringResource(R.string.p13_choose_import_file),
                 {
                     picker.launch(
@@ -123,11 +124,11 @@ fun V2WalletImportScreen(repository: MizanRepository) {
                 enabled = !busy,
             )
         }
-        error?.let { message -> item { Text(message, color = LocalMzTokens.current.expense) } }
+        error?.let { message -> item { Text(message, color = Mizan.colors.expense) } }
         if (csv != null) {
             if (!mizanManifest) {
                 item {
-                    MzCard {
+                    ListCard {
                         Column(Modifier.padding(16.dp)) {
                             val names = stringResource(R.string.p13_wallet_fields).split("|")
                             WalletCsvImporter.fields.forEachIndexed { index, field ->
@@ -146,7 +147,7 @@ fun V2WalletImportScreen(repository: MizanRepository) {
                 }
             }
             item {
-                MzButton(
+                MizanButton(
                     stringResource(R.string.p13_dry_run),
                     {
                         scope.launch {
@@ -170,22 +171,22 @@ fun V2WalletImportScreen(repository: MizanRepository) {
             item {
                 Text(
                     stringResource(R.string.p13_import_count, checked.events.size),
-                    color = LocalMzTokens.current.text,
+                    color = Mizan.colors.text,
                 )
             }
             item {
-                Text(stringResource(R.string.p13_review_count, checked.reviews.size), color = LocalMzTokens.current.text)
+                Text(stringResource(R.string.p13_review_count, checked.reviews.size), color = Mizan.colors.text)
             }
             items(checked.reviews, key = { "review-${it.sourceRef}-${it.note.hashCode()}" }) { review ->
-                MzCard {
+                ListCard {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(review.sourceRef.ifBlank { stringResource(R.string.p13_mapping_review) })
-                        Text(review.note, color = LocalMzTokens.current.textDim)
+                        Text(review.note, color = Mizan.colors.dim)
                     }
                 }
             }
             items(checked.bucketTotalsMinor.entries.toList(), key = { "mizan-${it.key.account}:${it.key.currency}" }) { (bucket, amount) ->
-                MzCard {
+                ListCard {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(bucket.account)
                         AmountText(amount, bucket.currency, hideAmounts = hidden)
@@ -194,10 +195,10 @@ fun V2WalletImportScreen(repository: MizanRepository) {
             }
             if (checked.rowsWithErrors > 0) item { RowsWithErrors(checked.rowsWithErrors) }
             items(checked.errors, key = { "mizan-error-${it.hashCode()}" }) { message ->
-                Text(message.text(uiResources), color = LocalMzTokens.current.expense)
+                Text(message.text(uiResources), color = Mizan.colors.expense)
             }
             item {
-                MzButton(
+                MizanButton(
                     stringResource(R.string.p13_commit_import),
                     {
                         scope.launch {
@@ -215,15 +216,15 @@ fun V2WalletImportScreen(repository: MizanRepository) {
         }
         preview?.let { checked ->
             item {
-                Text(stringResource(R.string.p13_import_count, checked.records.size), color = LocalMzTokens.current.text)
+                Text(stringResource(R.string.p13_import_count, checked.records.size), color = Mizan.colors.text)
             }
             if (checked.alreadyImported > 0) {
                 item {
-                    Text(stringResource(R.string.p13_import_already, checked.alreadyImported), color = LocalMzTokens.current.textDim)
+                    Text(stringResource(R.string.p13_import_already, checked.alreadyImported), color = Mizan.colors.dim)
                 }
             }
             items(checked.bucketTotalsMinor.entries.toList(), key = { "wallet-${it.key.account}:${it.key.currency}" }) { (bucket, amount) ->
-                MzCard {
+                ListCard {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(bucket.account)
                         AmountText(amount, bucket.currency, hideAmounts = hidden)
@@ -232,10 +233,10 @@ fun V2WalletImportScreen(repository: MizanRepository) {
             }
             if (checked.rowsWithErrors > 0) item { RowsWithErrors(checked.rowsWithErrors) }
             items(checked.errors, key = { "wallet-error-${it.hashCode()}" }) { message ->
-                Text(message.text(uiResources), color = LocalMzTokens.current.expense)
+                Text(message.text(uiResources), color = Mizan.colors.expense)
             }
             item {
-                MzButton(
+                MizanButton(
                     stringResource(R.string.p13_commit_import),
                     {
                         scope.launch {
@@ -256,7 +257,7 @@ fun V2WalletImportScreen(repository: MizanRepository) {
             item {
                 Text(
                     stringResource(R.string.p13_imported, count),
-                    color = LocalMzTokens.current.text,
+                    color = Mizan.colors.text,
                 )
             }
         }
@@ -266,5 +267,5 @@ fun V2WalletImportScreen(repository: MizanRepository) {
 @Composable
 @Suppress("ktlint:standard:function-naming")
 private fun RowsWithErrors(count: Int) {
-    Text(pluralStringResource(R.plurals.import_rows_with_errors, count, count), color = LocalMzTokens.current.expense)
+    Text(pluralStringResource(R.plurals.import_rows_with_errors, count, count), color = Mizan.colors.expense)
 }

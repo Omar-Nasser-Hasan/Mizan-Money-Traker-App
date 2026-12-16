@@ -49,6 +49,9 @@ import app.mizan.domain.assets.AssetTransaction
 import app.mizan.domain.assets.AssetTransactionKind
 import app.mizan.domain.assets.AssetType
 import app.mizan.domain.assets.AssetValuation
+import app.mizan.ui.v2.theme.Mizan
+import app.mizan.ui.v2.theme.MizanSpace
+import app.mizan.ui.v2.theme.MizanType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
@@ -123,9 +126,9 @@ fun V2AssetDetailScreen(
     val position = snapshot?.positions?.firstOrNull { it.asset.id == assetId }
     if (position == null) {
         Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            MzSkeleton(Modifier.fillMaxWidth().height(140.dp))
-            MzSkeleton(Modifier.fillMaxWidth().height(220.dp))
-            MzSkeleton(Modifier.fillMaxWidth().height(120.dp))
+            Skeleton(Modifier.fillMaxWidth().height(140.dp))
+            Skeleton(Modifier.fillMaxWidth().height(220.dp))
+            Skeleton(Modifier.fillMaxWidth().height(120.dp))
         }
         return
     }
@@ -149,7 +152,7 @@ fun V2AssetDetailScreen(
     }
     val detailMetrics =
         metrics ?: run {
-            MzSkeleton(Modifier.fillMaxWidth().height(140.dp))
+            Skeleton(Modifier.fillMaxWidth().height(140.dp))
             return
         }
     val cutoff =
@@ -185,12 +188,12 @@ fun V2AssetDetailScreen(
                 cutoff = cutoff,
             )
         }
-    val tokens = LocalMzTokens.current
+    val tokens = Mizan.colors
     val age = position.ageHours?.let { priceAgeLabel(it) } ?: stringResource(R.string.asset_no_saved_market_price)
     Column(Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(horizontal = MzSpacing.sideMargin, vertical = 12.dp),
+            contentPadding = PaddingValues(horizontal = MizanSpace.screen, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
@@ -219,9 +222,9 @@ fun V2AssetDetailScreen(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(asset.name, style = MzTypography.title)
+                        Text(asset.name, style = MizanType.section)
                         Spacer(Modifier.width(8.dp))
-                        MzButton(
+                        MizanButton(
                             stringResource(R.string.p13_edit),
                             {
                                 editType = asset.type
@@ -234,20 +237,20 @@ fun V2AssetDetailScreen(
                                 editError = null
                                 editAsset = true
                             },
-                            style = MzButtonStyle.GHOST,
+                            kind = MizanButtonKind.Ghost,
                         )
                     }
                     Text(
-                        "${if (hideAmounts) "••••••" else position.quantity.stripTrailingZeros().toPlainString()} ${asset.unit} · ${asset.symbolOrKarats}",
-                        style = MzTypography.bodySmall,
-                        color = tokens.textDim,
+                        "${if (hideAmounts) HIDDEN_AMOUNT else position.quantity.stripTrailingZeros().toPlainString()} ${asset.unit} · ${asset.symbolOrKarats}",
+                        style = MizanType.bodySmall,
+                        color = tokens.dim,
                     )
-                    AmountText(position.valueEgpMinor, "EGP", hideAmounts = hideAmounts, textStyle = MzTypography.hero)
+                    AmountText(position.valueEgpMinor, "EGP", hideAmounts = hideAmounts, textStyle = MizanType.amountHero)
                     AssetProfitAmount(detailMetrics.unrealizedProfitEgpMinor, hideAmounts)
                 }
             }
             item {
-                MzCard(Modifier.fillMaxWidth()) {
+                ListCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf(
@@ -256,7 +259,7 @@ fun V2AssetDetailScreen(
                                 "1Y" to R.string.range_1y,
                                 "All" to R.string.range_all,
                             ).forEach { (label, text) ->
-                                MzChip(stringResource(text), range == label, { range = label }, Modifier.weight(1f))
+                                FilterChip(stringResource(text), range == label, { range = label }, Modifier.weight(1f))
                             }
                         }
                         Row(
@@ -267,18 +270,18 @@ fun V2AssetDetailScreen(
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
                                     stringResource(R.string.asset_market_rate_caps),
-                                    style = MzTypography.labelCaps,
-                                    color = tokens.textDim,
+                                    style = MizanType.labelCaps,
+                                    color = tokens.dim,
                                 )
                                 Text(
-                                    "${if (hideAmounts) "••••••" else position.pricePerUnit?.stripTrailingZeros()?.toPlainString() ?: "—"} ${position.priceCurrency} / ${asset.unit}",
-                                    style = MzTypography.amountSmall,
+                                    "${if (hideAmounts) HIDDEN_AMOUNT else position.pricePerUnit?.stripTrailingZeros()?.toPlainString() ?: "—"} ${position.priceCurrency} / ${asset.unit}",
+                                    style = MizanType.amountSmall,
                                 )
                             }
                             if (position.stale) {
                                 Text(
                                     stringResource(R.string.asset_stale, age),
-                                    style = MzTypography.bodySmall,
+                                    style = MizanType.bodySmall,
                                     color = tokens.warning,
                                 )
                             }
@@ -295,8 +298,8 @@ fun V2AssetDetailScreen(
                         } else {
                             Text(
                                 stringResource(R.string.asset_no_price_history_yet_saved_prices),
-                                style = MzTypography.bodySmall,
-                                color = tokens.textDim,
+                                style = MizanType.bodySmall,
+                                color = tokens.dim,
                             )
                         }
                         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -308,8 +311,8 @@ fun V2AssetDetailScreen(
                                 } else {
                                     stringResource(R.string.asset_first_saved_value)
                                 },
-                                style = MzTypography.bodySmall,
-                                color = tokens.textDim,
+                                style = MizanType.bodySmall,
+                                color = tokens.dim,
                             )
                             Text(
                                 stringResource(
@@ -318,8 +321,8 @@ fun V2AssetDetailScreen(
                                     latestSnapshot?.source ?: stringResource(position.source.label),
                                     age,
                                 ),
-                                style = MzTypography.bodySmall,
-                                color = if (position.stale) tokens.warning else tokens.textDim,
+                                style = MizanType.bodySmall,
+                                color = if (position.stale) tokens.warning else tokens.dim,
                             )
                         }
                     }
@@ -379,29 +382,29 @@ fun V2AssetDetailScreen(
                 }
             }
             item {
-                MzCard(Modifier.fillMaxWidth()) {
+                ListCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(stringResource(R.string.asset_market_source), style = MzTypography.body.copy(fontWeight = FontWeight.SemiBold))
+                        Text(stringResource(R.string.asset_market_source), style = MizanType.body.copy(fontWeight = FontWeight.SemiBold))
                         Text(
                             stringResource(R.string.asset_updated, latestSnapshot?.source ?: stringResource(position.source.label), age),
-                            style = MzTypography.bodySmall,
-                            color = tokens.textDim,
+                            style = MizanType.bodySmall,
+                            color = tokens.dim,
                         )
                     }
                 }
             }
             item {
                 if (unlinkedInvestmentRecords.isNotEmpty()) {
-                    MzCard(Modifier.fillMaxWidth()) {
+                    ListCard(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(stringResource(R.string.investment_link_title, asset.name), style = MzTypography.title)
+                            Text(stringResource(R.string.investment_link_title, asset.name), style = MizanType.section)
                             Text(
                                 stringResource(R.string.investment_link_help),
-                                style = MzTypography.bodySmall,
-                                color = tokens.textDim,
+                                style = MizanType.bodySmall,
+                                color = tokens.dim,
                             )
                             assetTrades.filter { it.kind == "BUY" && it.deletedAt == null }.forEach { lot ->
-                                MzChip(
+                                FilterChip(
                                     stringResource(
                                         R.string.investment_lot_chip,
                                         lot.quantity,
@@ -415,11 +418,11 @@ fun V2AssetDetailScreen(
                             }
                             Text(
                                 stringResource(R.string.investment_link_selected, selectedInvestmentRecordIds.size),
-                                style = MzTypography.labelCaps,
-                                color = tokens.textDim,
+                                style = MizanType.labelCaps,
+                                color = tokens.dim,
                             )
-                            investmentLinkMessage?.let { Text(it, style = MzTypography.bodySmall, color = tokens.warning) }
-                            MzButton(
+                            investmentLinkMessage?.let { Text(it, style = MizanType.bodySmall, color = tokens.warning) }
+                            MizanButton(
                                 if (linkingInvestmentRecords) {
                                     stringResource(R.string.investment_link_busy)
                                 } else if (selectedInvestmentLotId == null) {
@@ -428,10 +431,10 @@ fun V2AssetDetailScreen(
                                     stringResource(R.string.investment_link_action)
                                 },
                                 onClick = {
-                                    val lotId = selectedInvestmentLotId ?: return@MzButton
+                                    val lotId = selectedInvestmentLotId ?: return@MizanButton
                                     if (selectedInvestmentRecordIds.isEmpty()) {
                                         investmentLinkMessage = noneSelectedMessage
-                                        return@MzButton
+                                        return@MizanButton
                                     }
                                     linkingInvestmentRecords = true
                                     investmentLinkMessage = null
@@ -450,7 +453,7 @@ fun V2AssetDetailScreen(
                                     }
                                 },
                                 Modifier.fillMaxWidth(),
-                                MzButtonStyle.SECONDARY,
+                                MizanButtonKind.Secondary,
                                 enabled =
                                     !linkingInvestmentRecords &&
                                         selectedInvestmentRecordIds.isNotEmpty() &&
@@ -462,14 +465,14 @@ fun V2AssetDetailScreen(
             }
             items(unlinkedInvestmentRecords, key = { "unlinked-${it.id}" }) { record ->
                 val selected = record.id in selectedInvestmentRecordIds
-                MzCard(Modifier.fillMaxWidth()) {
+                ListCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(
                             Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            MzChip(
+                            FilterChip(
                                 stringResource(if (selected) R.string.investment_record_selected else R.string.investment_record_select),
                                 selected,
                                 {
@@ -486,12 +489,12 @@ fun V2AssetDetailScreen(
                                 .distinct()
                                 .joinToString(" · ")
                                 .ifBlank { stringResource(R.string.investment_record_fallback) },
-                            style = MzTypography.body,
+                            style = MizanType.body,
                         )
                         Text(
                             "${record.bookedDate} · ${record.accountName}",
-                            style = MzTypography.bodySmall,
-                            color = tokens.textDim,
+                            style = MizanType.bodySmall,
+                            color = tokens.dim,
                         )
                     }
                 }
@@ -502,21 +505,21 @@ fun V2AssetDetailScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(stringResource(R.string.asset_lots), style = MzTypography.title)
-                    Text("${assetTrades.size} lots", style = MzTypography.bodySmall, color = tokens.textDim)
+                    Text(stringResource(R.string.asset_lots), style = MizanType.section)
+                    Text("${assetTrades.size} lots", style = MizanType.bodySmall, color = tokens.dim)
                 }
-                MzButton(
+                MizanButton(
                     stringResource(R.string.asset_add_owned_holding),
                     { addOwnedLot = true },
                     Modifier.fillMaxWidth(),
-                    MzButtonStyle.SECONDARY,
+                    MizanButtonKind.Secondary,
                 )
             }
             if (assetTrades.isEmpty()) {
                 item {
-                    MzCard(
+                    ListCard(
                         Modifier.fillMaxWidth(),
-                    ) { Text(stringResource(R.string.asset_no_trades_recorded_yet), Modifier.padding(16.dp), color = tokens.textDim) }
+                    ) { Text(stringResource(R.string.asset_no_trades_recorded_yet), Modifier.padding(16.dp), color = tokens.dim) }
                 }
             } else {
                 items(assetTrades, key = { it.id }) { trade ->
@@ -549,19 +552,19 @@ fun V2AssetDetailScreen(
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MzButton(
+            MizanButton(
                 stringResource(R.string.asset_sell),
                 { onTrade(assetId, true) },
                 Modifier.weight(1f),
-                MzButtonStyle.SECONDARY,
+                MizanButtonKind.Secondary,
                 enabled =
                     position.quantity > BigDecimal.ZERO,
             )
-            MzButton(stringResource(R.string.asset_buy), { onTrade(assetId, false) }, Modifier.weight(1f))
+            MizanButton(stringResource(R.string.asset_buy), { onTrade(assetId, false) }, Modifier.weight(1f))
         }
-        MzButton(stringResource(R.string.asset_archive_asset), {
+        MizanButton(stringResource(R.string.asset_archive_asset), {
             confirmArchive = true
-        }, Modifier.fillMaxWidth().padding(horizontal = 16.dp), MzButtonStyle.SECONDARY)
+        }, Modifier.fillMaxWidth().padding(horizontal = 16.dp), MizanButtonKind.Secondary)
     }
     if (addOwnedLot || editingOwnedLotId != null) {
         val currencyDecimals = currencies.firstOrNull { it.code == asset.quoteCurrency }?.decimals ?: 2
@@ -572,10 +575,10 @@ fun V2AssetDetailScreen(
                 addOwnedLot = false
                 editingOwnedLotId = null
             },
-            containerColor = LocalMzTokens.current.surface,
+            containerColor = Mizan.colors.card,
         ) {
             Column(
-                Modifier.fillMaxWidth().padding(horizontal = MzSpacing.sideMargin).padding(bottom = 24.dp),
+                Modifier.fillMaxWidth().padding(horizontal = MizanSpace.screen).padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
@@ -584,7 +587,7 @@ fun V2AssetDetailScreen(
                         editingCashLinkedBuy -> stringResource(R.string.asset_edit_purchase)
                         else -> stringResource(R.string.asset_edit_owned_lot)
                     },
-                    style = MzTypography.title,
+                    style = MizanType.section,
                 )
                 Text(
                     if (editingOwnedLot) {
@@ -596,17 +599,17 @@ fun V2AssetDetailScreen(
                     } else {
                         stringResource(R.string.asset_this_adds_the_holding_and_cost)
                     },
-                    style = MzTypography.bodySmall,
+                    style = MizanType.bodySmall,
                 )
-                MzInput(lotQuantity, { lotQuantity = it }, stringResource(R.string.holding_quantity, asset.unit))
-                MzInput(lotAmountPaid, { lotAmountPaid = it }, stringResource(R.string.holding_total_amount_paid, asset.quoteCurrency))
-                MzInput(
+                Field(lotQuantity, { lotQuantity = it }, stringResource(R.string.holding_quantity, asset.unit))
+                Field(lotAmountPaid, { lotAmountPaid = it }, stringResource(R.string.holding_total_amount_paid, asset.quoteCurrency))
+                Field(
                     lotUnitCost,
                     { lotUnitCost = it },
                     stringResource(R.string.asset_purchase_price_per, asset.unit, asset.quoteCurrency),
                 )
-                MzInput(lotDate, { lotDate = it }, stringResource(R.string.holding_purchase_date_yyyy_mm_dd))
-                MzInput(
+                Field(lotDate, { lotDate = it }, stringResource(R.string.holding_purchase_date_yyyy_mm_dd))
+                Field(
                     lotCurrentPrice.ifBlank {
                         position.pricePerUnit
                             ?.stripTrailingZeros()
@@ -616,8 +619,8 @@ fun V2AssetDetailScreen(
                     { lotCurrentPrice = it },
                     stringResource(R.string.asset_current_market_price_per, asset.unit, asset.quoteCurrency),
                 )
-                lotError?.let { Text(it, color = tokens.expense, style = MzTypography.bodySmall) }
-                MzButton(
+                lotError?.let { Text(it, color = tokens.expense, style = MizanType.bodySmall) }
+                MizanButton(
                     if (editingOwnedLot) stringResource(R.string.asset_save_lot_changes) else stringResource(R.string.asset_save_owned_lot),
                     {
                         val quantity = runCatching { BigDecimal(lotQuantity) }.getOrNull()
@@ -694,27 +697,27 @@ fun V2AssetDetailScreen(
         val quoteOptions = currencies.filter { it.enabled || it.code == editQuoteCurrency }
         ModalBottomSheet(
             onDismissRequest = { editAsset = false },
-            containerColor = LocalMzTokens.current.surface,
+            containerColor = Mizan.colors.card,
         ) {
             Column(
                 Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = MzSpacing.sideMargin)
+                    .padding(horizontal = MizanSpace.screen)
                     .padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(stringResource(R.string.asset_edit_holding), style = MzTypography.title)
+                Text(stringResource(R.string.asset_edit_holding), style = MizanType.section)
                 Text(
                     stringResource(R.string.asset_type_currency_and_unit_changes_also),
-                    style = MzTypography.bodySmall,
+                    style = MizanType.bodySmall,
                     color = tokens.warning,
                 )
-                Text(stringResource(R.string.account_type), style = MzTypography.bodySmall)
+                Text(stringResource(R.string.account_type), style = MizanType.bodySmall)
                 AssetType.entries.chunked(2).forEach { row ->
-                    MzChipRow {
+                    ChipRow {
                         row.forEach { option ->
-                            MzChip(
+                            FilterChip(
                                 option.name.lowercase().replaceFirstChar(Char::uppercase),
                                 selectedEditType == option,
                                 {
@@ -732,12 +735,12 @@ fun V2AssetDetailScreen(
                         }
                     }
                 }
-                MzInput(editName, { editName = it }, stringResource(R.string.p13_name))
+                Field(editName, { editName = it }, stringResource(R.string.p13_name))
                 if (selectedEditType == AssetType.GOLD) {
-                    Text(stringResource(R.string.holding_gold_form), style = MzTypography.bodySmall)
-                    MzChipRow {
+                    Text(stringResource(R.string.holding_gold_form), style = MizanType.bodySmall)
+                    ChipRow {
                         listOf("GRAM", "BAR", "COIN").forEach { form ->
-                            MzChip(form.lowercase().replaceFirstChar(Char::uppercase), editGoldForm == form, {
+                            FilterChip(form.lowercase().replaceFirstChar(Char::uppercase), editGoldForm == form, {
                                 editGoldForm = form
                                 if (form == "COIN") {
                                     editIdentifier = "21K"
@@ -746,10 +749,10 @@ fun V2AssetDetailScreen(
                             })
                         }
                     }
-                    Text(stringResource(R.string.holding_karat), style = MzTypography.bodySmall)
-                    MzChipRow {
+                    Text(stringResource(R.string.holding_karat), style = MizanType.bodySmall)
+                    ChipRow {
                         listOf("24K", "21K", "18K").forEach { karat ->
-                            MzChip(karat, editIdentifier == karat, {
+                            FilterChip(karat, editIdentifier == karat, {
                                 editIdentifier = karat
                                 if (editGoldForm == "COIN" && karat != "21K") editGoldForm = "GRAM"
                                 editPriceMode = if (karat == "21K") "AUTO" else "DERIVED"
@@ -757,7 +760,7 @@ fun V2AssetDetailScreen(
                         }
                     }
                 } else {
-                    MzInput(
+                    Field(
                         editIdentifier,
                         { editIdentifier = it.uppercase() },
                         if (selectedEditType ==
@@ -769,25 +772,28 @@ fun V2AssetDetailScreen(
                         },
                     )
                 }
-                Text(stringResource(R.string.asset_price_mode), style = MzTypography.bodySmall)
-                MzChipRow {
+                Text(stringResource(R.string.asset_price_mode), style = MizanType.bodySmall)
+                ChipRow {
                     if (selectedEditType == AssetType.GOLD) {
-                        MzChip(stringResource(R.string.price_source_auto), editPriceMode == "AUTO", { editPriceMode = "AUTO" })
-                        MzChip(stringResource(R.string.holding_manual), editPriceMode == "MANUAL", { editPriceMode = "MANUAL" })
+                        FilterChip(stringResource(R.string.price_source_auto), editPriceMode == "AUTO", { editPriceMode = "AUTO" })
+                        FilterChip(stringResource(R.string.holding_manual), editPriceMode == "MANUAL", { editPriceMode = "MANUAL" })
                         if (editIdentifier != "21K" && editGoldForm != "COIN") {
-                            MzChip(stringResource(R.string.price_source_derived), editPriceMode == "DERIVED", { editPriceMode = "DERIVED" })
+                            FilterChip(stringResource(R.string.price_source_derived), editPriceMode == "DERIVED", {
+                                editPriceMode =
+                                    "DERIVED"
+                            })
                         }
                     } else {
-                        MzChip(stringResource(R.string.holding_manual), true, { editPriceMode = "MANUAL" })
+                        FilterChip(stringResource(R.string.holding_manual), true, { editPriceMode = "MANUAL" })
                     }
                 }
                 var currencyMenuExpanded by remember(editAsset) { mutableStateOf(false) }
                 androidx.compose.foundation.layout.Box {
-                    MzButton(
+                    MizanButton(
                         stringResource(R.string.holding_quote_currency, editQuoteCurrency),
                         { currencyMenuExpanded = true },
                         Modifier.fillMaxWidth(),
-                        MzButtonStyle.SECONDARY,
+                        MizanButtonKind.Secondary,
                     )
                     DropdownMenu(currencyMenuExpanded, { currencyMenuExpanded = false }) {
                         quoteOptions.forEach { currency ->
@@ -801,9 +807,9 @@ fun V2AssetDetailScreen(
                         }
                     }
                 }
-                MzInput(editResaleDeduction, { editResaleDeduction = it }, stringResource(R.string.asset_resale_deduction))
-                editError?.let { Text(it, color = tokens.expense, style = MzTypography.bodySmall) }
-                MzButton(
+                Field(editResaleDeduction, { editResaleDeduction = it }, stringResource(R.string.asset_resale_deduction))
+                editError?.let { Text(it, color = tokens.expense, style = MizanType.bodySmall) }
+                MizanButton(
                     stringResource(R.string.asset_save_changes),
                     {
                         val deduction = runCatching { BigDecimal(editResaleDeduction) }.getOrNull()
@@ -869,17 +875,17 @@ private fun AssetMetric(
     positive: Boolean? = null,
     hideAmounts: Boolean,
 ) {
-    MzCard(modifier) {
+    ListCard(modifier) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(label, style = MzTypography.bodySmall, color = LocalMzTokens.current.textDim)
+            Text(label, style = MizanType.bodySmall, color = Mizan.colors.dim)
             Text(
-                if (hideAmounts) "••••••" else value,
-                style = MzTypography.amountSmall,
+                if (hideAmounts) HIDDEN_AMOUNT else value,
+                style = MizanType.amountSmall,
                 color =
                     when (positive) {
-                        true -> LocalMzTokens.current.income
-                        false -> LocalMzTokens.current.expense
-                        null -> LocalMzTokens.current.text
+                        true -> Mizan.colors.income
+                        false -> Mizan.colors.expense
+                        null -> Mizan.colors.text
                     },
             )
         }
@@ -896,28 +902,28 @@ private fun AssetLotRow(
     editable: Boolean,
     onEdit: () -> Unit,
 ) {
-    MzCard(Modifier.fillMaxWidth()) {
+    ListCard(Modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().padding(14.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            MzIcon(if (trade.kind == "BUY") "add" else "remove", trade.kind, tint = LocalMzTokens.current.investment)
+            MzIcon(if (trade.kind == "BUY") "add" else "remove", trade.kind, tint = Mizan.colors.investment)
             Column(Modifier.weight(1f)) {
                 Text(
                     "${trade.kind.lowercase().replaceFirstChar {
                         it.uppercase()
-                    }} ${if (hideAmounts) "••••••" else trade.quantity} $unit @ ${if (hideAmounts) "••••••" else trade.unitPrice}",
-                    style = MzTypography.body.copy(fontWeight = FontWeight.SemiBold),
+                    }} ${if (hideAmounts) HIDDEN_AMOUNT else trade.quantity} $unit @ ${if (hideAmounts) HIDDEN_AMOUNT else trade.unitPrice}",
+                    style = MizanType.body.copy(fontWeight = FontWeight.SemiBold),
                 )
                 Text(
                     "${trade.date}${if (trade.note.isBlank()) "" else " · ${trade.note}"}",
-                    style = MzTypography.bodySmall,
-                    color = LocalMzTokens.current.textDim,
+                    style = MizanType.bodySmall,
+                    color = Mizan.colors.dim,
                 )
             }
-            if (editable) MzButton(stringResource(R.string.p13_edit), onEdit, style = MzButtonStyle.GHOST)
-            AmountText(trade.totalMinor, currency, hideAmounts = hideAmounts, textStyle = MzTypography.amountSmall)
+            if (editable) MizanButton(stringResource(R.string.p13_edit), onEdit, kind = MizanButtonKind.Ghost)
+            AmountText(trade.totalMinor, currency, hideAmounts = hideAmounts, textStyle = MizanType.amountSmall)
         }
     }
 }
@@ -946,6 +952,6 @@ private fun AssetProfitAmount(
         "EGP",
         style = if (value >= 0) AmountStyle.INCOME else AmountStyle.EXPENSE,
         hideAmounts = hideAmounts,
-        textStyle = MzTypography.bodySmall,
+        textStyle = MizanType.bodySmall,
     )
 }

@@ -19,6 +19,7 @@ import app.mizan.data.db.BudgetEntity
 import app.mizan.data.db.FxRateEntity
 import app.mizan.data.repository.MizanRepository
 import app.mizan.di.RepositoryEntryPoint
+import app.mizan.ui.v2.theme.MizanTheme
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertFalse
@@ -105,7 +106,7 @@ class V2HideAmountsInstrumentedTest {
         compose.onNode(hasSetTextAction() and hasContentDescription("Amount or calculation")).performTextInput("5000")
         compose.waitUntil(10_000) { texts("market suggestion").isNotEmpty() }
         compose.waitUntil(10_000) { texts("market suggestion").none { it.contains("unavailable") } }
-        assertTrue(texts("market suggestion").all { it.contains("••••••") })
+        assertTrue(texts("market suggestion").all { it.contains("••••") })
         assertTrue(texts("market suggestion").none { line -> line.any(Char::isDigit) && line.contains("100") })
 
         compose.runOnIdle { hidden.value = false }
@@ -129,7 +130,7 @@ class V2HideAmountsInstrumentedTest {
         val accountId = account("Budget account ${UUID.randomUUID()}", 100_000)
         compose.setContent { MizanTheme { V2EntryScreen(repository, "EXPENSE", accountId, hideAmounts = hidden.value, onDone = {}) } }
         compose.waitUntil(10_000) { texts(name).isNotEmpty() }
-        assertTrue(texts(name).all { it.contains("••••••") && it.removePrefix(name).none(Char::isDigit) })
+        assertTrue(texts(name).all { it.contains("••••") && it.removePrefix(name).none(Char::isDigit) })
 
         compose.runOnIdle { hidden.value = false }
         compose.waitUntil(10_000) { texts(name).any { it.contains("EGP") && it.removePrefix(name).any(Char::isDigit) } }
@@ -143,7 +144,7 @@ class V2HideAmountsInstrumentedTest {
         compose.setContent { MizanTheme { V2DebtForm(repository, null, {}, {}, hidden.value, {}) } }
         compose.waitUntil(10_000) { texts(name).isNotEmpty() }
         assertFalse(texts(name).any { it.contains("1,234.56") || it.contains("1234.56") })
-        assertTrue(texts(name).all { it.contains("••••••") })
+        assertTrue(texts(name).all { it.contains("••••") })
 
         compose.runOnIdle { hidden.value = false }
         compose.waitUntil(10_000) { texts(name).any { it.contains("EGP 1,234.56") } }
