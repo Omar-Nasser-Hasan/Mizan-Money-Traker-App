@@ -1,5 +1,14 @@
 # Changelog
 
+## Owner fixes (b): tracker jump
+
+- **Cause.** The tracker moved Cash or Bank by the whole amount of a record, while Unallocated only counts accounts included in the check (the Investment account is left out by default). A split income with a line into the Investment account, an Investment record, a buy or sale made from it, an expense paid from it, and a debt settled into an excluded account therefore raised or lowered Cash by money the included accounts never saw, and the difference appeared as Unallocated (for example 14,000 income split 4,000 / 10,000: Cash +14,000, Unallocated 10,000).
+- **Fix.** A record moves Cash, Bank and Card owed only by the part that lands in accounts that are included (and not archived) when it is saved. The stored effect is unchanged, so delete, Undo, restore and an unchanged edit still reverse exactly what was applied. SPEC §4.7 is updated.
+- Stats shows the Cash/Bank/Card card only after the account balances and accounts have loaded, so Unallocated never flashes the whole of Cash + Bank.
+- Entry Save, Save and add another, and the debt Save ignore a second tap while the first is saving (two taps in one frame used to post two records and move Cash twice).
+- A line under Unallocated explains what it means.
+- Tests: `TrackerInvariantTest` (the tracker and the included ledger move equally, 11 scenarios), `TrackerRulesTest`, repository tests on a real Room database, and a double-tap Save test.
+
 ## Owner fixes (a): unlock prompt on open
 
 - **The system unlock prompt appears by itself** when the app opens, or comes back after the lock timeout, with the lock on. No tap is needed; fingerprint, face or the device PIN/password all work (`BIOMETRIC_STRONG or DEVICE_CREDENTIAL`).

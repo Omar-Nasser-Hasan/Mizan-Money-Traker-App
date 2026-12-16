@@ -196,9 +196,10 @@ class TrackerRepositoryTest {
         }
 
     @Test
-    fun changingAnExpenseToInvestmentReturnsNoMoney() =
+    fun changingAnExpenseToInvestmentFromAnExcludedAccountPutsTheMoneyBack() =
         runBlocking {
-            val id = post(expense("INVESTMENT", 1_000, PaymentType.CASH))
+            val id = post(expense("CASH", 1_000, PaymentType.CASH))
+            assertBalances(99_000, 200_000, 50_000)
             val investment =
                 service.postInvestment(
                     InvestmentRequest("INVESTMENT", "EGP", 1_000, 2, BigDecimal.ONE, now, day, paymentType = PaymentType.CASH),
@@ -206,7 +207,54 @@ class TrackerRepositoryTest {
 
             repository.replaceRecord(id, investment)
 
+            // The investment account is outside Unallocated, so the record moves nothing and the expense's cash is returned.
+            assertBalances(100_000, 200_000, 50_000)
+        }
+
+    @Test
+    fun recordsInAnExcludedAccountMoveOnlyWhatLandsInIncludedAccounts() =
+        runBlocking {
+            post(
+                service.postInvestment(
+                    InvestmentRequest("INVESTMENT", "EGP", 7_000, 2, BigDecimal.ONE, now, day, paymentType = PaymentType.CASH),
+                ),
+            )
+            post(expense("INVESTMENT", 1_000, PaymentType.CASH))
+            assertBalances(100_000, 200_000, 50_000)
+
+            // 14,000 split 4,000 to the bank and 10,000 to investments: Cash gains only the included 4,000.
+            post(
+                service.postSplitIncome(
+                    SplitIncomeRequest(
+                        listOf(IncomeAllocation("BANK", 4_000), IncomeAllocation("INVESTMENT", 10_000)),
+                        "EGP",
+                        2,
+                        BigDecimal.ONE,
+                        now,
+                        day,
+                        paymentType = PaymentType.CASH,
+                    ),
+                ),
+            )
+            assertBalances(104_000, 200_000, 50_000)
+
+            repository.saveAsset(Asset("asset", "Gold", AssetType.OTHER, "X", "EGP", "unit"))
+            repository.postAssetTrade(trade("buy", AssetTransactionKind.BUY, 30_000), "INVESTMENT", 2, BigDecimal.ONE)
+            repository.saveDebt(DebtEntity("loan", "Nadia", "LENT", "EGP", "INVESTMENT", 5_000, "2026-10-19"))
+            assertBalances(104_000, 200_000, 50_000)
+        }
+
+    @Test
+    fun anAccountSwitchedOutOfReconciliationLaterStillReversesWhatItApplied() =
+        runBlocking {
+            val id = post(expense("CASH", 1_000, PaymentType.CASH))
+            repository.saveAccount("CASH", "CASH", "CASH", "#000000", "wallet", "EGP", 0, includeInSourceReconciliation = false)
+
+            val same = expense("CASH", 1_000, PaymentType.CASH)
+            repository.replaceRecord(id, same)
             assertBalances(99_000, 200_000, 50_000)
+            repository.deleteRecord(same.transaction.id)
+            assertBalances(100_000, 200_000, 50_000)
         }
 
     @Test
@@ -273,7 +321,7 @@ class TrackerRepositoryTest {
     fun assetBuysTakeMoneyOutAndSalesPutItBack() =
         runBlocking {
             repository.saveAsset(Asset("asset", "Gold", AssetType.OTHER, "X", "EGP", "unit"))
-            repository.postAssetTrade(trade("buy", AssetTransactionKind.BUY, 30_000), "INVESTMENT", 2, BigDecimal.ONE)
+            repository.postAssetTrade(trade("buy", AssetTransactionKind.BUY, 30_000), "BANK", 2, BigDecimal.ONE)
             assertBalances(100_000, 170_000, 50_000)
 
             repository.postAssetTrade(

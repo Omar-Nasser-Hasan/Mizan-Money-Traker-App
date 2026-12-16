@@ -279,6 +279,13 @@
 - **Restore failure.** A failure before the switch changes nothing. A failure after Room was closed puts the previous files back and restarts the app, because Room cannot be reopened inside the running process.
 - **Backups from older schemas** still restore (Room migrates them on the next open); newer ones are refused.
 
+## Owner fixes: tracker jump
+
+- **What Unallocated means.** The money in your included accounts (accounts with the reconciliation switch on, not archived) minus (Cash + Bank − Card owed). It is the gap between what the ledger holds and what you have placed in Cash, Bank and Card owed; it is not a balance.
+- **Included part only.** A record changes the tracker by what lands in included accounts, decided when it is saved. Switching an account's inclusion later changes Unallocated by that account's balance but does not rewrite stored effects; an unchanged edit puts back exactly what was taken.
+- **Included Investment or Other accounts have no Cash/Bank bucket.** Money that reaches them stays in Unallocated until you move it with a record that has a payment method, or switch the account out.
+- **Payment method OTHER** still moves nothing in the tracker while its account is included, so such a record appears in Unallocated.
+
 ## Owner fixes: app lock
 
 - **Auto prompt.** While the app is resumed, locked and not yet dismissed, the prompt is requested from the lock state (not from onResume), because the lock settings arrive after the first resume.

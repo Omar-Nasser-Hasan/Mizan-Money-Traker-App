@@ -166,6 +166,7 @@ fun V2EntryScreen(
     var feeExpression by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     var duplicateConfirmed by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
     var confirmDiscardEdit by remember(editTransactionId) { mutableStateOf(false) }
     var showMore by remember { mutableStateOf(false) }
     var showCategoryPicker by remember { mutableStateOf(false) }
@@ -627,6 +628,19 @@ fun V2EntryScreen(
         if (keepOpen) clearForAnother() else onDone()
     }
 
+    // Set before the coroutine starts, so a second tap in the same frame cannot post the record twice.
+    fun submit(keepOpen: Boolean) {
+        if (saving) return
+        saving = true
+        scope.launch {
+            try {
+                saveEntry(keepOpen)
+            } finally {
+                saving = false
+            }
+        }
+    }
+
     if (editRows.firstOrNull()?.assetTxnId != null) {
         // Records linked to a holding lot are edited from the holding; Entry would turn them into something else.
         Column(
@@ -1006,16 +1020,16 @@ fun V2EntryScreen(
             if (message.isNotBlank()) Text(message, color = Mizan.colors.warning, style = MizanType.bodySmall)
             MizanButton(
                 stringResource(R.string.p13_save),
-                { scope.launch { saveEntry(keepOpen = false) } },
+                { submit(keepOpen = false) },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = save.allowed && !splitInvalid,
+                enabled = save.allowed && !splitInvalid && !saving,
             )
             MizanButton(
                 stringResource(R.string.entry_save_and_add_another),
-                { scope.launch { saveEntry(keepOpen = true) } },
+                { submit(keepOpen = true) },
                 modifier = Modifier.fillMaxWidth(),
                 kind = MizanButtonKind.Secondary,
-                enabled = save.allowed && !splitInvalid,
+                enabled = save.allowed && !splitInvalid && !saving,
             )
             if (editTransactionId != null) {
                 MizanButton(

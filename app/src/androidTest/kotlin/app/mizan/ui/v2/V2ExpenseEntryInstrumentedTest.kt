@@ -150,6 +150,44 @@ class V2ExpenseEntryInstrumentedTest {
     }
 
     @Test
+    fun two_taps_on_save_in_one_frame_post_one_record_and_move_the_tracker_once() {
+        val before = runBlocking { database.paymentSourceBalanceDao().current()?.cashMinor ?: 0L }
+        val completed = AtomicInteger()
+        compose.setContent {
+            MizanTheme {
+                V2EntryScreen(repository, "EXPENSE", accountId, hideAmounts = false, onDone = { completed.incrementAndGet() })
+            }
+        }
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithText("Groceries", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("7", useUnmergedTree = true).performScrollTo().performClick()
+        compose.onNodeWithText("Groceries", useUnmergedTree = true).performScrollTo().performClick()
+        val click =
+            compose
+                .onNodeWithText("Save", useUnmergedTree = true)
+                .fetchSemanticsNode()
+                .config[androidx.compose.ui.semantics.SemanticsActions.OnClick]
+                .action
+        compose.runOnUiThread {
+            requireNotNull(click).invoke()
+            click.invoke()
+        }
+
+        compose.waitUntil(timeoutMillis = 10_000) { completed.get() >= 1 }
+        val posted =
+            runBlocking {
+                database
+                    .ledgerDao()
+                    .observeRecent(100)
+                    .first()
+                    .filter { it.accountId == accountId && it.kind == "EXPENSE" }
+            }
+        assertEquals(1, posted.size)
+        assertEquals(before - 700L, runBlocking { database.paymentSourceBalanceDao().current()?.cashMinor ?: 0L })
+    }
+
+    @Test
     fun paying_by_card_preserves_the_selected_allocation_account_and_only_increases_card_owed() {
         runBlocking { repository.setPaymentSourceBalances(50_000, 70_000, 0) }
         val beforeAccountBalance =

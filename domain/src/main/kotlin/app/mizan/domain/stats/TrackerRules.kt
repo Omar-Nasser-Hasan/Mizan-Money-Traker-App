@@ -29,6 +29,8 @@ data class TrackedLeg(
     val amountMinor: Long,
     val baseMinor: Long,
     val accountType: AccountType?,
+    /** The account is included in the Unallocated check and not archived when the record is written. */
+    val reconciled: Boolean,
 )
 
 /** The parts of a record that decide what it moves in the tracker. */
@@ -37,7 +39,7 @@ data class TrackedRecord(
     val paymentType: PaymentType,
     val legs: List<TrackedLeg>,
 ) {
-    /** Account types are left out: editing an account must not change what an unchanged record applied. */
+    /** Account types and inclusion are left out: editing an account must not change what an unchanged record applied. */
     fun sameMoneyAs(other: TrackedRecord) = kind == other.kind && paymentType == other.paymentType && money() == other.money()
 
     private fun money() =
@@ -53,7 +55,11 @@ data class TrackerApplication(
 )
 
 object TrackerRules {
-    /** Transfers move money between the two accounts' types; every other record follows its payment method. */
+    /**
+     * Transfers move money between the two accounts' types; every other record follows its payment method. Only the part
+     * of a record that lands in accounts included in the Unallocated check moves the tracker, so what the tracker gains
+     * is what those accounts gain and Unallocated does not jump.
+     */
     fun movement(record: TrackedRecord): TrackerAmounts =
         when (record.kind) {
             TxnKind.ADJUSTMENT -> {
@@ -75,7 +81,10 @@ object TrackerRules {
             TxnKind.DEBT_REPAY_IN,
             TxnKind.DEBT_REPAY_OUT,
             -> {
-                byPaymentType(record.paymentType, record.legs.fold(0L) { total, leg -> Math.addExact(total, leg.baseMinor) })
+                byPaymentType(
+                    record.paymentType,
+                    record.legs.filter { it.reconciled }.fold(0L) { total, leg -> Math.addExact(total, leg.baseMinor) },
+                )
             }
         }
 
@@ -121,6 +130,13 @@ object TrackerRules {
     val MONEY_ACCOUNTS = setOf(AccountType.CASH, AccountType.BANK, AccountType.EWALLET, AccountType.SAVINGS)
 
     private fun byAccountType(leg: TrackedLeg): TrackerAmounts =
+        if (!leg.reconciled) {
+            TrackerAmounts()
+        } else {
+            byType(leg)
+        }
+
+    private fun byType(leg: TrackedLeg): TrackerAmounts =
         when (leg.accountType) {
             AccountType.CASH -> TrackerAmounts(cashMinor = leg.baseMinor)
             AccountType.BANK, AccountType.EWALLET, AccountType.SAVINGS -> TrackerAmounts(bankMinor = leg.baseMinor)

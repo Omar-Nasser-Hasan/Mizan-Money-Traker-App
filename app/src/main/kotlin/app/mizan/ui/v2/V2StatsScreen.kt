@@ -86,6 +86,7 @@ import app.mizan.ui.v2.theme.Mizan
 import app.mizan.ui.v2.theme.MizanType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.math.BigDecimal
@@ -130,10 +131,16 @@ fun V2StatsScreen(
     val period = remember(periodState, today) { periodState.toStatsPeriod(today) }
     val rows by remember(repository) { repository.observeStatsRows() }.collectAsStateWithLifecycle(emptyList())
     val entries by remember(repository) { repository.observeStatsEntries() }.collectAsStateWithLifecycle(emptyList())
-    val balances by remember(repository) { repository.observeAllAccountBalances() }.collectAsStateWithLifecycle(emptyList())
-    val sourceBalances by remember(repository) { repository.observePaymentSourceBalances() }.collectAsStateWithLifecycle(null)
+    val loadedBalances by remember(repository) { repository.observeAllAccountBalances() }.collectAsStateWithLifecycle(null)
+    val balances = loadedBalances.orEmpty()
+    val sourceBalances by remember(repository) {
+        repository.observePaymentSourceBalances().map { it ?: PaymentSourceBalanceEntity() }
+    }.collectAsStateWithLifecycle(null)
     val rates by remember(repository) { repository.observeLatestFxRates() }.collectAsStateWithLifecycle(emptyList())
-    val accounts by remember(repository) { repository.observeAccounts() }.collectAsStateWithLifecycle(emptyList())
+    val loadedAccounts by remember(repository) { repository.observeAccounts() }.collectAsStateWithLifecycle(null)
+    val accounts = loadedAccounts.orEmpty()
+    // Unallocated compares two sources; before both have arrived it would read as the whole of Cash + Bank.
+    val trackerReady = loadedBalances != null && loadedAccounts != null
     val categories by remember(repository) { repository.observeCategories("EXPENSE") }.collectAsStateWithLifecycle(emptyList())
     val categoriesForNames by remember(repository) { repository.observeAllCategories() }.collectAsStateWithLifecycle(emptyList())
     val labels by remember(repository) { repository.observeLabels() }.collectAsStateWithLifecycle(emptyList())
@@ -354,7 +361,7 @@ fun V2StatsScreen(
                     period = selectedPeriod,
                     chartPeriod = period,
                     repository = repository,
-                    sourceBalances = sourceBalances ?: PaymentSourceBalanceEntity(),
+                    sourceBalances = sourceBalances.takeIf { trackerReady },
                     reconciledLedgerNetMinor = reconciledLedgerNet(balances, accounts),
                     share = share,
                 )
@@ -455,6 +462,7 @@ internal fun PaymentSourceBalancesCard(
                         color = Mizan.colors.dim,
                     )
                 }
+                Text(stringResource(R.string.payment_source_unallocated_help), style = MizanType.bodySmall, color = Mizan.colors.dim)
                 MizanButton(stringResource(R.string.move_title), { moving = true }, Modifier.fillMaxWidth(), MizanButtonKind.Secondary)
             }
         }

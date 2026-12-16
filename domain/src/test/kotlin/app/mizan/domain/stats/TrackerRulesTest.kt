@@ -18,7 +18,8 @@ class TrackerRulesTest {
         account: String = "a",
         currency: String = "EGP",
         base: Long = amount,
-    ) = TrackedLeg(account, currency, amount, base, type)
+        reconciled: Boolean = true,
+    ) = TrackedLeg(account, currency, amount, base, type, reconciled)
 
     private fun record(
         kind: TxnKind,
@@ -191,5 +192,41 @@ class TrackerRulesTest {
     fun `a withdrawal and a deposit move money between cash and bank`() {
         assertEquals(TrackerAmounts(cashMinor = 500, bankMinor = -500), TrackerRules.move(500, fromBank = true))
         assertEquals(TrackerAmounts(cashMinor = -500, bankMinor = 500), TrackerRules.move(500, fromBank = false))
+    }
+
+    @Test
+    fun `only the part that lands in included accounts moves the tracker`() {
+        val split =
+            movement(
+                TxnKind.INCOME,
+                PaymentType.CASH,
+                leg(4_000, AccountType.BANK, "bank"),
+                leg(10_000, AccountType.INVESTMENT, "invest", reconciled = false),
+            )
+        assertEquals(TrackerAmounts(cashMinor = 4_000), split)
+        assertEquals(
+            TrackerAmounts(),
+            movement(TxnKind.INVESTMENT, PaymentType.CASH, leg(-7_000, AccountType.INVESTMENT, "invest", reconciled = false)),
+        )
+        assertEquals(
+            TrackerAmounts(),
+            movement(TxnKind.DEBT_LEND, PaymentType.CASH, leg(-250, AccountType.BANK, "off", reconciled = false)),
+        )
+        assertEquals(
+            TrackerAmounts(),
+            movement(
+                TxnKind.TRANSFER,
+                PaymentType.CASH,
+                leg(-500, AccountType.CASH, "c", reconciled = false),
+                leg(500, AccountType.BANK, "b", reconciled = false),
+            ),
+        )
+    }
+
+    @Test
+    fun `switching an account's inclusion later does not change what an unchanged edit puts back`() {
+        val written = record(TxnKind.INCOME, PaymentType.CASH, leg(900, AccountType.BANK, "bank"))
+        val toggled = record(TxnKind.INCOME, PaymentType.CASH, leg(900, AccountType.BANK, "bank", reconciled = false))
+        assertTrue(written.sameMoneyAs(toggled))
     }
 }

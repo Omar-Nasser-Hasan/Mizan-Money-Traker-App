@@ -54,7 +54,15 @@ internal class TrackerEffects(
             TxnKind.valueOf(transaction.kind),
             PaymentType.entries.firstOrNull { it.name == transaction.paymentType } ?: PaymentType.OTHER,
             ledger.entriesForTransaction(transactionId).map {
-                TrackedLeg(it.accountId, it.currency, it.amountMinor, it.baseMinor, accountType(it.accountId))
+                val account = database.accountDao().find(it.accountId)
+                TrackedLeg(
+                    it.accountId,
+                    it.currency,
+                    it.amountMinor,
+                    it.baseMinor,
+                    AccountType.entries.firstOrNull { type -> type.name == account?.type },
+                    account != null && account.includeInSourceReconciliation && !account.archived,
+                )
             },
         )
     }

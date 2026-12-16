@@ -112,6 +112,7 @@
     <string name="account_source_reconciliation_toggle">Include in Cash/Bank/Card reconciliation</string>
     <string name="account_source_reconciliation_help">This controls which account balances are compared with Unallocated.</string>
     <string name="payment_source_unallocated">Unallocated</string>
+    <string name="payment_source_unallocated_help">Money in your included accounts that Cash, Bank and Card owed do not account for yet. It is the gap to close, not a balance.</string>
     <string name="payment_source_edit_help">Set the tracked Cash, Bank and Card owed balances. Unallocated compares reconciled account balances with Cash + Bank − Card owed.</string>
     <string name="payment_source_cancel">Cancel</string>
     <string name="move_title">Move between cash &amp; bank</string>

@@ -294,6 +294,7 @@ fun V2DebtForm(
     var confirmDelete by rememberSaveable(debtId) { mutableStateOf(false) }
     var loaded by rememberSaveable(debtId) { mutableStateOf(debtId == null) }
     var deleting by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
     // The stored amount cannot be shown until its currency's decimals are known.
     LaunchedEffect(debtId, currencies.isEmpty()) {
         if (loaded || currencies.isEmpty()) return@LaunchedEffect
@@ -431,6 +432,9 @@ fun V2DebtForm(
                     ) {
                         return@MizanButton
                     }
+                    if (saving) return@MizanButton
+                    // Set before the coroutine starts, so a second tap in the same frame cannot save the debt twice.
+                    saving = true
                     scope.launch {
                         repository.saveDebt(
                             DebtEntity(
@@ -452,7 +456,7 @@ fun V2DebtForm(
                 },
                 Modifier.fillMaxWidth(),
                 enabled =
-                    loaded && !deleting && person.isNotBlank() && amountMinor > 0 && accountId.isNotBlank() &&
+                    loaded && !deleting && !saving && person.isNotBlank() && amountMinor > 0 && accountId.isNotBlank() &&
                         settlementAccounts.any { it.id == accountId },
             )
             MizanButton(stringResource(R.string.p13_cancel), onBack, Modifier.fillMaxWidth(), MizanButtonKind.Ghost)
