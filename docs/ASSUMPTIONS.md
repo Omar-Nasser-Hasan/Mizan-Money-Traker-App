@@ -279,6 +279,15 @@
 - **Restore failure.** A failure before the switch changes nothing. A failure after Room was closed puts the previous files back and restarts the app, because Room cannot be reopened inside the running process.
 - **Backups from older schemas** still restore (Room migrates them on the next open); newer ones are refused.
 
+## Owner fixes: per-currency tracker
+
+- **Per currency.** Cash and Bank are kept per currency in each currency's minor units. An exchange (EGP to USD) moves each currency by its own amount. Existing tracker balances and stored effects are EGP.
+- **Card owed is EGP only.** A card purchase, or a card payment, in another currency changes Card owed by the EGP value stored on the record (`baseMinor`), never by today's rate. Paying a foreign card later at a different stored rate leaves a small EGP difference in Card owed, as that is what the two records stored.
+- **Unallocated** is one EGP figure: for each currency, (included ledger − Cash − Bank) is converted once at today's rate, HALF_UP, and Card owed is added. A currency holding money with no rate is left out of every EGP figure and shows "No rate".
+- **A card in a foreign currency** therefore moves Unallocated slightly when its currency's rate moves (its ledger side follows today's rate, Card owed is fixed in EGP).
+- **Pay card** uses one currency: the source's currency, and the card must hold a bucket in it.
+- **Edit sheet** edits one currency at a time (chips), saving that currency's Cash and Bank and the EGP Card owed.
+
 ## Owner fixes: tracker jump
 
 - **What Unallocated means.** The money in your included accounts (accounts with the reconciliation switch on, not archived) minus (Cash + Bank − Card owed). It is the gap between what the ledger holds and what you have placed in Cash, Bank and Card owed; it is not a balance.

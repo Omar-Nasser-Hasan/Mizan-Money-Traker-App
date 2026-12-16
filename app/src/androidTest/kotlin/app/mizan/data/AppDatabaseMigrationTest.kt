@@ -242,22 +242,68 @@ class AppDatabaseMigrationTest {
     }
 
     @Test
-    fun fullChain13To18EndsWithTheFreshInstallSchema() {
+    fun fullChain13To19EndsWithTheFreshInstallSchema() {
         val migrated =
             migrateWithBackfillRows(
-                "chain-13-18",
+                "chain-13-19",
                 13,
-                18,
+                19,
                 AppDatabase.MIGRATION_13_14,
                 AppDatabase.MIGRATION_14_15,
                 AppDatabase.MIGRATION_15_16,
                 AppDatabase.MIGRATION_16_17,
                 AppDatabase.MIGRATION_17_18,
+                AppDatabase.MIGRATION_18_19,
             )
         assertBackfills(migrated)
         assertEquals("NULL,47000", migrated.text("SELECT IFNULL(amountMinor, 'NULL') FROM inbox_drafts ORDER BY id"))
         assertMoneyUnchanged(migrated, unreadAmount = "NULL")
-        assertSameSchemaAsFreshInstall(migrated, 18)
+        assertSameSchemaAsFreshInstall(migrated, 19)
+        migrated.close()
+    }
+
+    @Test
+    fun step18To19MakesEveryExistingBalanceAndEffectEgpWithoutChangingAmounts() {
+        val name = "step-18-19"
+        helper.createDatabase(name, 18).apply {
+            listOf("t1", "t2", "t3").forEach { id ->
+                execSQL(
+                    "INSERT INTO transactions (id, kind, bookedAt, bookedDate, note, status, paymentType, createdAt, updatedAt) " +
+                        "VALUES ('$id', 'EXPENSE', 1, '2026-11-01', '', 'CLEARED', 'CASH', 1, 1)",
+                )
+            }
+            execSQL(
+                "INSERT INTO tracker_effects (txnId, cashMinor, bankMinor, creditOwedMinor) VALUES ('t1', -250, 0, 0), ('t2', 0, -300, 120), ('t3', 0, 0, 0)",
+            )
+            execSQL("INSERT INTO payment_source_balances (id, cashMinor, bankMinor, creditOwedMinor) VALUES ('manual', 700, -800, 900)")
+            close()
+        }
+
+        val migrated = helper.runMigrationsAndValidate(name, 19, true, AppDatabase.MIGRATION_18_19)
+
+        assertEquals(
+            "EGP/700/-800/900",
+            migrated.text("SELECT currency || '/' || cashMinor || '/' || bankMinor || '/' || creditOwedMinor FROM payment_source_balances"),
+        )
+        assertEquals(
+            "t1/EGP/-250/0/0,t2/EGP/0/-300/120,t3/EGP/0/0/0",
+            migrated.text(
+                "SELECT txnId || '/' || currency || '/' || cashMinor || '/' || bankMinor || '/' || creditOwedMinor FROM tracker_effects ORDER BY txnId",
+            ),
+        )
+        assertSameSchemaAsFreshInstall(migrated, 19)
+        migrated.close()
+    }
+
+    @Test
+    fun step18To19WithNoTrackerFiguresLeavesNoRows() {
+        val name = "step-18-19-empty"
+        helper.createDatabase(name, 18).close()
+
+        val migrated = helper.runMigrationsAndValidate(name, 19, true, AppDatabase.MIGRATION_18_19)
+
+        assertEquals("0", migrated.text("SELECT COUNT(*) FROM payment_source_balances"))
+        assertEquals("0", migrated.text("SELECT COUNT(*) FROM tracker_effects"))
         migrated.close()
     }
 
@@ -286,6 +332,9 @@ class AppDatabaseMigrationTest {
     @Test
     fun restoringABackupMadeByVersion17MigratesIntoTheCurrentSchema() = restoreOldBackup(17)
 
+    @Test
+    fun restoringABackupMadeByVersion18MigratesItsTrackerIntoEgpRows() = restoreOldBackup(18)
+
     /** A backup is a snapshot of the whole database file, so the restored file is opened through the real migration list. */
     private fun restoreOldBackup(version: Int) {
         val base = InstrumentationRegistry.getInstrumentation().targetContext
@@ -298,7 +347,10 @@ class AppDatabaseMigrationTest {
         context.deleteDatabase(name)
         helper.createDatabase("old-$version", version).apply {
             seed()
-            seedBackfillRows()
+            if (version < 18) seedBackfillRows()
+            if (version >= 17) {
+                execSQL("INSERT INTO tracker_effects (txnId, cashMinor, bankMinor, creditOwedMinor) VALUES ('t1', -250, 0, 0)")
+            }
             close()
         }
         val oldFile = base.getDatabasePath("old-$version")
@@ -353,8 +405,22 @@ class AppDatabaseMigrationTest {
                 .build()
         try {
             val database = restored.openHelper.writableDatabase
-            assertEquals(18, database.version)
-            assertBackfills(database)
+            assertEquals(19, database.version)
+            if (version < 18) assertBackfills(database)
+            assertEquals(
+                "EGP/700/-800/900",
+                database.text(
+                    "SELECT currency || '/' || cashMinor || '/' || bankMinor || '/' || creditOwedMinor FROM payment_source_balances",
+                ),
+            )
+            if (version >= 17) {
+                assertEquals(
+                    "t1/EGP/-250/0/0",
+                    database.text(
+                        "SELECT txnId || '/' || currency || '/' || cashMinor || '/' || bankMinor || '/' || creditOwedMinor FROM tracker_effects",
+                    ),
+                )
+            }
             assertEquals("8", database.text("SELECT COUNT(*) FROM accounts"))
             assertEquals(
                 "1000,1001,1002,1003,1004,1005,1006,1007",

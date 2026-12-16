@@ -1,5 +1,12 @@
 # Changelog
 
+## Owner fixes (c): Cash and Bank per currency (Room v19)
+
+- **Stats tracker** shows Cash and Bank as one line per currency (for example Cash: EGP 2,000 and USD 10), each in its own currency and never added across currencies. Under each, an EGP total at today's rates appears when a foreign currency is held, with the rate age; a currency with no rate is left out and shows "No rate". Card owed stays EGP; a card purchase in another currency adds to it in EGP at the rate stored on the record. Unallocated is one EGP figure, each currency compared on its own and converted once at today's rate.
+- **Move** (Withdraw/Deposit) and **Pay card** work per currency; Pay card is in the currency the money leaves in and is refused when the card holds no balance in it. The Edit sheet edits one currency's Cash and Bank at a time, plus Card owed in EGP.
+- **Room 18 → 19.** `payment_source_balances` is one row per currency (PK `currency`) and `tracker_effects` one row per record and currency (PK `txnId, currency`). The migration turns the one balance row and every stored effect into EGP rows; no amount changes. `app/schemas/19.json` exported. Backups from v13, v17 and v18 restore into v19.
+- Tests: domain (per-currency rules, per-currency Unallocated, invariants including rate moves and missing rates), migration step 18→19 and the 13→19 chain, v13/v17/v18 backup restore, repository tests on a real database (dollar cash, dollar card purchase, Move, snapshot with a moved rate and a currency with no rate).
+
 ## Owner fixes (b): tracker jump
 
 - **Cause.** The tracker moved Cash or Bank by the whole amount of a record, while Unallocated only counts accounts included in the check (the Investment account is left out by default). A split income with a line into the Investment account, an Investment record, a buy or sale made from it, an expense paid from it, and a debt settled into an excluded account therefore raised or lowered Cash by money the included accounts never saw, and the difference appeared as Unallocated (for example 14,000 income split 4,000 / 10,000: Cash +14,000, Unallocated 10,000).

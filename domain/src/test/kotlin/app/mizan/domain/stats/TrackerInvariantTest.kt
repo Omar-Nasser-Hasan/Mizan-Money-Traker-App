@@ -39,7 +39,17 @@ class TrackerInvariantTest {
     private val one = BigDecimal.ONE
     private val service = LedgerService()
 
-    private fun trackerChange(posting: LedgerPosting): Long {
+    private companion object {
+        const val OWED = 1_000_000L
+    }
+
+    private val rates = mapOf("EGP" to CurrencyRate(BigDecimal.ONE, 2), "USD" to CurrencyRate(BigDecimal("50"), 2))
+
+    /** Unallocated after the record, starting from a ledger and tracker that match. */
+    private fun unallocated(
+        posting: LedgerPosting,
+        today: Map<String, CurrencyRate> = rates,
+    ): Long {
         val legs =
             posting.entries.map {
                 TrackedLeg(
@@ -52,12 +62,20 @@ class TrackerInvariantTest {
                 )
             }
         val moved = TrackerRules.movement(TrackedRecord(posting.transaction.kind, posting.transaction.paymentType, legs))
-        return moved.cashMinor + moved.bankMinor - moved.creditOwedMinor
+        val ledger =
+            posting.entries
+                .filter { it.accountId in reconciled }
+                .groupBy { it.currency }
+                .mapValues { (_, entries) -> entries.sumOf { it.amountMinor } }
+        // The card already owes 10,000.00 in both, so paying it never takes Card owed below zero.
+        val withCardDebt = ledger + ("EGP" to ((ledger["EGP"] ?: 0L) - OWED))
+        return PaymentSourceBalancesCalculator.reconcile(withCardDebt, moved + TrackerAmounts.credit(OWED), today).unallocatedMinor
     }
 
-    private fun ledgerChange(posting: LedgerPosting) = posting.entries.filter { it.accountId in reconciled }.sumOf { it.baseMinor }
-
-    private fun assertNoJump(posting: LedgerPosting) = assertEquals(ledgerChange(posting), trackerChange(posting))
+    private fun assertNoJump(
+        posting: LedgerPosting,
+        today: Map<String, CurrencyRate> = rates,
+    ) = assertEquals(0L, unallocated(posting, today))
 
     private fun expense(
         account: String,
@@ -156,11 +174,36 @@ class TrackerInvariantTest {
         assertNoJump(exchange)
     }
 
-    @Test fun `a dollar record booked at today's rate`() {
+    @Test fun `a dollar record does not jump when today's rate differs from the booking rate`() {
         val usd =
             service.postExpense(
                 ExpenseRequest("cash", "USD", 1_000, 2, BigDecimal("50"), "food", at, day, paymentType = PaymentType.CASH),
             )
-        assertNoJump(usd)
+        val moved = rates + ("USD" to CurrencyRate(BigDecimal("52"), 2))
+        assertNoJump(usd, moved)
+        assertNoJump(usd, rates)
+    }
+
+    @Test fun `a dollar income to the bank and a dollar debt do not jump when the rate moves`() {
+        val moved = rates + ("USD" to CurrencyRate(BigDecimal("55.5"), 2))
+        val income =
+            service.postIncome(
+                IncomeRequest("bank", "USD", 2_500, 2, BigDecimal("50"), at, day, paymentType = PaymentType.BANK_TRANSFER),
+            )
+        assertNoJump(income, moved)
+        assertNoJump(
+            service.postDebt(
+                DebtRequest("cash", "USD", 700, 2, BigDecimal("50"), TxnKind.DEBT_LEND, at, day, paymentType = PaymentType.CASH),
+            ),
+            moved,
+        )
+    }
+
+    @Test fun `a dollar record whose currency has no rate is left out instead of counted as zero`() {
+        val usd =
+            service.postExpense(
+                ExpenseRequest("cash", "USD", 1_000, 2, BigDecimal("50"), "food", at, day, paymentType = PaymentType.CASH),
+            )
+        assertNoJump(usd, rates - "USD")
     }
 }

@@ -75,7 +75,7 @@ class LinkedRecordRulesTest {
             listOf("CASH", "BANK").forEach { type ->
                 repository.saveAccount(type, type, type, "#000000", "wallet", "EGP", 0)
             }
-            repository.setPaymentSourceBalances(100_000, 200_000, 50_000)
+            repository.setPaymentSourceBalances(egpTracker(100_000, 200_000, 50_000))
         }
 
     @After
@@ -112,8 +112,8 @@ class LinkedRecordRulesTest {
             assertEquals("BANK", debt.accountId)
             assertEquals("BANK_TRANSFER", debt.paymentType)
             assertEquals("d", record("d", "DEBT_LEND").debtId)
-            assertEquals(100_000L, requireNotNull(database.paymentSourceBalanceDao().current()).cashMinor)
-            assertEquals(193_000L, requireNotNull(database.paymentSourceBalanceDao().current()).bankMinor)
+            assertEquals(100_000L, repository.observePaymentSourceBalances().first().cash("EGP"))
+            assertEquals(193_000L, repository.observePaymentSourceBalances().first().bank("EGP"))
         }
 
     @Test
@@ -184,7 +184,7 @@ class LinkedRecordRulesTest {
                         .txnId,
                 )
             assertEquals("buy", requireNotNull(database.ledgerDao().findTransaction(cashRecord)).assetTxnId)
-            val cashBefore = requireNotNull(database.paymentSourceBalanceDao().current()).cashMinor
+            val cashBefore = repository.observePaymentSourceBalances().first().cash("EGP")
 
             assertThrows(IllegalArgumentException::class.java) {
                 runBlocking {
@@ -196,7 +196,7 @@ class LinkedRecordRulesTest {
             }
 
             assertEquals(null, requireNotNull(database.ledgerDao().findTransaction(cashRecord)).deletedAt)
-            assertEquals(cashBefore, requireNotNull(database.paymentSourceBalanceDao().current()).cashMinor)
+            assertEquals(cashBefore, repository.observePaymentSourceBalances().first().cash("EGP"))
         }
 
     @Test
@@ -221,7 +221,7 @@ class LinkedRecordRulesTest {
                         .txnId,
                 )
             val before = liveRecords()
-            val cashBefore = requireNotNull(database.paymentSourceBalanceDao().current()).cashMinor
+            val cashBefore = repository.observePaymentSourceBalances().first().cash("EGP")
 
             listOf(record("d", "DEBT_LEND").id, record("d", "DEBT_REPAY_IN").id, lotRecord).forEach { id ->
                 assertThrows(IllegalArgumentException::class.java) { runBlocking { repository.duplicateRecord(id) } }
@@ -230,7 +230,7 @@ class LinkedRecordRulesTest {
             assertEquals(before, liveRecords())
             assertEquals(2_000L, repository.debtRepayments("d"))
             assertEquals("ACTIVE", requireNotNull(repository.debt("d")).status)
-            assertEquals(cashBefore, requireNotNull(database.paymentSourceBalanceDao().current()).cashMinor)
+            assertEquals(cashBefore, repository.observePaymentSourceBalances().first().cash("EGP"))
 
             val plain = service.postExpense(ExpenseRequest("CASH", "EGP", 100, 2, BigDecimal.ONE, "food", now, day))
             repository.post(plain)
@@ -297,6 +297,6 @@ class LinkedRecordRulesTest {
     ): TxnEntity = database.ledgerDao().allTransactionsForDebt(debtId).single { it.kind == kind && it.deletedAt == null }
 
     private suspend fun assertBalances(cash: Long) {
-        assertEquals(cash, requireNotNull(database.paymentSourceBalanceDao().current()).cashMinor)
+        assertEquals(cash, repository.observePaymentSourceBalances().first().cash("EGP"))
     }
 }

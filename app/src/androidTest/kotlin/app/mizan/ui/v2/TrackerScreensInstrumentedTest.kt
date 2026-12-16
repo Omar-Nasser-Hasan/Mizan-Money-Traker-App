@@ -17,7 +17,8 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
-import app.mizan.data.db.PaymentSourceBalanceEntity
+import app.mizan.data.egpSnapshot
+import app.mizan.data.egpTracker
 import app.mizan.di.RepositoryEntryPoint
 import app.mizan.ui.v2.theme.MizanTheme
 import dagger.hilt.android.EntryPointAccessors
@@ -45,7 +46,7 @@ class TrackerScreensInstrumentedTest {
         val card = account("Card $suffix", "CREDIT_CARD", -20_000)
         val investment = account("Fund $suffix", "INVESTMENT", 500_000)
         val cash = account("Wallet $suffix", "CASH", 100_000)
-        runBlocking { repository.setPaymentSourceBalances(100_000, 0, 5_000) }
+        runBlocking { repository.setPaymentSourceBalances(egpTracker(100_000, 0, 5_000)) }
         var saved = 0
         compose.setContent {
             MizanTheme {
@@ -80,16 +81,16 @@ class TrackerScreensInstrumentedTest {
         // The card owed 200.00 and now owes 190.00.
         assertEquals(-19_000L, balances.first { it.accountId == card }.let { it.openingMinor + it.entryMinor })
         assertEquals(-1_000L, balances.first { it.accountId == cash }.entryMinor)
-        val tracker = runBlocking { requireNotNull(repository.observePaymentSourceBalances().first()) }
-        assertEquals(99_000L, tracker.cashMinor)
+        val tracker = runBlocking { repository.observePaymentSourceBalances().first() }
+        assertEquals(99_000L, tracker.cash("EGP"))
         assertEquals(4_000L, tracker.creditOwedMinor)
     }
 
     @Test
     fun moving_more_than_a_side_holds_shows_an_error_and_cannot_be_saved() {
-        runBlocking { repository.setPaymentSourceBalances(2_000, 5_000, 0) }
+        runBlocking { repository.setPaymentSourceBalances(egpTracker(2_000, 5_000, 0)) }
         compose.setContent {
-            MizanTheme { PaymentSourceBalancesCard(repository, PaymentSourceBalanceEntity(cashMinor = 2_000, bankMinor = 5_000), 0, false) }
+            MizanTheme { PaymentSourceBalancesCard(repository, egpSnapshot(2_000, 5_000), false) }
         }
         compose.onNodeWithText("Move between cash & bank").performClick()
         val action = compose.onNodeWithText("Withdraw from bank to cash")
@@ -101,9 +102,9 @@ class TrackerScreensInstrumentedTest {
         action.assertIsEnabled()
         action.performClick()
         compose.waitUntil(10_000) {
-            runBlocking { repository.observePaymentSourceBalances().first()?.cashMinor == 7_000L }
+            runBlocking { repository.observePaymentSourceBalances().first().cash("EGP") == 7_000L }
         }
-        assertEquals(0L, runBlocking { repository.observePaymentSourceBalances().first()?.bankMinor })
+        assertEquals(0L, runBlocking { repository.observePaymentSourceBalances().first().bank("EGP") })
     }
 
     @Test

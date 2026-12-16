@@ -173,7 +173,7 @@ class V2DebtInstrumentedTest {
         compose.onNodeWithText("Upcoming deleted").assertDoesNotExist()
     }
 
-    private suspend fun balances() = repository.observePaymentSourceBalances().first()?.let { it.cashMinor to it.bankMinor }
+    private suspend fun balances() = repository.observePaymentSourceBalances().first().let { it.cash("EGP") to it.bank("EGP") }
 
     /**
      * Debts left by earlier tests in the shared database would add their own buttons to the list. Their records go to Trash with them:

@@ -113,12 +113,14 @@
     <string name="account_source_reconciliation_help">This controls which account balances are compared with Unallocated.</string>
     <string name="payment_source_unallocated">Unallocated</string>
     <string name="payment_source_unallocated_help">Money in your included accounts that Cash, Bank and Card owed do not account for yet. It is the gap to close, not a balance.</string>
-    <string name="payment_source_edit_help">Set the tracked Cash, Bank and Card owed balances. Unallocated compares reconciled account balances with Cash + Bank − Card owed.</string>
+    <string name="payment_source_in_egp">In EGP</string>
+    <string name="payment_source_rate_age">%1$s rate: %2$d h old</string>
+    <string name="payment_source_edit_help">Set the tracked Cash and Bank for each currency, and Card owed in EGP. Unallocated compares the included accounts with Cash + Bank − Card owed.</string>
     <string name="payment_source_cancel">Cancel</string>
     <string name="move_title">Move between cash &amp; bank</string>
     <string name="move_withdraw">Withdraw</string>
     <string name="move_deposit">Deposit</string>
-    <string name="move_amount_label">Amount to move · EGP</string>
+    <string name="move_amount_label">Amount to move · %1$s</string>
     <string name="move_withdraw_action">Withdraw from bank to cash</string>
     <string name="move_deposit_action">Deposit cash to bank</string>
     <string name="move_more_than_bank">That is more than the Bank balance.</string>
@@ -296,6 +298,7 @@
     <string name="entry_choose_an_account_for_this_payment">Choose an account for this payment source.</string>
     <string name="entry_enter_time_as_hh_mm">Enter time as HH:mm</string>
     <string name="entry_possible_duplicate_tap_save_again_to">Possible duplicate. Tap Save again to post it.</string>
+    <string name="entry_pay_card_currency">The card holds no %1$s balance. Pay it in a currency it holds.</string>
     <string name="entry_choose_another_account">Choose another account</string>
     <string name="entry_choose_a_different_account_or_currency">Choose a different account or currency</string>
     <string name="entry_no_booking_rate_is_available_for">No booking rate is available for %1$s</string>
@@ -649,8 +652,8 @@
     <string name="records_from_yyyy_mm_dd">From · YYYY-MM-DD</string>
     <string name="records_to_yyyy_mm_dd">To · YYYY-MM-DD</string>
     <string name="stats_expand">Expand %1$s</string>
-    <string name="stats_cash_on_hand_egp">Cash on hand · EGP</string>
-    <string name="stats_bank_balance_egp">Bank balance · EGP</string>
+    <string name="stats_cash_on_hand">Cash on hand · %1$s</string>
+    <string name="stats_bank_balance">Bank balance · %1$s</string>
     <string name="stats_credit_card_owed_egp">Credit card owed · EGP</string>
     <string name="stats_compare_with_last_year">Compare with last year</string>
     <string name="stats_rates_update_pending">Rates update pending</string>

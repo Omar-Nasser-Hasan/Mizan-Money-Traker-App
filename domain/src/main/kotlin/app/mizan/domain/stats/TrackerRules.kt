@@ -5,22 +5,75 @@ import app.mizan.domain.ledger.AccountType
 import app.mizan.domain.ledger.PaymentType
 import app.mizan.domain.ledger.TxnKind
 
-/** A change to, or the value of, the Cash, Bank and Card owed tracker, in EGP minor units. */
-data class TrackerAmounts(
+/** Cash and Bank held in one currency, in that currency's minor units. */
+data class CurrencyAmounts(
     val cashMinor: Long = 0L,
     val bankMinor: Long = 0L,
-    val creditOwedMinor: Long = 0L,
 ) {
-    val isZero get() = cashMinor == 0L && bankMinor == 0L && creditOwedMinor == 0L
+    val isZero get() = cashMinor == 0L && bankMinor == 0L
 
-    operator fun plus(other: TrackerAmounts) =
-        TrackerAmounts(
-            Math.addExact(cashMinor, other.cashMinor),
-            Math.addExact(bankMinor, other.bankMinor),
-            Math.addExact(creditOwedMinor, other.creditOwedMinor),
-        )
+    operator fun plus(other: CurrencyAmounts) =
+        CurrencyAmounts(Math.addExact(cashMinor, other.cashMinor), Math.addExact(bankMinor, other.bankMinor))
 
-    operator fun unaryMinus() = TrackerAmounts(Math.negateExact(cashMinor), Math.negateExact(bankMinor), Math.negateExact(creditOwedMinor))
+    operator fun unaryMinus() = CurrencyAmounts(Math.negateExact(cashMinor), Math.negateExact(bankMinor))
+}
+
+/**
+ * A change to, or the value of, the Cash, Bank and Card owed tracker. Cash and Bank are kept per currency, each in its
+ * own minor units and never converted between currencies; Card owed is one EGP figure. Zero currencies are not kept,
+ * so equal amounts are always equal.
+ */
+class TrackerAmounts private constructor(
+    val currencies: Map<String, CurrencyAmounts>,
+    val creditOwedMinor: Long,
+) {
+    val isZero get() = currencies.isEmpty() && creditOwedMinor == 0L
+
+    fun cash(currency: String) = currencies[currency]?.cashMinor ?: 0L
+
+    fun bank(currency: String) = currencies[currency]?.bankMinor ?: 0L
+
+    fun withCurrency(
+        currency: String,
+        amounts: CurrencyAmounts,
+    ) = of(currencies + (currency to amounts), creditOwedMinor)
+
+    fun withCreditOwed(minor: Long) = of(currencies, minor)
+
+    operator fun plus(other: TrackerAmounts): TrackerAmounts {
+        val merged = currencies.toMutableMap()
+        other.currencies.forEach { (code, amounts) -> merged[code] = (merged[code] ?: CurrencyAmounts()) + amounts }
+        return of(merged, Math.addExact(creditOwedMinor, other.creditOwedMinor))
+    }
+
+    operator fun unaryMinus() = of(currencies.mapValues { -it.value }, Math.negateExact(creditOwedMinor))
+
+    override fun equals(other: Any?) = other is TrackerAmounts && currencies == other.currencies && creditOwedMinor == other.creditOwedMinor
+
+    override fun hashCode() = 31 * currencies.hashCode() + creditOwedMinor.hashCode()
+
+    override fun toString() = "TrackerAmounts($currencies, creditOwedMinor=$creditOwedMinor)"
+
+    companion object {
+        val ZERO = TrackerAmounts(emptyMap(), 0L)
+
+        fun of(
+            currencies: Map<String, CurrencyAmounts> = emptyMap(),
+            creditOwedMinor: Long = 0L,
+        ) = TrackerAmounts(currencies.filterValues { !it.isZero }, creditOwedMinor)
+
+        fun cash(
+            currency: String,
+            minor: Long,
+        ) = of(mapOf(currency to CurrencyAmounts(cashMinor = minor)))
+
+        fun bank(
+            currency: String,
+            minor: Long,
+        ) = of(mapOf(currency to CurrencyAmounts(bankMinor = minor)))
+
+        fun credit(minor: Long) = of(creditOwedMinor = minor)
+    }
 }
 
 data class TrackedLeg(
@@ -58,16 +111,17 @@ object TrackerRules {
     /**
      * Transfers move money between the two accounts' types; every other record follows its payment method. Only the part
      * of a record that lands in accounts included in the Unallocated check moves the tracker, so what the tracker gains
-     * is what those accounts gain and Unallocated does not jump.
+     * is what those accounts gain and Unallocated does not jump. Cash and Bank move in the leg's own currency; Card owed
+     * moves in EGP at the rate stored on the record.
      */
     fun movement(record: TrackedRecord): TrackerAmounts =
         when (record.kind) {
             TxnKind.ADJUSTMENT -> {
-                TrackerAmounts()
+                TrackerAmounts.ZERO
             }
 
             TxnKind.TRANSFER -> {
-                record.legs.fold(TrackerAmounts()) { total, leg -> total + byAccountType(leg) }
+                record.legs.fold(TrackerAmounts.ZERO) { total, leg -> total + byAccountType(leg) }
             }
 
             TxnKind.EXPENSE,
@@ -81,21 +135,22 @@ object TrackerRules {
             TxnKind.DEBT_REPAY_IN,
             TxnKind.DEBT_REPAY_OUT,
             -> {
-                byPaymentType(
-                    record.paymentType,
-                    record.legs.filter { it.reconciled }.fold(0L) { total, leg -> Math.addExact(total, leg.baseMinor) },
-                )
+                record.legs.filter { it.reconciled }.fold(TrackerAmounts.ZERO) { total, leg ->
+                    total +
+                        byPaymentType(record.paymentType, leg)
+                }
             }
         }
 
-    /** A withdrawal moves Bank to Cash and a deposit moves Cash to Bank. Neither is a ledger record. */
+    /** A withdrawal moves Bank to Cash and a deposit moves Cash to Bank, in one currency. Neither is a ledger record. */
     fun move(
+        currency: String,
         amountMinor: Long,
         fromBank: Boolean,
     ): TrackerAmounts {
         require(amountMinor > 0L) { "Enter a positive amount" }
         val toCash = if (fromBank) amountMinor else -amountMinor
-        return TrackerAmounts(cashMinor = toCash, bankMinor = -toCash)
+        return TrackerAmounts.of(mapOf(currency to CurrencyAmounts(cashMinor = toCash, bankMinor = -toCash)))
     }
 
     /** Card owed cannot go below zero, so what is applied can be smaller than what was asked. */
@@ -104,7 +159,7 @@ object TrackerRules {
         change: TrackerAmounts,
     ): TrackerApplication {
         val wanted = balances + change
-        val result = wanted.copy(creditOwedMinor = wanted.creditOwedMinor.coerceAtLeast(0L))
+        val result = wanted.withCreditOwed(wanted.creditOwedMinor.coerceAtLeast(0L))
         return TrackerApplication(result, result + -balances)
     }
 
@@ -131,40 +186,41 @@ object TrackerRules {
 
     private fun byAccountType(leg: TrackedLeg): TrackerAmounts =
         if (!leg.reconciled) {
-            TrackerAmounts()
+            TrackerAmounts.ZERO
         } else {
             byType(leg)
         }
 
     private fun byType(leg: TrackedLeg): TrackerAmounts =
         when (leg.accountType) {
-            AccountType.CASH -> TrackerAmounts(cashMinor = leg.baseMinor)
-            AccountType.BANK, AccountType.EWALLET, AccountType.SAVINGS -> TrackerAmounts(bankMinor = leg.baseMinor)
-            AccountType.CREDIT_CARD -> TrackerAmounts(creditOwedMinor = Math.negateExact(leg.baseMinor))
-            AccountType.INVESTMENT, AccountType.OTHER, null -> TrackerAmounts()
+            AccountType.CASH -> TrackerAmounts.cash(leg.currency, leg.amountMinor)
+            AccountType.BANK, AccountType.EWALLET, AccountType.SAVINGS -> TrackerAmounts.bank(leg.currency, leg.amountMinor)
+            AccountType.CREDIT_CARD -> TrackerAmounts.credit(Math.negateExact(leg.baseMinor))
+            AccountType.INVESTMENT, AccountType.OTHER, null -> TrackerAmounts.ZERO
         }
 
     private fun byPaymentType(
         paymentType: PaymentType,
-        signedMinor: Long,
+        leg: TrackedLeg,
     ): TrackerAmounts =
         when (paymentType) {
             PaymentType.CASH -> {
-                TrackerAmounts(cashMinor = signedMinor)
+                TrackerAmounts.cash(leg.currency, leg.amountMinor)
             }
 
             PaymentType.DEBIT, PaymentType.BANK_TRANSFER, PaymentType.INSTAPAY, PaymentType.MOBILE -> {
-                TrackerAmounts(
-                    bankMinor = signedMinor,
+                TrackerAmounts.bank(
+                    leg.currency,
+                    leg.amountMinor,
                 )
             }
 
             PaymentType.CREDIT -> {
-                TrackerAmounts(creditOwedMinor = Math.negateExact(signedMinor))
+                TrackerAmounts.credit(Math.negateExact(leg.baseMinor))
             }
 
             PaymentType.OTHER -> {
-                TrackerAmounts()
+                TrackerAmounts.ZERO
             }
         }
 }

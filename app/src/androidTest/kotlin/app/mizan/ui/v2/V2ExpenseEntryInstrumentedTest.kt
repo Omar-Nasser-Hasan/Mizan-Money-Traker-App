@@ -30,6 +30,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.mizan.data.db.FxRateEntity
 import app.mizan.data.db.PlannedPaymentEntity
+import app.mizan.data.egpTracker
 import app.mizan.data.repository.MizanRepository
 import app.mizan.di.RepositoryEntryPoint
 import app.mizan.domain.ledger.ExpenseRequest
@@ -151,7 +152,7 @@ class V2ExpenseEntryInstrumentedTest {
 
     @Test
     fun two_taps_on_save_in_one_frame_post_one_record_and_move_the_tracker_once() {
-        val before = runBlocking { database.paymentSourceBalanceDao().current()?.cashMinor ?: 0L }
+        val before = runBlocking { repository.observePaymentSourceBalances().first().cash("EGP") }
         val completed = AtomicInteger()
         compose.setContent {
             MizanTheme {
@@ -184,12 +185,12 @@ class V2ExpenseEntryInstrumentedTest {
                     .filter { it.accountId == accountId && it.kind == "EXPENSE" }
             }
         assertEquals(1, posted.size)
-        assertEquals(before - 700L, runBlocking { database.paymentSourceBalanceDao().current()?.cashMinor ?: 0L })
+        assertEquals(before - 700L, runBlocking { repository.observePaymentSourceBalances().first().cash("EGP") })
     }
 
     @Test
     fun paying_by_card_preserves_the_selected_allocation_account_and_only_increases_card_owed() {
-        runBlocking { repository.setPaymentSourceBalances(50_000, 70_000, 0) }
+        runBlocking { repository.setPaymentSourceBalances(egpTracker(50_000, 70_000, 0)) }
         val beforeAccountBalance =
             runBlocking {
                 database.ledgerDao().observeAllAccountBalances().first().filter { it.accountId == accountId }.sumOf {
@@ -220,9 +221,9 @@ class V2ExpenseEntryInstrumentedTest {
                 }
             assertEquals("CREDIT", inserted.paymentType)
             assertEquals(-100L, inserted.amountMinor)
-            val totals = repository.observePaymentSourceBalances().first()!!
-            assertEquals(50_000L, totals.cashMinor)
-            assertEquals(70_000L, totals.bankMinor)
+            val totals = repository.observePaymentSourceBalances().first()
+            assertEquals(50_000L, totals.cash("EGP"))
+            assertEquals(70_000L, totals.bank("EGP"))
             assertEquals(100L, totals.creditOwedMinor)
             val accountBalance =
                 database.ledgerDao().observeAllAccountBalances().first().filter { it.accountId == accountId }.sumOf {
@@ -234,7 +235,7 @@ class V2ExpenseEntryInstrumentedTest {
 
     @Test
     fun debit_expense_reduces_only_the_bank_source_total() {
-        runBlocking { repository.setPaymentSourceBalances(200_000, 300_000, 40_000) }
+        runBlocking { repository.setPaymentSourceBalances(egpTracker(200_000, 300_000, 40_000)) }
         val completed = AtomicInteger()
         compose.setContent {
             MizanTheme {
@@ -250,9 +251,9 @@ class V2ExpenseEntryInstrumentedTest {
         compose.onNodeWithText("Save", useUnmergedTree = true).performClick()
         compose.waitUntil(timeoutMillis = 10_000) { completed.get() == 1 }
 
-        val totals = runBlocking { repository.observePaymentSourceBalances().first()!! }
-        assertEquals(200_000L, totals.cashMinor)
-        assertEquals(299_900L, totals.bankMinor)
+        val totals = runBlocking { repository.observePaymentSourceBalances().first() }
+        assertEquals(200_000L, totals.cash("EGP"))
+        assertEquals(299_900L, totals.bank("EGP"))
         assertEquals(40_000L, totals.creditOwedMinor)
     }
 
@@ -312,7 +313,7 @@ class V2ExpenseEntryInstrumentedTest {
         }
         val beforeAccountBalance = accountTotal()
         runBlocking {
-            repository.setPaymentSourceBalances(50_000, 70_000, 30_000)
+            repository.setPaymentSourceBalances(egpTracker(50_000, 70_000, 30_000))
             assertEquals(beforeAccountBalance, accountTotal())
             val service = LedgerService()
             repository.post(
@@ -370,9 +371,9 @@ class V2ExpenseEntryInstrumentedTest {
             )
         }
         val totals = runBlocking { repository.observePaymentSourceBalances().first() }
-        assertEquals(49_900L, totals?.cashMinor)
-        assertEquals(74_000L, totals?.bankMinor)
-        assertEquals(49_000L, totals?.creditOwedMinor)
+        assertEquals(49_900L, totals.cash("EGP"))
+        assertEquals(74_000L, totals.bank("EGP"))
+        assertEquals(49_000L, totals.creditOwedMinor)
     }
 
     @Test

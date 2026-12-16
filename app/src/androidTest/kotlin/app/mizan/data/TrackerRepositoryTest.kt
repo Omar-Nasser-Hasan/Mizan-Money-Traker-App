@@ -8,6 +8,7 @@ import app.mizan.data.db.AppDatabase
 import app.mizan.data.db.CurrencyEntity
 import app.mizan.data.db.DebtEntity
 import app.mizan.data.db.EntryEntity
+import app.mizan.data.db.FxRateEntity
 import app.mizan.data.db.PlannedPaymentEntity
 import app.mizan.data.db.TxnEntity
 import app.mizan.data.repository.AssetLotRefusedException
@@ -28,6 +29,7 @@ import app.mizan.domain.ledger.SplitIncomeRequest
 import app.mizan.domain.ledger.TransferRequest
 import app.mizan.domain.ledger.TxnKind
 import app.mizan.domain.ports.GoldPriceProvider
+import app.mizan.domain.stats.TrackerAmounts
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
@@ -95,7 +97,13 @@ class TrackerRepositoryTest {
                     OkHttpClient(),
                     TickingClock(now),
                 )
-            database.currencyDao().upsertAll(listOf(CurrencyEntity("EGP", "Pound", "EGP", 2, true)))
+            database.currencyDao().upsertAll(
+                listOf(
+                    CurrencyEntity("EGP", "Pound", "EGP", 2, true),
+                    CurrencyEntity("USD", "Dollar", "$", 2, true),
+                    CurrencyEntity("EUR", "Euro", "E", 2, true),
+                ),
+            )
             listOf("CASH", "BANK", "CREDIT_CARD", "INVESTMENT").forEach { type ->
                 repository.saveAccount(
                     id = type,
@@ -107,7 +115,8 @@ class TrackerRepositoryTest {
                     openingMinor = 0,
                 )
             }
-            repository.setPaymentSourceBalances(100_000, 200_000, 50_000)
+            listOf("CASH", "BANK", "CREDIT_CARD").forEach { repository.addBucket(it, "USD", 0) }
+            repository.setPaymentSourceBalances(egpTracker(100_000, 200_000, 50_000))
         }
 
     @After
@@ -547,6 +556,110 @@ class TrackerRepositoryTest {
 
     private val dueDate = "2026-10-19"
 
+    private fun dollars(
+        account: String,
+        amountMinor: Long,
+        method: PaymentType,
+        rate: String = "50",
+    ) = service.postExpense(
+        ExpenseRequest(account, "USD", amountMinor, 2, BigDecimal(rate), "food", now, day, paymentType = method),
+    )
+
+    private suspend fun amounts() = repository.observePaymentSourceBalances().first()
+
+    @Test
+    fun aDollarCashRecordMovesOnlyTheDollarLineAndReversesExactly() =
+        runBlocking {
+            val id = post(dollars("CASH", 1_000, PaymentType.CASH))
+
+            assertEquals(-1_000L, amounts().cash("USD"))
+            assertBalances(100_000, 200_000, 50_000)
+            repository.deleteRecord(id)
+            assertEquals(egpTracker(100_000, 200_000, 50_000), amounts())
+            repository.restoreRecord(id)
+            assertEquals(-1_000L, amounts().cash("USD"))
+        }
+
+    @Test
+    fun aCardPurchaseInDollarsAddsToCardOwedInEgpAtTheRateStoredOnTheRecord() =
+        runBlocking {
+            val id = post(dollars("CREDIT_CARD", 1_000, PaymentType.CREDIT, rate = "50"))
+            // 10.00 USD at 50 is 500.00 EGP, whatever today's rate is.
+            database.fxRateDao().upsertAll(listOf(FxRateEntity("2026-10-19", "USD", "52", "test", 1)))
+
+            assertEquals(100_000L, amounts().creditOwedMinor)
+            assertEquals(0L, amounts().cash("USD"))
+            repository.deleteRecord(id)
+            assertEquals(50_000L, amounts().creditOwedMinor)
+        }
+
+    @Test
+    fun movingBetweenCashAndBankWorksInOneCurrencyAndNeverMoreThanTheSideHolds() =
+        runBlocking {
+            repository.setPaymentSourceBalances(
+                egpTracker(100_000, 200_000, 0) + TrackerAmounts.cash("USD", 500) + TrackerAmounts.bank("USD", 1_000),
+            )
+
+            repository.moveTrackedCashBank("USD", 400, fromBank = true)
+
+            assertEquals(900L, amounts().cash("USD"))
+            assertEquals(600L, amounts().bank("USD"))
+            assertBalances(100_000, 200_000, 0)
+            assertThrows(
+                IllegalArgumentException::class.java,
+            ) { runBlocking { repository.moveTrackedCashBank("USD", 601, fromBank = true) } }
+            assertEquals(900L, amounts().cash("USD"))
+        }
+
+    @Test
+    fun theSnapshotCompares_includedAccountsPerCurrencyAndFlagsACurrencyWithNoRate() =
+        runBlocking {
+            repository.setPaymentSourceBalances(TrackerAmounts.ZERO)
+            database.fxRateDao().upsertAll(listOf(FxRateEntity("2026-10-19", "USD", "50", "test", 1)))
+            repository.addBucket("BANK", "EUR", 0)
+            post(
+                service.postIncome(
+                    app.mizan.domain.ledger.IncomeRequest(
+                        "BANK",
+                        "USD",
+                        2_000,
+                        2,
+                        BigDecimal("50"),
+                        now,
+                        day,
+                        paymentType = PaymentType.BANK_TRANSFER,
+                    ),
+                ),
+            )
+            post(
+                service.postIncome(
+                    app.mizan.domain.ledger.IncomeRequest(
+                        "BANK",
+                        "EUR",
+                        900,
+                        2,
+                        BigDecimal("60"),
+                        now,
+                        day,
+                        paymentType = PaymentType.BANK_TRANSFER,
+                    ),
+                ),
+            )
+
+            val snapshot = repository.observeTrackerSnapshot().first()
+
+            assertEquals(2_000L, snapshot.amounts.bank("USD"))
+            assertEquals(0L, snapshot.reconciliation.unallocatedMinor)
+            assertEquals(100_000L, snapshot.reconciliation.bankEgpMinor)
+            assertEquals(setOf("EUR"), snapshot.reconciliation.noRateCurrencies)
+
+            // The rate moves; both sides are in dollars, so nothing is unallocated and only the EGP value changes.
+            database.fxRateDao().upsertAll(listOf(FxRateEntity("2026-10-20", "USD", "52", "test", 2)))
+            val later = repository.observeTrackerSnapshot().first()
+            assertEquals(0L, later.reconciliation.unallocatedMinor)
+            assertEquals(104_000L, later.reconciliation.bankEgpMinor)
+        }
+
     private fun planned(
         id: String,
         kind: String,
@@ -580,7 +693,7 @@ class TrackerRepositoryTest {
             assertEquals(dueDate, record.plannedDueDate)
             assertEquals("PAID", occurrence("rent")?.status)
             assertEquals(id, occurrence("rent")?.txnId)
-            assertTrue(database.paymentSourceBalanceDao().effect(id) != null)
+            assertTrue(database.paymentSourceBalanceDao().effects(id).isNotEmpty())
         }
 
     @Test
@@ -852,7 +965,7 @@ class TrackerRepositoryTest {
         bank: Long,
         cardOwed: Long,
     ) {
-        val totals = requireNotNull(database.paymentSourceBalanceDao().current())
-        assertEquals("cash/bank/card", "$cash/$bank/$cardOwed", "${totals.cashMinor}/${totals.bankMinor}/${totals.creditOwedMinor}")
+        val totals = repository.observePaymentSourceBalances().first()
+        assertEquals("cash/bank/card", "$cash/$bank/$cardOwed", "${totals.cash("EGP")}/${totals.bank("EGP")}/${totals.creditOwedMinor}")
     }
 }

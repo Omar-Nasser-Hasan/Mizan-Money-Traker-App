@@ -46,7 +46,6 @@ import app.mizan.data.db.LabelEntity
 import app.mizan.data.db.LedgerDao
 import app.mizan.data.db.PagedRecordRow
 import app.mizan.data.db.PayeeEntity
-import app.mizan.data.db.PaymentSourceBalanceEntity
 import app.mizan.data.db.PlannedOccurrenceEntity
 import app.mizan.data.db.PlannedPaymentEntity
 import app.mizan.data.db.PlanningDao
@@ -91,6 +90,9 @@ import app.mizan.domain.money.bankAdjustedRate
 import app.mizan.domain.plan.DebtBalance
 import app.mizan.domain.ports.GoldPriceProvider
 import app.mizan.domain.ports.RecordQuery
+import app.mizan.domain.stats.CurrencyRate
+import app.mizan.domain.stats.PaymentSourceBalancesCalculator
+import app.mizan.domain.stats.TrackerAmounts
 import app.mizan.domain.stats.TrackerRules
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -174,25 +176,49 @@ class MizanRepository
 
         private val tracker by lazy { TrackerEffects(database) }
 
-        fun observePaymentSourceBalances() = database.paymentSourceBalanceDao().observe()
+        fun observePaymentSourceBalances(): Flow<TrackerAmounts> =
+            database.paymentSourceBalanceDao().observe().map { it.toTrackerAmounts() }
 
-        suspend fun setPaymentSourceBalances(
-            cashMinor: Long,
-            bankMinor: Long,
-            creditOwedMinor: Long,
-        ) {
-            require(creditOwedMinor >= 0) { "Credit card amount owed cannot be negative." }
-            database.withTransaction {
-                database.paymentSourceBalanceDao().save(
-                    PaymentSourceBalanceEntity(cashMinor = cashMinor, bankMinor = bankMinor, creditOwedMinor = creditOwedMinor),
+        /** Cash, Bank and Card owed with Unallocated, ready to show; emitted only once everything it needs has loaded. */
+        fun observeTrackerSnapshot(): Flow<TrackerSnapshot> =
+            combine(
+                observePaymentSourceBalances(),
+                observeAllAccountBalances(),
+                accounts.observeActive(),
+                observeLatestFxRates(),
+                currencies.observeAll(),
+            ) { tracker, balances, accountList, fxRates, currencyList ->
+                val included = accountList.filter { it.includeInSourceReconciliation && !it.archived }.mapTo(hashSetOf()) { it.id }
+                val decimals = currencyList.associate { it.code to it.decimals }
+                val rates =
+                    fxRates.associate { it.currency to CurrencyRate(BigDecimal(it.egpPerUnit), decimals[it.currency] ?: 2) } +
+                        ("EGP" to CurrencyRate(BigDecimal.ONE, decimals["EGP"] ?: 2))
+                val ledger =
+                    balances
+                        .filter { it.accountId in included }
+                        .groupBy { it.currency }
+                        .mapValues { (_, rows) -> rows.sumOf { it.balanceMinor } }
+                TrackerSnapshot(
+                    tracker,
+                    PaymentSourceBalancesCalculator.reconcile(ledger, tracker, rates),
+                    decimals,
+                    fxRates.associate { it.currency to it.fetchedAt },
                 )
+            }.flowOn(Dispatchers.Default)
+
+        suspend fun setPaymentSourceBalances(amounts: TrackerAmounts) {
+            require(amounts.creditOwedMinor >= 0) { "Credit card amount owed cannot be negative." }
+            database.withTransaction {
+                database.paymentSourceBalanceDao().clear()
+                database.paymentSourceBalanceDao().save(amounts.toBalanceRows())
             }
         }
 
         suspend fun moveTrackedCashBank(
+            currency: String,
             amountMinor: Long,
             fromBank: Boolean,
-        ) = database.withTransaction { tracker.moveBetweenCashAndBank(amountMinor, fromBank) }
+        ) = database.withTransaction { tracker.moveBetweenCashAndBank(currency, amountMinor, fromBank) }
 
         fun observeCurrencies(): Flow<List<CurrencyEntity>> = currencies.observeAll()
 

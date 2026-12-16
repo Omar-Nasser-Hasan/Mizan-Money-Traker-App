@@ -7,10 +7,24 @@ import app.mizan.data.db.TrackerEffectEntity
 import app.mizan.domain.ledger.AccountType
 import app.mizan.domain.ledger.PaymentType
 import app.mizan.domain.ledger.TxnKind
+import app.mizan.domain.stats.CurrencyAmounts
 import app.mizan.domain.stats.TrackedLeg
 import app.mizan.domain.stats.TrackedRecord
 import app.mizan.domain.stats.TrackerAmounts
 import app.mizan.domain.stats.TrackerRules
+
+/** Card owed is one EGP figure; its stored rows ride on the EGP row. */
+private const val CARD_CURRENCY = "EGP"
+
+internal fun List<PaymentSourceBalanceEntity>.toTrackerAmounts() =
+    TrackerAmounts.of(associate { it.currency to CurrencyAmounts(it.cashMinor, it.bankMinor) }, sumOf { it.creditOwedMinor })
+
+internal fun TrackerAmounts.toBalanceRows(): List<PaymentSourceBalanceEntity> {
+    val currencies = currencies.keys + if (creditOwedMinor != 0L) setOf(CARD_CURRENCY) else emptySet()
+    return currencies.sorted().map {
+        PaymentSourceBalanceEntity(it, cash(it), bank(it), if (it == CARD_CURRENCY) creditOwedMinor else 0L)
+    }
+}
 
 /**
  * Moves the Cash/Bank/Card tracker for records and remembers what each one really moved, so that later
@@ -67,14 +81,15 @@ internal class TrackerEffects(
         )
     }
 
-    /** Moves money between Cash and Bank without a record, never more than the side it leaves holds. */
+    /** Moves money between Cash and Bank in one currency without a record, never more than the side it leaves holds. */
     suspend fun moveBetweenCashAndBank(
+        currency: String,
         amountMinor: Long,
         fromBank: Boolean,
     ) {
-        val current = balances.current() ?: PaymentSourceBalanceEntity()
-        require(amountMinor <= if (fromBank) current.bankMinor else current.cashMinor) { "Not enough to move" }
-        move(TrackerRules.move(amountMinor, fromBank))
+        val current = balances.current().toTrackerAmounts()
+        require(amountMinor <= if (fromBank) current.bank(currency) else current.cash(currency)) { "Not enough to move" }
+        move(TrackerRules.move(currency, amountMinor, fromBank))
     }
 
     suspend fun accountType(accountId: String): AccountType? {
@@ -83,7 +98,15 @@ internal class TrackerEffects(
     }
 
     private suspend fun stored(transactionId: String): TrackerAmounts? =
-        balances.effect(transactionId)?.let { TrackerAmounts(it.cashMinor, it.bankMinor, it.creditOwedMinor) }
+        balances
+            .effects(transactionId)
+            .takeIf { it.isNotEmpty() }
+            ?.let { rows ->
+                TrackerAmounts.of(
+                    rows.associate { it.currency to CurrencyAmounts(it.cashMinor, it.bankMinor) },
+                    rows.sumOf { it.creditOwedMinor },
+                )
+            }
 
     private suspend fun store(
         transactionId: String,
@@ -93,19 +116,18 @@ internal class TrackerEffects(
     private suspend fun save(
         transactionId: String,
         effect: TrackerAmounts,
-    ) = balances.saveEffect(TrackerEffectEntity(transactionId, effect.cashMinor, effect.bankMinor, effect.creditOwedMinor))
+    ) {
+        balances.clearEffects(transactionId)
+        // A record that moved nothing still gets a row, which is how "tracked" differs from "never tracked".
+        val rows = effect.toBalanceRows().ifEmpty { listOf(PaymentSourceBalanceEntity(CARD_CURRENCY)) }
+        balances.saveEffects(rows.map { TrackerEffectEntity(transactionId, it.currency, it.cashMinor, it.bankMinor, it.creditOwedMinor) })
+    }
 
     private suspend fun move(change: TrackerAmounts): TrackerAmounts {
         if (change.isZero) return change
-        val current = balances.current() ?: PaymentSourceBalanceEntity()
-        val result = TrackerRules.apply(TrackerAmounts(current.cashMinor, current.bankMinor, current.creditOwedMinor), change)
-        balances.save(
-            current.copy(
-                cashMinor = result.balances.cashMinor,
-                bankMinor = result.balances.bankMinor,
-                creditOwedMinor = result.balances.creditOwedMinor,
-            ),
-        )
+        val result = TrackerRules.apply(balances.current().toTrackerAmounts(), change)
+        balances.clear()
+        balances.save(result.balances.toBalanceRows())
         return result.applied
     }
 }

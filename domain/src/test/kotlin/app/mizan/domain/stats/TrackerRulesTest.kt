@@ -21,6 +21,12 @@ class TrackerRulesTest {
         reconciled: Boolean = true,
     ) = TrackedLeg(account, currency, amount, base, type, reconciled)
 
+    private fun egp(
+        cash: Long = 0,
+        bank: Long = 0,
+        credit: Long = 0,
+    ) = TrackerAmounts.of(mapOf("EGP" to CurrencyAmounts(cash, bank)), credit)
+
     private fun record(
         kind: TxnKind,
         method: PaymentType,
@@ -36,17 +42,17 @@ class TrackerRulesTest {
     @Test
     fun `an expense follows its payment method, not the account type`() {
         val spent = leg(-8_000, AccountType.INVESTMENT)
-        assertEquals(TrackerAmounts(cashMinor = -8_000), movement(TxnKind.EXPENSE, PaymentType.CASH, spent))
-        assertEquals(TrackerAmounts(bankMinor = -8_000), movement(TxnKind.EXPENSE, PaymentType.DEBIT, spent))
-        assertEquals(TrackerAmounts(creditOwedMinor = 8_000), movement(TxnKind.EXPENSE, PaymentType.CREDIT, spent))
-        assertEquals(TrackerAmounts(), movement(TxnKind.EXPENSE, PaymentType.OTHER, spent))
+        assertEquals(egp(cash = -8_000), movement(TxnKind.EXPENSE, PaymentType.CASH, spent))
+        assertEquals(egp(bank = -8_000), movement(TxnKind.EXPENSE, PaymentType.DEBIT, spent))
+        assertEquals(egp(credit = 8_000), movement(TxnKind.EXPENSE, PaymentType.CREDIT, spent))
+        assertEquals(TrackerAmounts.ZERO, movement(TxnKind.EXPENSE, PaymentType.OTHER, spent))
     }
 
     @Test
     fun `income and split income move the whole amount by the receipt method`() {
-        assertEquals(TrackerAmounts(cashMinor = 900), movement(TxnKind.INCOME, PaymentType.CASH, leg(900)))
+        assertEquals(egp(cash = 900), movement(TxnKind.INCOME, PaymentType.CASH, leg(900)))
         assertEquals(
-            TrackerAmounts(cashMinor = 10_000),
+            egp(cash = 10_000),
             movement(
                 TxnKind.INCOME,
                 PaymentType.CASH,
@@ -54,48 +60,48 @@ class TrackerRulesTest {
                 leg(6_000, AccountType.BANK, "bank"),
             ),
         )
-        assertEquals(TrackerAmounts(bankMinor = 50), movement(TxnKind.ASSET_INCOME, PaymentType.BANK_TRANSFER, leg(50)))
+        assertEquals(egp(bank = 50), movement(TxnKind.ASSET_INCOME, PaymentType.BANK_TRANSFER, leg(50)))
     }
 
     @Test
     fun `a transfer moves the tracker by the two account types`() {
         assertEquals(
-            TrackerAmounts(cashMinor = -500, bankMinor = 500),
+            egp(cash = -500, bank = 500),
             movement(TxnKind.TRANSFER, PaymentType.BANK_TRANSFER, leg(-500, AccountType.CASH, "c"), leg(500, AccountType.BANK, "b")),
         )
         assertEquals(
-            TrackerAmounts(bankMinor = -500, creditOwedMinor = -500),
+            egp(bank = -500, credit = -500),
             movement(TxnKind.TRANSFER, PaymentType.CASH, leg(-500, AccountType.SAVINGS, "s"), leg(500, AccountType.CREDIT_CARD, "k")),
         )
         assertEquals(
-            TrackerAmounts(),
+            TrackerAmounts.ZERO,
             movement(TxnKind.TRANSFER, PaymentType.CASH, leg(-500, AccountType.BANK, "b"), leg(500, AccountType.EWALLET, "w")),
         )
         assertEquals(
-            TrackerAmounts(bankMinor = -500),
+            egp(bank = -500),
             movement(TxnKind.TRANSFER, PaymentType.CASH, leg(-500, AccountType.BANK, "b"), leg(500, AccountType.INVESTMENT, "i")),
         )
     }
 
     @Test
     fun `investment and asset trades move cash or bank by the payment method`() {
-        assertEquals(TrackerAmounts(bankMinor = -700), movement(TxnKind.INVESTMENT, PaymentType.BANK_TRANSFER, leg(-700)))
-        assertEquals(TrackerAmounts(cashMinor = -700), movement(TxnKind.ASSET_BUY, PaymentType.CASH, leg(-700)))
-        assertEquals(TrackerAmounts(creditOwedMinor = 700), movement(TxnKind.ASSET_BUY, PaymentType.CREDIT, leg(-700)))
-        assertEquals(TrackerAmounts(cashMinor = 900), movement(TxnKind.ASSET_SELL, PaymentType.CASH, leg(900)))
+        assertEquals(egp(bank = -700), movement(TxnKind.INVESTMENT, PaymentType.BANK_TRANSFER, leg(-700)))
+        assertEquals(egp(cash = -700), movement(TxnKind.ASSET_BUY, PaymentType.CASH, leg(-700)))
+        assertEquals(egp(credit = 700), movement(TxnKind.ASSET_BUY, PaymentType.CREDIT, leg(-700)))
+        assertEquals(egp(cash = 900), movement(TxnKind.ASSET_SELL, PaymentType.CASH, leg(900)))
     }
 
     @Test
     fun `debt lending and repayment follow the payment method`() {
-        assertEquals(TrackerAmounts(cashMinor = -250), movement(TxnKind.DEBT_LEND, PaymentType.CASH, leg(-250)))
-        assertEquals(TrackerAmounts(bankMinor = 300), movement(TxnKind.DEBT_BORROW, PaymentType.BANK_TRANSFER, leg(300)))
-        assertEquals(TrackerAmounts(cashMinor = 80), movement(TxnKind.DEBT_REPAY_IN, PaymentType.CASH, leg(80)))
-        assertEquals(TrackerAmounts(bankMinor = -90), movement(TxnKind.DEBT_REPAY_OUT, PaymentType.DEBIT, leg(-90)))
+        assertEquals(egp(cash = -250), movement(TxnKind.DEBT_LEND, PaymentType.CASH, leg(-250)))
+        assertEquals(egp(bank = 300), movement(TxnKind.DEBT_BORROW, PaymentType.BANK_TRANSFER, leg(300)))
+        assertEquals(egp(cash = 80), movement(TxnKind.DEBT_REPAY_IN, PaymentType.CASH, leg(80)))
+        assertEquals(egp(bank = -90), movement(TxnKind.DEBT_REPAY_OUT, PaymentType.DEBIT, leg(-90)))
     }
 
     @Test
     fun `an adjustment moves nothing`() {
-        assertEquals(TrackerAmounts(), movement(TxnKind.ADJUSTMENT, PaymentType.CASH, leg(-100, AccountType.CASH)))
+        assertEquals(TrackerAmounts.ZERO, movement(TxnKind.ADJUSTMENT, PaymentType.CASH, leg(-100, AccountType.CASH)))
     }
 
     @Test
@@ -106,7 +112,7 @@ class TrackerRulesTest {
 
         val applied = TrackerRules.effectAfterEdit(before, takenBack, after)
 
-        assertEquals(TrackerAmounts(), takenBack + requireNotNull(applied))
+        assertEquals(TrackerAmounts.ZERO, takenBack + requireNotNull(applied))
     }
 
     @Test
@@ -115,8 +121,8 @@ class TrackerRulesTest {
         val after = record(TxnKind.EXPENSE, PaymentType.DEBIT, leg(-1_500))
 
         assertEquals(
-            TrackerAmounts(bankMinor = -1_500),
-            TrackerRules.effectAfterEdit(before, TrackerAmounts(cashMinor = 1_000), after),
+            egp(bank = -1_500),
+            TrackerRules.effectAfterEdit(before, egp(cash = 1_000), after),
         )
     }
 
@@ -125,7 +131,7 @@ class TrackerRulesTest {
         val legs = arrayOf(leg(-500, AccountType.CASH, "c"), leg(500, AccountType.BANK, "b"))
         val before = record(TxnKind.TRANSFER, PaymentType.CASH, *legs)
         val retyped = record(TxnKind.TRANSFER, PaymentType.CASH, *legs.map { it.copy(accountType = AccountType.OTHER) }.toTypedArray())
-        val takenBack = TrackerAmounts(cashMinor = 500, bankMinor = -500)
+        val takenBack = egp(cash = 500, bank = -500)
 
         assertEquals(-takenBack, TrackerRules.effectAfterEdit(before, takenBack, retyped))
     }
@@ -150,17 +156,17 @@ class TrackerRulesTest {
 
     @Test
     fun `card owed stops at zero and only the part that happened is reported`() {
-        val result = TrackerRules.apply(TrackerAmounts(100, 200, 30), TrackerAmounts(bankMinor = -50, creditOwedMinor = -50))
+        val result = TrackerRules.apply(egp(100, 200, 30), egp(bank = -50, credit = -50))
 
-        assertEquals(TrackerAmounts(100, 150, 0), result.balances)
-        assertEquals(TrackerAmounts(bankMinor = -50, creditOwedMinor = -30), result.applied)
+        assertEquals(egp(100, 150, 0), result.balances)
+        assertEquals(egp(bank = -50, credit = -30), result.applied)
     }
 
     @Test
     fun `taking back and applying again restores the same balances even after clamping`() {
-        val start = TrackerAmounts(creditOwedMinor = 0)
+        val start = egp(credit = 0)
         // The stored effect says 100 was added, but the user has since set card owed to zero.
-        val stored = TrackerAmounts(creditOwedMinor = 100)
+        val stored = egp(credit = 100)
 
         val deleted = TrackerRules.apply(start, -stored)
         val restored = TrackerRules.apply(deleted.balances, -deleted.applied)
@@ -190,8 +196,8 @@ class TrackerRulesTest {
 
     @Test
     fun `a withdrawal and a deposit move money between cash and bank`() {
-        assertEquals(TrackerAmounts(cashMinor = 500, bankMinor = -500), TrackerRules.move(500, fromBank = true))
-        assertEquals(TrackerAmounts(cashMinor = -500, bankMinor = 500), TrackerRules.move(500, fromBank = false))
+        assertEquals(egp(cash = 500, bank = -500), TrackerRules.move("EGP", 500, fromBank = true))
+        assertEquals(egp(cash = -500, bank = 500), TrackerRules.move("EGP", 500, fromBank = false))
     }
 
     @Test
@@ -203,17 +209,17 @@ class TrackerRulesTest {
                 leg(4_000, AccountType.BANK, "bank"),
                 leg(10_000, AccountType.INVESTMENT, "invest", reconciled = false),
             )
-        assertEquals(TrackerAmounts(cashMinor = 4_000), split)
+        assertEquals(egp(cash = 4_000), split)
         assertEquals(
-            TrackerAmounts(),
+            TrackerAmounts.ZERO,
             movement(TxnKind.INVESTMENT, PaymentType.CASH, leg(-7_000, AccountType.INVESTMENT, "invest", reconciled = false)),
         )
         assertEquals(
-            TrackerAmounts(),
+            TrackerAmounts.ZERO,
             movement(TxnKind.DEBT_LEND, PaymentType.CASH, leg(-250, AccountType.BANK, "off", reconciled = false)),
         )
         assertEquals(
-            TrackerAmounts(),
+            TrackerAmounts.ZERO,
             movement(
                 TxnKind.TRANSFER,
                 PaymentType.CASH,
@@ -228,5 +234,64 @@ class TrackerRulesTest {
         val written = record(TxnKind.INCOME, PaymentType.CASH, leg(900, AccountType.BANK, "bank"))
         val toggled = record(TxnKind.INCOME, PaymentType.CASH, leg(900, AccountType.BANK, "bank", reconciled = false))
         assertTrue(written.sameMoneyAs(toggled))
+    }
+
+    @Test
+    fun `cash and bank move in the record's own currency and are never added across currencies`() {
+        val dollars = movement(TxnKind.EXPENSE, PaymentType.CASH, leg(-1_000, AccountType.CASH, currency = "USD", base = -50_000))
+        assertEquals(TrackerAmounts.cash("USD", -1_000), dollars)
+        assertEquals(0L, dollars.cash("EGP"))
+
+        val both =
+            TrackerAmounts.cash("EGP", -200) +
+                TrackerAmounts.cash("USD", -1_000) +
+                TrackerAmounts.bank("USD", 300)
+        assertEquals(-200L, both.cash("EGP"))
+        assertEquals(-1_000L, both.cash("USD"))
+        assertEquals(300L, both.bank("USD"))
+        assertEquals(2, both.currencies.size)
+    }
+
+    @Test
+    fun `an exchange inside cash moves each currency by its own amount`() {
+        val exchange =
+            movement(
+                TxnKind.TRANSFER,
+                PaymentType.BANK_TRANSFER,
+                leg(-50_000, AccountType.CASH, "c", currency = "EGP"),
+                leg(1_000, AccountType.CASH, "c", currency = "USD", base = 50_000),
+            )
+        assertEquals(-50_000L, exchange.cash("EGP"))
+        assertEquals(1_000L, exchange.cash("USD"))
+    }
+
+    @Test
+    fun `a card purchase in another currency adds to card owed in EGP at the rate stored on the record`() {
+        val purchase =
+            movement(TxnKind.EXPENSE, PaymentType.CREDIT, leg(-1_000, AccountType.CREDIT_CARD, "k", currency = "USD", base = -50_000))
+        assertEquals(TrackerAmounts.credit(50_000), purchase)
+
+        val payment =
+            movement(
+                TxnKind.TRANSFER,
+                PaymentType.BANK_TRANSFER,
+                leg(-1_000, AccountType.BANK, "b", currency = "USD", base = -51_000),
+                leg(1_000, AccountType.CREDIT_CARD, "k", currency = "USD", base = 51_000),
+            )
+        assertEquals(-1_000L, payment.bank("USD"))
+        assertEquals(-51_000L, payment.creditOwedMinor)
+    }
+
+    @Test
+    fun `moving money between cash and bank works in one currency`() {
+        val moved = TrackerRules.move("USD", 700, fromBank = true)
+        assertEquals(700L, moved.cash("USD"))
+        assertEquals(-700L, moved.bank("USD"))
+        assertEquals(0L, moved.cash("EGP"))
+    }
+
+    @Test
+    fun `equal amounts are equal even after currencies cancel out`() {
+        assertEquals(TrackerAmounts.ZERO, TrackerAmounts.cash("USD", 5) + TrackerAmounts.cash("USD", -5))
     }
 }

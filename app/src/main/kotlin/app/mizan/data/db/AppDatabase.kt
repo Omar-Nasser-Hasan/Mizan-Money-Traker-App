@@ -81,9 +81,10 @@ data class AccountBucketEntity(
     val openingMinor: Long,
 )
 
+/** Cash and Bank held in one currency; Card owed (EGP) is carried by the EGP row. */
 @Entity(tableName = "payment_source_balances")
 data class PaymentSourceBalanceEntity(
-    @PrimaryKey val id: String = "manual",
+    @PrimaryKey val currency: String,
     val cashMinor: Long = 0,
     val bankMinor: Long = 0,
     val creditOwedMinor: Long = 0,
@@ -91,14 +92,17 @@ data class PaymentSourceBalanceEntity(
 
 /**
  * What a record actually moved in the Cash/Bank/Card tracker. No row means the record was never tracked;
- * a row of zeros means it is tracked and moved nothing. Reversal uses only these values.
+ * a row of zeros means it is tracked and moved nothing. One row per currency; Card owed is carried by the EGP row.
+ * Reversal uses only these values.
  */
 @Entity(
     tableName = "tracker_effects",
+    primaryKeys = ["txnId", "currency"],
     foreignKeys = [ForeignKey(entity = TxnEntity::class, parentColumns = ["id"], childColumns = ["txnId"], onDelete = ForeignKey.CASCADE)],
 )
 data class TrackerEffectEntity(
-    @PrimaryKey val txnId: String,
+    val txnId: String,
+    val currency: String,
     val cashMinor: Long,
     val bankMinor: Long,
     val creditOwedMinor: Long,
@@ -672,20 +676,26 @@ interface AccountDao {
 
 @Dao
 interface PaymentSourceBalanceDao {
-    @Query("SELECT * FROM payment_source_balances WHERE id = 'manual'")
-    fun observe(): Flow<PaymentSourceBalanceEntity?>
+    @Query("SELECT * FROM payment_source_balances")
+    fun observe(): Flow<List<PaymentSourceBalanceEntity>>
 
-    @Query("SELECT * FROM payment_source_balances WHERE id = 'manual'")
-    suspend fun current(): PaymentSourceBalanceEntity?
+    @Query("SELECT * FROM payment_source_balances")
+    suspend fun current(): List<PaymentSourceBalanceEntity>
+
+    @Query("DELETE FROM payment_source_balances")
+    suspend fun clear()
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun save(value: PaymentSourceBalanceEntity)
+    suspend fun save(values: List<PaymentSourceBalanceEntity>)
 
     @Query("SELECT * FROM tracker_effects WHERE txnId = :txnId")
-    suspend fun effect(txnId: String): TrackerEffectEntity?
+    suspend fun effects(txnId: String): List<TrackerEffectEntity>
+
+    @Query("DELETE FROM tracker_effects WHERE txnId = :txnId")
+    suspend fun clearEffects(txnId: String)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun saveEffect(value: TrackerEffectEntity)
+    suspend fun saveEffects(values: List<TrackerEffectEntity>)
 }
 
 @Dao
@@ -1586,7 +1596,7 @@ interface AssetDao {
 
 @Database(
     entities = [CurrencyEntity::class, FxRateEntity::class, AccountEntity::class, AccountBucketEntity::class, PaymentSourceBalanceEntity::class, TrackerEffectEntity::class, CategoryEntity::class, LabelEntity::class, PayeeEntity::class, InboxDraftEntity::class, IncomeSourceEntity::class, SplitTemplateEntity::class, SplitLineEntity::class, RecordTemplateEntity::class, BudgetEntity::class, PlannedPaymentEntity::class, PlannedOccurrenceEntity::class, DebtEntity::class, BudgetAlertEntity::class, GoalEntity::class, GoalLinkEntity::class, GoalContributionEntity::class, TxnEntity::class, EntryEntity::class, AttachmentEntity::class, RecordLabelEntity::class, AssetEntity::class, AssetTransactionEntity::class, PriceSnapshotEntity::class],
-    version = 18,
+    version = 19,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -1887,8 +1897,35 @@ abstract class AppDatabase : RoomDatabase() {
                 MIGRATION_15_16,
                 MIGRATION_16_17,
                 MIGRATION_17_18,
+                MIGRATION_18_19,
             )
         }
+
+        /**
+         * Cash and Bank are tracked per currency. Everything that exists was tracked in EGP, so the one balance row and
+         * every stored effect become EGP rows; no amount changes.
+         */
+        val MIGRATION_18_19 =
+            object : Migration(18, 19) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "CREATE TABLE payment_source_balances_new (currency TEXT NOT NULL, cashMinor INTEGER NOT NULL, bankMinor INTEGER NOT NULL, creditOwedMinor INTEGER NOT NULL, PRIMARY KEY(currency))",
+                    )
+                    db.execSQL(
+                        "INSERT INTO payment_source_balances_new (currency, cashMinor, bankMinor, creditOwedMinor) SELECT 'EGP', cashMinor, bankMinor, creditOwedMinor FROM payment_source_balances WHERE id = 'manual'",
+                    )
+                    db.execSQL("DROP TABLE payment_source_balances")
+                    db.execSQL("ALTER TABLE payment_source_balances_new RENAME TO payment_source_balances")
+                    db.execSQL(
+                        "CREATE TABLE tracker_effects_new (txnId TEXT NOT NULL, currency TEXT NOT NULL, cashMinor INTEGER NOT NULL, bankMinor INTEGER NOT NULL, creditOwedMinor INTEGER NOT NULL, PRIMARY KEY(txnId, currency), FOREIGN KEY(txnId) REFERENCES transactions(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+                    )
+                    db.execSQL(
+                        "INSERT INTO tracker_effects_new (txnId, currency, cashMinor, bankMinor, creditOwedMinor) SELECT txnId, 'EGP', cashMinor, bankMinor, creditOwedMinor FROM tracker_effects",
+                    )
+                    db.execSQL("DROP TABLE tracker_effects")
+                    db.execSQL("ALTER TABLE tracker_effects_new RENAME TO tracker_effects")
+                }
+            }
 
         val MIGRATION_17_18 =
             object : Migration(17, 18) {
