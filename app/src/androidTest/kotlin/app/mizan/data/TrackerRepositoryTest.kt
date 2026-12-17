@@ -665,6 +665,57 @@ class TrackerRepositoryTest {
         }
 
     @Test
+    fun incomeFromBeforeTheTrackerAndStaleEffectsAreNotKnownMoney() =
+        runBlocking {
+            repository.addBucket("INVESTMENT", "USD", 0)
+            database.fxRateDao().upsertAll(listOf(FxRateEntity("2026-10-19", "USD", "50", "test", 1)))
+            val baseline =
+                repository
+                    .observeTrackerSnapshot()
+                    .first()
+                    .reconciliation.unallocatedMinor
+            // An EGP 1,600.00 income saved before the tracker existed: no stored effect, 1,000.00 of it to the excluded account.
+            database.ledgerDao().persistBatch(
+                listOf(
+                    TxnEntity(
+                        "oldIncome",
+                        "INCOME",
+                        1,
+                        "2026-10-19",
+                        note = "",
+                        status = "CLEARED",
+                        paymentType = "CASH",
+                        createdAt = 1,
+                        updatedAt = 1,
+                    ),
+                ),
+                listOf(
+                    EntryEntity("oldIncomeA", "oldIncome", "BANK", "EGP", 60_000, "1", 60_000),
+                    EntryEntity("oldIncomeB", "oldIncome", "INVESTMENT", "EGP", 100_000, "1", 100_000),
+                ),
+            )
+            val before =
+                repository
+                    .observeTrackerSnapshot()
+                    .first()
+                    .reconciliation.unallocatedMinor
+
+            // Only its included 600.00 is in the ledger; its excluded 1,000.00 was never in the tracker and is not known money.
+            assertEquals(baseline + 60_000, before)
+
+            post(dollarSplit())
+
+            // Only the dollar split's excluded 131.50 is known money; the old EGP income's excluded share is not.
+            assertEquals(
+                before,
+                repository
+                    .observeTrackerSnapshot()
+                    .first()
+                    .reconciliation.unallocatedMinor,
+            )
+        }
+
+    @Test
     fun theOneTimeCorrectionCompletesAPartialIncomeEffectOnceAndLeavesLegacyRecordsAlone() =
         runBlocking {
             repository.addBucket("INVESTMENT", "USD", 0)

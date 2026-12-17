@@ -1,5 +1,9 @@
 # Changelog
 
+## Fix known income counting (Unallocated)
+
+- 0.0.5 counted every income ever received into an excluded account as known money, including records from before the tracker that never moved Bank, which showed about EGP 164,000 in Unallocated. Only live income whose stored tracker effect added its whole amount to Cash/Bank in the entry's own currency now counts.
+
 ## Version 0.0.5
 
 - Version bumped to 0.0.5 (versionCode 5).

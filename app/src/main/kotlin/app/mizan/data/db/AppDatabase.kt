@@ -1437,10 +1437,15 @@ interface LedgerDao {
     )
     fun observeWealthEntries(): Flow<List<WealthEntryRow>>
 
+    // Only income whose stored tracker effect really added its whole amount (in the entry's own currency) to Cash or Bank:
+    // records from before the tracker, deleted records, and effects stored as a smaller share or in another currency are left out.
     @Query(
         "SELECT e.accountId AS accountId, e.currency AS currency, SUM(e.amountMinor) AS amountMinor FROM entries e " +
             "JOIN transactions t ON t.id = e.txnId WHERE t.kind = 'INCOME' AND t.deletedAt IS NULL " +
-            "AND t.paymentType IN ('CASH', 'DEBIT', 'BANK_TRANSFER', 'INSTAPAY', 'MOBILE') GROUP BY e.accountId, e.currency",
+            "AND t.paymentType IN ('CASH', 'DEBIT', 'BANK_TRANSFER', 'INSTAPAY', 'MOBILE') " +
+            "AND (SELECT COALESCE(SUM(x.cashMinor + x.bankMinor), 0) FROM tracker_effects x WHERE x.txnId = t.id AND x.currency = e.currency) " +
+            ">= (SELECT SUM(e2.amountMinor) FROM entries e2 WHERE e2.txnId = t.id AND e2.currency = e.currency) " +
+            "GROUP BY e.accountId, e.currency",
     )
     fun observeCashBankIncomeTotals(): Flow<List<IncomeEntryTotal>>
 

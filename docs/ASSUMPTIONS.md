@@ -285,7 +285,7 @@
 - A split line in an account that is not included in reconciliation (Investment and Other by default) therefore appears as that share in Unallocated until the account is included. Settings are never changed automatically.
 - A one-time correction (flag `income_full_effect_done`, no schema change) completes live income records saved with only the included share (0.0.3): the stored effect must be a non-negative part of the full effect in the same currencies. Complete records, and old EGP effects of foreign-currency records, are left alone. An older backup restored later does not run it again once the flag is set.
 
-- **Known income in excluded accounts.** Unallocated adds the income received by Cash/Bank-type payment methods that went into accounts outside reconciliation to the included ledger, because the tracker counted the full income. Once the account is included, its balance is in the ledger and nothing is added. Spending from an excluded account does not move the tracker, so later spending of that share is not subtracted.
+- **Known income in excluded accounts.** Unallocated adds the income shares that went into accounts outside reconciliation to the included ledger, but only for live income records whose stored tracker effect (Cash + Bank in that currency) covers the record's whole amount, because only those records moved the tracker by the full income. Records from before the tracker, deleted records and partially stored effects are left out. Once the account is included, its balance is in the ledger and nothing is added. Spending from an excluded account does not move the tracker, so later spending of that share is not subtracted.
 
 ## Owner fixes: per-currency tracker
 
