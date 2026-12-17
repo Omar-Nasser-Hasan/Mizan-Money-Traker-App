@@ -284,7 +284,7 @@
 - **Per currency.** Cash and Bank are kept per currency in each currency's minor units. An exchange (EGP to USD) moves each currency by its own amount. Existing tracker balances and stored effects are EGP.
 - **Card owed is EGP only.** A card purchase, or a card payment, in another currency changes Card owed by the EGP value stored on the record (`baseMinor`), never by today's rate. Paying a foreign card later at a different stored rate leaves a small EGP difference in Card owed, as that is what the two records stored.
 - **Unallocated** is one EGP figure: for each currency, (included ledger − Cash − Bank) is converted once at today's rate, HALF_UP, and Card owed is added. A currency holding money with no rate is left out of every EGP figure and shows "No rate".
-- **A card in a foreign currency** therefore moves Unallocated slightly when its currency's rate moves (its ledger side follows today's rate, Card owed is fixed in EGP).
+- **A card in a foreign currency** is valued in Unallocated at the EGP stored on its own records (its opening balance at the rate of its opening date), never at today's rate, so a rate change alone does not move Unallocated (fixed 2026-12-17).
 - **Pay card** uses one currency: the source's currency, and the card must hold a bucket in it.
 - **Edit sheet** edits one currency at a time (chips), saving that currency's Cash and Bank and the EGP Card owed.
 

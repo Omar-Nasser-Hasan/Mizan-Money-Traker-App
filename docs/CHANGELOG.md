@@ -1,5 +1,11 @@
 # Changelog
 
+## Fix card rate drift and follow-ups
+
+- Unallocated values credit-card balances at the EGP stored on the card's records, not today's rate, so a USD card no longer moves Unallocated when only the USD rate changes.
+- Pay card must be in one currency only when the target is a credit card; other transfers keep their target-currency choice.
+- The double-tap Save test finds the Save button by its click action.
+
 ## Owner fixes (c): Cash and Bank per currency (Room v19)
 
 - **Stats tracker** shows Cash and Bank as one line per currency (for example Cash: EGP 2,000 and USD 10), each in its own currency and never added across currencies. Under each, an EGP total at today's rates appears when a foreign currency is held, with the rate age; a currency with no rate is left out and shows "No rate". Card owed stays EGP; a card purchase in another currency adds to it in EGP at the rate stored on the record. Unallocated is one EGP figure, each currency compared on its own and converted once at today's rate.

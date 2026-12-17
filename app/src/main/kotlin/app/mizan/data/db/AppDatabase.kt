@@ -567,6 +567,8 @@ data class AccountBalanceRow(
     val entryMinor: Long,
     val egpPerUnit: String?,
     val openingEgpPerUnit: String?,
+    /** EGP value stored on this bucket's records when they were booked (not today's rate). */
+    val entryBaseMinor: Long = 0L,
 ) {
     val balanceMinor: Long get() = Math.addExact(openingMinor, entryMinor)
 
@@ -1428,6 +1430,8 @@ interface LedgerDao {
                b.openingMinor AS openingMinor,
                COALESCE((SELECT SUM(e.amountMinor) FROM entries e JOIN transactions t ON t.id = e.txnId
                          WHERE e.accountId = a.id AND e.currency = b.currency AND t.deletedAt IS NULL), 0) AS entryMinor,
+               COALESCE((SELECT SUM(e.baseMinor) FROM entries e JOIN transactions t ON t.id = e.txnId
+                         WHERE e.accountId = a.id AND e.currency = b.currency AND t.deletedAt IS NULL), 0) AS entryBaseMinor,
                CASE WHEN b.currency = 'EGP' THEN '1' ELSE (SELECT f.egpPerUnit FROM fx_rates f WHERE f.currency = b.currency ORDER BY f.date DESC LIMIT 1) END AS egpPerUnit,
                CASE WHEN b.currency = 'EGP' THEN '1' ELSE COALESCE(
                    (SELECT f.egpPerUnit FROM fx_rates f WHERE f.currency = b.currency AND f.date <= a.openingDate ORDER BY f.date DESC LIMIT 1),
@@ -1445,6 +1449,8 @@ interface LedgerDao {
                b.openingMinor AS openingMinor,
                COALESCE((SELECT SUM(e.amountMinor) FROM entries e JOIN transactions t ON t.id = e.txnId
                          WHERE e.accountId = a.id AND e.currency = b.currency AND t.deletedAt IS NULL), 0) AS entryMinor,
+               COALESCE((SELECT SUM(e.baseMinor) FROM entries e JOIN transactions t ON t.id = e.txnId
+                         WHERE e.accountId = a.id AND e.currency = b.currency AND t.deletedAt IS NULL), 0) AS entryBaseMinor,
                CASE WHEN b.currency = 'EGP' THEN '1' ELSE (SELECT f.egpPerUnit FROM fx_rates f WHERE f.currency = b.currency ORDER BY f.date DESC LIMIT 1) END AS egpPerUnit,
                CASE WHEN b.currency = 'EGP' THEN '1' ELSE COALESCE(
                    (SELECT f.egpPerUnit FROM fx_rates f WHERE f.currency = b.currency AND f.date <= a.openingDate ORDER BY f.date DESC LIMIT 1),

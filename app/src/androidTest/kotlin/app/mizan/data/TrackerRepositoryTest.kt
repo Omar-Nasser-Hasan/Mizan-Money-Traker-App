@@ -612,6 +612,27 @@ class TrackerRepositoryTest {
         }
 
     @Test
+    fun aDollarCardKeepsUnallocatedStillWhenOnlyTodaysRateChanges() =
+        runBlocking {
+            database.fxRateDao().upsertAll(listOf(FxRateEntity("2026-10-19", "USD", "50", "test", 1)))
+            post(dollars("CREDIT_CARD", 1_000, PaymentType.CREDIT, rate = "50"))
+            val before =
+                repository
+                    .observeTrackerSnapshot()
+                    .first()
+                    .reconciliation.unallocatedMinor
+
+            database.fxRateDao().upsertAll(listOf(FxRateEntity("2026-10-20", "USD", "52", "test", 2)))
+            val after =
+                repository
+                    .observeTrackerSnapshot()
+                    .first()
+                    .reconciliation.unallocatedMinor
+
+            assertEquals(before, after)
+        }
+
+    @Test
     fun theSnapshotCompares_includedAccountsPerCurrencyAndFlagsACurrencyWithNoRate() =
         runBlocking {
             repository.setPaymentSourceBalances(TrackerAmounts.ZERO)

@@ -166,8 +166,11 @@ class V2ExpenseEntryInstrumentedTest {
         compose.onNodeWithText("Groceries", useUnmergedTree = true).performScrollTo().performClick()
         val click =
             compose
-                .onNodeWithText("Save", useUnmergedTree = true)
-                .fetchSemanticsNode()
+                .onNode(
+                    hasText("Save") and
+                        androidx.compose.ui.test
+                            .hasClickAction(),
+                ).fetchSemanticsNode()
                 .config[androidx.compose.ui.semantics.SemanticsActions.OnClick]
                 .action
         compose.runOnUiThread {

@@ -73,6 +73,7 @@ import app.mizan.domain.entry.SmsDraft
 import app.mizan.domain.entry.SmsDraftKind
 import app.mizan.domain.entry.SmsDuplicateWindow
 import app.mizan.domain.io.WalletCsvImporter
+import app.mizan.domain.ledger.AccountType
 import app.mizan.domain.ledger.AdjustmentRequest
 import app.mizan.domain.ledger.AssetCashRequest
 import app.mizan.domain.ledger.DebtRequest
@@ -189,18 +190,28 @@ class MizanRepository
                 currencies.observeAll(),
             ) { tracker, balances, accountList, fxRates, currencyList ->
                 val included = accountList.filter { it.includeInSourceReconciliation && !it.archived }.mapTo(hashSetOf()) { it.id }
+                val cards = accountList.filter { it.type == AccountType.CREDIT_CARD.name }.mapTo(hashSetOf()) { it.id }
                 val decimals = currencyList.associate { it.code to it.decimals }
                 val rates =
                     fxRates.associate { it.currency to CurrencyRate(BigDecimal(it.egpPerUnit), decimals[it.currency] ?: 2) } +
                         ("EGP" to CurrencyRate(BigDecimal.ONE, decimals["EGP"] ?: 2))
+                val includedRows = balances.filter { it.accountId in included }
                 val ledger =
-                    balances
-                        .filter { it.accountId in included }
+                    includedRows
+                        .filter { it.accountId !in cards }
                         .groupBy { it.currency }
                         .mapValues { (_, rows) -> rows.sumOf { it.balanceMinor } }
+                val cardRows = includedRows.filter { it.accountId in cards }
+                val cardsStored = cardsStoredEgpMinor(cardRows)
+                val cardNoRate =
+                    cardRows.filter { it.openingMinor != 0L && it.openingEgpPerUnit == null }.mapTo(
+                        sortedSetOf(),
+                    ) { it.currency }
                 TrackerSnapshot(
                     tracker,
-                    PaymentSourceBalancesCalculator.reconcile(ledger, tracker, rates),
+                    PaymentSourceBalancesCalculator.reconcile(ledger, tracker, rates, cardsStored).let {
+                        it.copy(noRateCurrencies = it.noRateCurrencies + cardNoRate)
+                    },
                     decimals,
                     fxRates.associate { it.currency to it.fetchedAt },
                 )

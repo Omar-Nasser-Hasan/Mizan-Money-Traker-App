@@ -225,7 +225,8 @@ fun V2EntryScreen(
     var chosenTargetCurrency by remember { mutableStateOf<String?>(null) }
     val currency = chosenCurrency ?: account?.defaultCurrency ?: "EGP"
     // A card is paid in the currency the money leaves in, so Cash or Bank and Card owed move together.
-    val targetCurrency = if (paysCard) currency else chosenTargetCurrency ?: target?.defaultCurrency ?: "EGP"
+    val paysTrackedCard = paysCard && target?.type == AccountType.CREDIT_CARD.name
+    val targetCurrency = if (paysTrackedCard) currency else chosenTargetCurrency ?: target?.defaultCurrency ?: "EGP"
     val decimalsOrNull = currencies.firstOrNull { it.code == currency }?.decimals
     val targetDecimalsOrNull = currencies.firstOrNull { it.code == targetCurrency }?.decimals
     val sourceMarketRateFlow = remember(currency) { repository.observeMarketRate(currency) }
@@ -561,7 +562,7 @@ fun V2EntryScreen(
                             message = uiResources.getString(R.string.entry_choose_another_account)
                             return
                         }
-                    if (paysCard && targetBuckets.none { it.currency == currency }) {
+                    if (paysTrackedCard && targetBuckets.none { it.currency == currency }) {
                         message = uiResources.getString(R.string.entry_pay_card_currency, currency)
                         return
                     }
@@ -949,7 +950,7 @@ fun V2EntryScreen(
                                 })
                             }
                         }
-                        if (targetBuckets.size > 1 && !paysCard) {
+                        if (targetBuckets.size > 1 && !paysTrackedCard) {
                             Column {
                                 CurrencyChips(targetBuckets.map { it.currency }, targetCurrency) { chosenTargetCurrency = it }
                             }

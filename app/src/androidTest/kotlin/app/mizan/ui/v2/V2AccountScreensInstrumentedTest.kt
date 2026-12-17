@@ -22,6 +22,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.printToString
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.mizan.data.db.FxRateEntity
@@ -136,10 +137,16 @@ class V2AccountScreensInstrumentedTest {
         compose.setContent { MizanTheme { V2WealthAccountsScreen(repository, false, onOpenAccount = {}) } }
         // The shared test database holds every earlier test's accounts, so a lazy list composes only the first rows:
         // wait for the accounts to load (more rows than the two headers), then scroll to this test's account.
-        compose.waitUntil(10_000) {
-            compose.onAllNodes(hasScrollToNodeAction()).fetchSemanticsNodes().any {
-                (it.config.getOrNull(SemanticsProperties.CollectionInfo)?.rowCount ?: 0) > 2
+        try {
+            compose.waitUntil(10_000) {
+                compose.onAllNodes(hasScrollToNodeAction()).fetchSemanticsNodes().any {
+                    (it.config.getOrNull(SemanticsProperties.CollectionInfo)?.rowCount ?: 0) > 2
+                }
             }
+        } catch (e: Throwable) {
+            val n = runBlocking { repository.observeAccounts().first().size }
+            android.util.Log.e("WEALTHDIAG", "accounts=$n tree=" + compose.onRoot().printToString(30))
+            throw e
         }
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("P6 Wealth Wallet"))
         assertTrue(compose.onAllNodesWithText("USD").fetchSemanticsNodes().isNotEmpty())
