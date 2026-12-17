@@ -183,12 +183,18 @@ class MizanRepository
         /** Cash, Bank and Card owed with Unallocated, ready to show; emitted only once everything it needs has loaded. */
         fun observeTrackerSnapshot(): Flow<TrackerSnapshot> =
             combine(
-                observePaymentSourceBalances(),
-                observeAllAccountBalances(),
-                accounts.observeActive(),
-                observeLatestFxRates(),
-                currencies.observeAll(),
-            ) { tracker, balances, accountList, fxRates, currencyList ->
+                combine(
+                    observePaymentSourceBalances(),
+                    observeAllAccountBalances(),
+                    accounts.observeActive(),
+                    observeLatestFxRates(),
+                    currencies.observeAll(),
+                ) { tracker, balances, accountList, fxRates, currencyList ->
+                    TrackerInputs(tracker, balances, accountList, fxRates, currencyList)
+                },
+                ledger.observeCashBankIncomeTotals(),
+            ) { inputs, incomeTotals ->
+                val (tracker, balances, accountList, fxRates, currencyList) = inputs
                 val included = accountList.filter { it.includeInSourceReconciliation && !it.archived }.mapTo(hashSetOf()) { it.id }
                 val cards = accountList.filter { it.type == AccountType.CREDIT_CARD.name }.mapTo(hashSetOf()) { it.id }
                 val decimals = currencyList.associate { it.code to it.decimals }
@@ -196,11 +202,15 @@ class MizanRepository
                     fxRates.associate { it.currency to CurrencyRate(BigDecimal(it.egpPerUnit), decimals[it.currency] ?: 2) } +
                         ("EGP" to CurrencyRate(BigDecimal.ONE, decimals["EGP"] ?: 2))
                 val includedRows = balances.filter { it.accountId in included }
-                val ledger =
-                    includedRows
-                        .filter { it.accountId !in cards }
-                        .groupBy { it.currency }
-                        .mapValues { (_, rows) -> rows.sumOf { it.balanceMinor } }
+                val ledgerBalances =
+                    ledgerWithKnownIncome(
+                        includedRows
+                            .filter { it.accountId !in cards }
+                            .groupBy { it.currency }
+                            .mapValues { (_, rows) -> rows.sumOf { it.balanceMinor } },
+                        incomeTotals,
+                        included,
+                    )
                 val cardRows = includedRows.filter { it.accountId in cards }
                 val cardsStored = cardsStoredEgpMinor(cardRows)
                 val cardNoRate =
@@ -209,7 +219,7 @@ class MizanRepository
                     ) { it.currency }
                 TrackerSnapshot(
                     tracker,
-                    PaymentSourceBalancesCalculator.reconcile(ledger, tracker, rates, cardsStored).let {
+                    PaymentSourceBalancesCalculator.reconcile(ledgerBalances, tracker, rates, cardsStored).let {
                         it.copy(noRateCurrencies = it.noRateCurrencies + cardNoRate)
                     },
                     decimals,

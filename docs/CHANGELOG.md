@@ -1,5 +1,9 @@
 # Changelog
 
+## Fix Unallocated after full-amount income
+
+- Income now moves Bank/Cash by its full amount, so a share that landed in an account excluded from reconciliation (for example Investments) showed up as Unallocated. Those income shares are now counted as known money, so a USD split income with an excluded share leaves Unallocated unchanged, and including the account later does not count it twice.
+
 ## Version 0.0.4
 
 - Version bumped to 0.0.4 (versionCode 4).

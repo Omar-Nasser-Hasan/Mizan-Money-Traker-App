@@ -630,12 +630,38 @@ class TrackerRepositoryTest {
         runBlocking {
             repository.addBucket("INVESTMENT", "USD", 0)
             database.fxRateDao().upsertAll(listOf(FxRateEntity("2026-10-19", "USD", "50", "test", 1)))
+            val before =
+                repository
+                    .observeTrackerSnapshot()
+                    .first()
+                    .reconciliation.unallocatedMinor
             post(dollarSplit())
 
             val snapshot = repository.observeTrackerSnapshot().first()
 
             assertEquals(26_250L, snapshot.amounts.bank("USD"))
             assertEquals(1_312_500L, snapshot.reconciliation.bankEgpMinor - 200_000L)
+            // The 131.50 that went to the excluded Investments account is money the tracker already counts.
+            assertEquals(before, snapshot.reconciliation.unallocatedMinor)
+
+            // Including that account later must not count the share twice.
+            repository.saveAccount(
+                "INVESTMENT",
+                "INVESTMENT",
+                "INVESTMENT",
+                "#000000",
+                "wallet",
+                "EGP",
+                0,
+                includeInSourceReconciliation = true,
+            )
+            assertEquals(
+                before,
+                repository
+                    .observeTrackerSnapshot()
+                    .first()
+                    .reconciliation.unallocatedMinor,
+            )
         }
 
     @Test

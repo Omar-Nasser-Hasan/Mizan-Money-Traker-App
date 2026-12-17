@@ -535,6 +535,13 @@ data class StatsEntryRow(
     val assetTxnId: String? = null,
 )
 
+/** What live income records put into one account in one currency, for receipts that reach Cash or Bank. */
+data class IncomeEntryTotal(
+    val accountId: String,
+    val currency: String,
+    val amountMinor: Long,
+)
+
 data class WealthEntryRow(
     val bookedDate: String,
     val accountId: String,
@@ -1429,6 +1436,13 @@ interface LedgerDao {
         "SELECT t.bookedDate AS bookedDate, e.accountId AS accountId, e.currency AS currency, e.amountMinor AS amountMinor FROM transactions t JOIN entries e ON e.txnId = t.id WHERE t.deletedAt IS NULL",
     )
     fun observeWealthEntries(): Flow<List<WealthEntryRow>>
+
+    @Query(
+        "SELECT e.accountId AS accountId, e.currency AS currency, SUM(e.amountMinor) AS amountMinor FROM entries e " +
+            "JOIN transactions t ON t.id = e.txnId WHERE t.kind = 'INCOME' AND t.deletedAt IS NULL " +
+            "AND t.paymentType IN ('CASH', 'DEBIT', 'BANK_TRANSFER', 'INSTAPAY', 'MOBILE') GROUP BY e.accountId, e.currency",
+    )
+    fun observeCashBankIncomeTotals(): Flow<List<IncomeEntryTotal>>
 
     @Query(
         """
