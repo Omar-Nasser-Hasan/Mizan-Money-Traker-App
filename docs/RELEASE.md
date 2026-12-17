@@ -1,7 +1,7 @@
 # P15 local release
 
 Build the minified, resource-shrunk signed APK with `./gradlew assembleRelease`.
-The artifact is `app/build/outputs/apk/release/app-release.apk` (application id `app.mizan`, version `0.0.5`, versionCode 5).
+The artifact is `app/build/outputs/apk/release/app-release.apk` (application id `app.mizan`, version `0.0.6`, versionCode 6).
 
 Signing reads `MIZAN_KEYSTORE_PATH`, `MIZAN_KEYSTORE_PASSWORD`, `MIZAN_KEY_ALIAS` and `MIZAN_KEY_PASSWORD` first, then the git-ignored root `keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`). P15 generated a persistent local `mizan-release.jks`; both it and the properties file are ignored. Keep an encrypted off-device copy of both and reuse this certificate for every update. Neither signing passwords nor private keys belong in Git. CI release signing continues to use repository secrets.
 
@@ -39,3 +39,7 @@ Third bump: `versionName` 0.0.4, versionCode 4 (was 0.0.3 / 3). Carries split in
 ## Version 0.0.5 (versionCode 5) — 2026-12-17
 
 Fourth bump: `versionName` 0.0.5, versionCode 5 (was 0.0.4 / 4). Carries the Unallocated fix for income shares that land in accounts excluded from reconciliation. Same release certificate.
+
+## Version 0.0.6 (versionCode 6) — 2026-12-17
+
+Fifth bump: `versionName` 0.0.6, versionCode 6 (was 0.0.5 / 5). Carries the fix that counts only fully stored income as known money in Unallocated. Same release certificate.
