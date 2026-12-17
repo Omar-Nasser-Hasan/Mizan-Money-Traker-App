@@ -1,5 +1,9 @@
 # Changelog
 
+## Version 0.0.3
+
+- Version bumped to 0.0.3 (versionCode 3).
+
 ## Fix card rate drift and follow-ups
 
 - Unallocated values credit-card balances at the EGP stored on the card's records, not today's rate, so a USD card no longer moves Unallocated when only the USD rate changes.

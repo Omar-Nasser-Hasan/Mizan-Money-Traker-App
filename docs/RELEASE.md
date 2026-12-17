@@ -1,7 +1,7 @@
 # P15 local release
 
 Build the minified, resource-shrunk signed APK with `./gradlew assembleRelease`.
-The artifact is `app/build/outputs/apk/release/app-release.apk` (application id `app.mizan`, version `0.0.2`, versionCode 2).
+The artifact is `app/build/outputs/apk/release/app-release.apk` (application id `app.mizan`, version `0.0.3`, versionCode 3).
 
 Signing reads `MIZAN_KEYSTORE_PATH`, `MIZAN_KEYSTORE_PASSWORD`, `MIZAN_KEY_ALIAS` and `MIZAN_KEY_PASSWORD` first, then the git-ignored root `keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`). P15 generated a persistent local `mizan-release.jks`; both it and the properties file are ignored. Keep an encrypted off-device copy of both and reuse this certificate for every update. Neither signing passwords nor private keys belong in Git. CI release signing continues to use repository secrets.
 
@@ -27,3 +27,7 @@ The signed APK installed successfully on the API 37 emulator after preserving th
 ## Version 0.0.2 (versionCode 2) — 2026-12-15
 
 The earlier local artifact (2026-10-19) was `0.0.1` with versionCode 1, and versionCode had never changed. Android only upgrades an installed package to a higher versionCode, so the next release bumps it to 2 (`versionName` 0.0.2). Every later release needs a versionCode above the one before it, signed with the same certificate.
+
+## Version 0.0.3 (versionCode 3) — 2026-12-17
+
+Second bump: `versionName` 0.0.3, versionCode 3 (was 0.0.2 / 2). Carries the unlock prompt on open, the tracker jump fix, per-currency Cash and Bank (Room v19) and the card rate fix. Same release certificate; the signed APK's certificate SHA-256 is checked against the one above.
