@@ -61,6 +61,14 @@ internal class TrackerEffects(
         store(transactionId, TrackerRules.effectAfterEdit(before, takenBack, read(transactionId)) ?: return)
     }
 
+    /** Adds what a live income record's stored effect is missing, once. Returns true when it changed anything. */
+    suspend fun completeIncome(transactionId: String): Boolean {
+        val stored = stored(transactionId) ?: return false
+        val missing = TrackerRules.incomeCompletion(stored, TrackerRules.movement(read(transactionId))) ?: return false
+        save(transactionId, stored + move(missing))
+        return true
+    }
+
     suspend fun read(transactionId: String): TrackedRecord {
         val ledger = database.ledgerDao()
         val transaction = requireNotNull(ledger.findTransaction(transactionId)) { "Record is unavailable" }

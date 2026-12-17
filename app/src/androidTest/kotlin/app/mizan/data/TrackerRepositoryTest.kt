@@ -10,6 +10,7 @@ import app.mizan.data.db.DebtEntity
 import app.mizan.data.db.EntryEntity
 import app.mizan.data.db.FxRateEntity
 import app.mizan.data.db.PlannedPaymentEntity
+import app.mizan.data.db.TrackerEffectEntity
 import app.mizan.data.db.TxnEntity
 import app.mizan.data.repository.AssetLotRefusedException
 import app.mizan.data.repository.MizanRepository
@@ -231,7 +232,7 @@ class TrackerRepositoryTest {
             post(expense("INVESTMENT", 1_000, PaymentType.CASH))
             assertBalances(100_000, 200_000, 50_000)
 
-            // 14,000 split 4,000 to the bank and 10,000 to investments: Cash gains only the included 4,000.
+            // 14,000 split 4,000 to the bank and 10,000 to investments: Cash gains the full 14,000 (the receipt method).
             post(
                 service.postSplitIncome(
                     SplitIncomeRequest(
@@ -245,12 +246,12 @@ class TrackerRepositoryTest {
                     ),
                 ),
             )
-            assertBalances(104_000, 200_000, 50_000)
+            assertBalances(114_000, 200_000, 50_000)
 
             repository.saveAsset(Asset("asset", "Gold", AssetType.OTHER, "X", "EGP", "unit"))
             repository.postAssetTrade(trade("buy", AssetTransactionKind.BUY, 30_000), "INVESTMENT", 2, BigDecimal.ONE)
             repository.saveDebt(DebtEntity("loan", "Nadia", "LENT", "EGP", "INVESTMENT", 5_000, "2026-10-19"))
-            assertBalances(104_000, 200_000, 50_000)
+            assertBalances(114_000, 200_000, 50_000)
         }
 
     @Test
@@ -609,6 +610,67 @@ class TrackerRepositoryTest {
                 IllegalArgumentException::class.java,
             ) { runBlocking { repository.moveTrackedCashBank("USD", 601, fromBank = true) } }
             assertEquals(900L, amounts().cash("USD"))
+        }
+
+    private fun dollarSplit() =
+        service.postSplitIncome(
+            SplitIncomeRequest(
+                listOf(IncomeAllocation("BANK", 2_600), IncomeAllocation("BANK", 10_500), IncomeAllocation("INVESTMENT", 13_150)),
+                "USD",
+                2,
+                BigDecimal("50"),
+                now,
+                day,
+                paymentType = PaymentType.BANK_TRANSFER,
+            ),
+        )
+
+    @Test
+    fun aDollarSplitIncomeAcrossIncludedAndExcludedAccountsMovesBankUsdByTheFullAmount() =
+        runBlocking {
+            repository.addBucket("INVESTMENT", "USD", 0)
+            database.fxRateDao().upsertAll(listOf(FxRateEntity("2026-10-19", "USD", "50", "test", 1)))
+            post(dollarSplit())
+
+            val snapshot = repository.observeTrackerSnapshot().first()
+
+            assertEquals(26_250L, snapshot.amounts.bank("USD"))
+            assertEquals(1_312_500L, snapshot.reconciliation.bankEgpMinor - 200_000L)
+        }
+
+    @Test
+    fun theOneTimeCorrectionCompletesAPartialIncomeEffectOnceAndLeavesLegacyRecordsAlone() =
+        runBlocking {
+            repository.addBucket("INVESTMENT", "USD", 0)
+            val partial = dollarSplit()
+            val id = post(partial)
+            // As 0.0.3 stored it: only the included 131.00 of the 262.50.
+            database.paymentSourceBalanceDao().clearEffects(id)
+            database.paymentSourceBalanceDao().saveEffects(listOf(TrackerEffectEntity(id, "USD", 0, 13_100, 0)))
+            repository.setPaymentSourceBalances(egpTracker(100_000, 200_000, 50_000) + TrackerAmounts.bank("USD", 13_100))
+            // An older record kept as an EGP effect for a dollar record, and one that is already complete.
+            val legacy = post(dollarSplit())
+            database.paymentSourceBalanceDao().clearEffects(legacy)
+            database.paymentSourceBalanceDao().saveEffects(listOf(TrackerEffectEntity(legacy, "EGP", 0, 1_312_500, 0)))
+            repository.setPaymentSourceBalances(egpTracker(100_000, 200_000 + 1_312_500, 50_000) + TrackerAmounts.bank("USD", 13_100))
+            val complete = post(dollarSplit())
+
+            assertEquals(1, repository.applyIncomeCompletion())
+
+            val after = repository.observePaymentSourceBalances().first()
+            assertEquals(13_100L + 13_150L + 26_250L, after.bank("USD"))
+            assertEquals(1_512_500L, after.bank("EGP") - 0L)
+            assertEquals(listOf(26_250L), database.paymentSourceBalanceDao().effects(id).map { it.bankMinor })
+            assertEquals(listOf(1_312_500L), database.paymentSourceBalanceDao().effects(legacy).map { it.bankMinor })
+            assertEquals(
+                26_250L,
+                database
+                    .paymentSourceBalanceDao()
+                    .effects(complete)
+                    .single()
+                    .bankMinor,
+            )
+            assertEquals(0, repository.applyIncomeCompletion())
         }
 
     @Test

@@ -217,6 +217,22 @@ class MizanRepository
                 )
             }.flowOn(Dispatchers.Default)
 
+        /**
+         * One time: income saved while the tracker counted only the lines landing in included accounts gets the rest of its
+         * full amount. Runs once per install (and per restore of an older backup that never ran it).
+         */
+        suspend fun completePartialIncomeEffects() {
+            if (context.dataStore.data.first()[INCOME_FULL_EFFECT_DONE] == true) return
+            applyIncomeCompletion()
+            context.dataStore.edit { it[INCOME_FULL_EFFECT_DONE] = true }
+        }
+
+        /** Completes every live income record that stored only a share of its effect; returns how many it changed. */
+        suspend fun applyIncomeCompletion(): Int =
+            database.withTransaction {
+                database.paymentSourceBalanceDao().liveIncomeWithEffects().count { tracker.completeIncome(it) }
+            }
+
         suspend fun setPaymentSourceBalances(amounts: TrackerAmounts) {
             require(amounts.creditOwedMinor >= 0) { "Credit card amount owed cannot be negative." }
             database.withTransaction {
@@ -2323,6 +2339,7 @@ class MizanRepository
             const val FX_URL = "https://open.er-api.com/v6/latest/USD"
             private const val THIRTY_DAYS_MILLIS = 30L * 24 * 60 * 60 * 1000
             private const val TWO_HOURS_MILLIS = 2L * 60 * 60 * 1000
+            private val INCOME_FULL_EFFECT_DONE = booleanPreferencesKey("income_full_effect_done")
             private val HIDE_AMOUNTS = booleanPreferencesKey("hide_amounts")
             private val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
             private val APP_LOCK_ENABLED = booleanPreferencesKey("app_lock_enabled")

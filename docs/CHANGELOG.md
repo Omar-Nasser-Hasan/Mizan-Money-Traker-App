@@ -1,5 +1,10 @@
 # Changelog
 
+## Track split income by its full amount
+
+- Income, including split income, moves Cash/Bank by its full amount by the receipt method. A USD $263 income split three ways now adds $263 to Bank USD, not only the lines in included accounts.
+- A one-time correction on first start completes live income records saved with the partial effect since 0.0.3.
+
 ## Version 0.0.3
 
 - Version bumped to 0.0.3 (versionCode 3).

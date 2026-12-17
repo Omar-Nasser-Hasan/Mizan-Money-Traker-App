@@ -82,7 +82,8 @@ class TrackerInvariantTest {
         method: PaymentType,
     ) = service.postExpense(ExpenseRequest(account, "EGP", 5_000, 2, one, "food", at, day, paymentType = method))
 
-    @Test fun `split income with a line into the investment account`() {
+    /** Income follows the receipt method for its full amount, so an excluded split line shows up as that share in Unallocated. */
+    @Test fun `split income with a line into the investment account leaves exactly the excluded share unallocated`() {
         val split =
             service.postSplitIncome(
                 SplitIncomeRequest(
@@ -95,7 +96,7 @@ class TrackerInvariantTest {
                     paymentType = PaymentType.CASH,
                 ),
             )
-        assertNoJump(split)
+        assertEquals(-10_000L, unallocated(split))
     }
 
     @Test fun `split income into included accounts only`() {

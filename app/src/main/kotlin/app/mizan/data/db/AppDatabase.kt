@@ -698,6 +698,12 @@ interface PaymentSourceBalanceDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveEffects(values: List<TrackerEffectEntity>)
+
+    @Query(
+        "SELECT DISTINCT e.txnId FROM tracker_effects e JOIN transactions t ON t.id = e.txnId " +
+            "WHERE t.kind = 'INCOME' AND t.deletedAt IS NULL ORDER BY e.txnId",
+    )
+    suspend fun liveIncomeWithEffects(): List<String>
 }
 
 @Dao

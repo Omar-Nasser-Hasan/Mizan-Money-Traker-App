@@ -70,6 +70,7 @@ class MizanApplication : Application() {
                     .schedule(this@MizanApplication, month, day)
             }
             repository.seedReferenceData()
+            repository.completePartialIncomeEffects()
             repository.blankHandledInboxText()
             repository.purgeExports()
             // The first start on restored data succeeded (the database opened and seeded), so the safety copies can go.

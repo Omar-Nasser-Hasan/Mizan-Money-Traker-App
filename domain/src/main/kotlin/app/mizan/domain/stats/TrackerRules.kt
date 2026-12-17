@@ -109,9 +109,10 @@ data class TrackerApplication(
 
 object TrackerRules {
     /**
-     * Transfers move money between the two accounts' types; every other record follows its payment method. Only the part
-     * of a record that lands in accounts included in the Unallocated check moves the tracker, so what the tracker gains
-     * is what those accounts gain and Unallocated does not jump. Cash and Bank move in the leg's own currency; Card owed
+     * Transfers move money between the two accounts' types; every other record follows its payment method. Income moves
+     * the tracker by its full amount where the money physically arrived (a split only decides which accounts get each
+     * share). Every other record moves only the part that lands in accounts included in the Unallocated check, so what the
+     * tracker gains is what those accounts gain and Unallocated does not jump. Cash and Bank move in the leg's own currency; Card owed
      * moves in EGP at the rate stored on the record.
      */
     fun movement(record: TrackedRecord): TrackerAmounts =
@@ -124,8 +125,11 @@ object TrackerRules {
                 record.legs.fold(TrackerAmounts.ZERO) { total, leg -> total + byAccountType(leg) }
             }
 
+            TxnKind.INCOME -> {
+                record.legs.fold(TrackerAmounts.ZERO) { total, leg -> total + byPaymentType(record.paymentType, leg) }
+            }
+
             TxnKind.EXPENSE,
-            TxnKind.INCOME,
             TxnKind.ASSET_INCOME,
             TxnKind.INVESTMENT,
             TxnKind.ASSET_BUY,
@@ -175,6 +179,26 @@ object TrackerRules {
         takenBack?.let {
             if (before.sameMoneyAs(after)) -it else movement(after)
         }
+
+    /**
+     * What a live income record still has to add when it was stored with only the part that landed in included accounts
+     * (before income moved the tracker by its full amount). Null leaves the record alone: it is already complete, or what
+     * it stored is not a smaller share of the full amount in the same currencies (for example an old EGP effect for a
+     * dollar record), so it cannot be completed safely.
+     */
+    fun incomeCompletion(
+        stored: TrackerAmounts,
+        full: TrackerAmounts,
+    ): TrackerAmounts? {
+        if (stored == full || stored.creditOwedMinor != full.creditOwedMinor) return null
+        if (!full.currencies.keys.containsAll(stored.currencies.keys)) return null
+        val partial =
+            full.currencies.all { (code, wanted) ->
+                val had = stored.currencies[code] ?: CurrencyAmounts()
+                had.cashMinor in 0..maxOf(wanted.cashMinor, 0L) && had.bankMinor in 0..maxOf(wanted.bankMinor, 0L)
+            }
+        return if (partial) full + -stored else null
+    }
 
     /** A transfer from money held as Cash or Bank into a credit card pays that card. */
     fun isCardPayment(

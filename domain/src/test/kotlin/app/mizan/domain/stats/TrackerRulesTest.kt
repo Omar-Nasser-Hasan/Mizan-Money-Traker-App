@@ -201,7 +201,7 @@ class TrackerRulesTest {
     }
 
     @Test
-    fun `only the part that lands in included accounts moves the tracker`() {
+    fun `income moves the full amount even when a split line lands in an excluded account`() {
         val split =
             movement(
                 TxnKind.INCOME,
@@ -209,7 +209,45 @@ class TrackerRulesTest {
                 leg(4_000, AccountType.BANK, "bank"),
                 leg(10_000, AccountType.INVESTMENT, "invest", reconciled = false),
             )
-        assertEquals(egp(cash = 4_000), split)
+        assertEquals(egp(cash = 14_000), split)
+    }
+
+    @Test
+    fun `a dollar split income moves Bank USD by the full amount, not only the included lines`() {
+        val usd =
+            movement(
+                TxnKind.INCOME,
+                PaymentType.BANK_TRANSFER,
+                leg(2_600, AccountType.BANK, "essential", "USD", 130_000),
+                leg(10_500, AccountType.BANK, "fun", "USD", 525_000),
+                leg(13_150, AccountType.INVESTMENT, "invest", "USD", 657_500, reconciled = false),
+            )
+        assertEquals(26_250L, usd.bank("USD"))
+        assertEquals(0L, usd.bank("EGP"))
+    }
+
+    private fun usd(
+        cash: Long = 0,
+        bank: Long = 0,
+    ) = TrackerAmounts.of(mapOf("USD" to CurrencyAmounts(cash, bank)))
+
+    @Test
+    fun `income stored with only a share is completed to its full amount`() {
+        assertEquals(usd(bank = 13_150), TrackerRules.incomeCompletion(usd(bank = 13_100), usd(bank = 26_250)))
+        assertEquals(usd(bank = 26_250), TrackerRules.incomeCompletion(TrackerAmounts.ZERO, usd(bank = 26_250)))
+    }
+
+    @Test
+    fun `income that is complete, or stored in another currency, is left alone`() {
+        assertNull(TrackerRules.incomeCompletion(usd(bank = 26_250), usd(bank = 26_250)))
+        // Written before per-currency tracking: the effect is EGP for a dollar record.
+        assertNull(TrackerRules.incomeCompletion(egp(bank = 1_312_500), usd(bank = 26_250)))
+        assertNull(TrackerRules.incomeCompletion(usd(bank = 30_000), usd(bank = 26_250)))
+        assertNull(TrackerRules.incomeCompletion(usd(bank = -5), usd(bank = 26_250)))
+    }
+
+    @Test
+    fun `other records still move only the part that lands in included accounts`() {
         assertEquals(
             TrackerAmounts.ZERO,
             movement(TxnKind.INVESTMENT, PaymentType.CASH, leg(-7_000, AccountType.INVESTMENT, "invest", reconciled = false)),

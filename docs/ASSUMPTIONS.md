@@ -279,6 +279,12 @@
 - **Restore failure.** A failure before the switch changes nothing. A failure after Room was closed puts the previous files back and restarts the app, because Room cannot be reopened inside the running process.
 - **Backups from older schemas** still restore (Room migrates them on the next open); newer ones are refused.
 
+## Owner fixes: split income by its full amount
+
+- Income, including split income, moves Cash/Bank by its full amount by the receipt method; other record kinds keep the included-accounts rule.
+- A split line in an account that is not included in reconciliation (Investment and Other by default) therefore appears as that share in Unallocated until the account is included. Settings are never changed automatically.
+- A one-time correction (flag `income_full_effect_done`, no schema change) completes live income records saved with only the included share (0.0.3): the stored effect must be a non-negative part of the full effect in the same currencies. Complete records, and old EGP effects of foreign-currency records, are left alone. An older backup restored later does not run it again once the flag is set.
+
 ## Owner fixes: per-currency tracker
 
 - **Per currency.** Cash and Bank are kept per currency in each currency's minor units. An exchange (EGP to USD) moves each currency by its own amount. Existing tracker balances and stored effects are EGP.
